@@ -54,6 +54,7 @@ data class PlayerSettingsUiState(
     /** Round/pill glass backings behind player buttons, time pills and the legacy bottom bar. */
     val playerControlGlassEnabled: Boolean = true,
     val showSkipButtons: Boolean = true,
+    val showEndTime: Boolean = true,
     val seekPreviewEnabled: Boolean = true,
     val movieRecommendationsEnabled: Boolean = true,
     val autoShowSubtitlesOnRewindEnabled: Boolean = true,
@@ -89,6 +90,7 @@ data class PlayerSettingsUiState(
     val audioOutputChannels: AudioOutputChannels = AudioOutputChannels.default,
     val maintainOriginalAudioOnDownmix: Boolean = true,
     val centerMixLevelDb: Int = 0,
+    val nightMode: NightMode = NightMode.OFF,
     val decoderPriority: Int = 1,
     val mapDV7ToHevc: Boolean = false,
     val tunnelingEnabled: Boolean = false,
@@ -193,6 +195,7 @@ object PlayerSettingsRepository {
     private var swipeToSeekEnabled = true
     private var playerControlGlassEnabled = true
     private var showSkipButtons = true
+    private var showEndTime = true
     private var seekPreviewEnabled = true
     private var movieRecommendationsEnabled = true
     private var autoShowSubtitlesOnRewindEnabled = true
@@ -228,6 +231,7 @@ object PlayerSettingsRepository {
     private var audioOutputChannels = AudioOutputChannels.default
     private var maintainOriginalAudioOnDownmix = true
     private var centerMixLevelDb = 0
+    private var nightMode = NightMode.OFF
     private var decoderPriority = 1
     private var mapDV7ToHevc = false
     private var tunnelingEnabled = false
@@ -318,6 +322,7 @@ object PlayerSettingsRepository {
         swipeToSeekEnabled = true
         playerControlGlassEnabled = true
         showSkipButtons = true
+        showEndTime = true
         seekPreviewEnabled = true
         movieRecommendationsEnabled = true
         autoShowSubtitlesOnRewindEnabled = true
@@ -353,6 +358,7 @@ object PlayerSettingsRepository {
         audioOutputChannels = AudioOutputChannels.default
         maintainOriginalAudioOnDownmix = true
         centerMixLevelDb = 0
+        nightMode = NightMode.OFF
         decoderPriority = 1
         mapDV7ToHevc = false
         tunnelingEnabled = false
@@ -438,6 +444,7 @@ object PlayerSettingsRepository {
         swipeToSeekEnabled = PlayerSettingsStorage.loadSwipeToSeekEnabled() ?: true
         playerControlGlassEnabled = PlayerSettingsStorage.loadPlayerControlGlassEnabled() ?: true
         showSkipButtons = PlayerSettingsStorage.loadShowSkipButtons() ?: true
+        showEndTime = PlayerSettingsStorage.loadShowEndTime() ?: true
         seekPreviewEnabled = PlayerSettingsStorage.loadSeekPreviewEnabled() ?: true
         movieRecommendationsEnabled = PlayerSettingsStorage.loadMovieRecommendationsEnabled() ?: true
         autoShowSubtitlesOnRewindEnabled = PlayerSettingsStorage.loadAutoShowSubtitlesOnRewindEnabled() ?: true
@@ -518,6 +525,7 @@ object PlayerSettingsRepository {
         maintainOriginalAudioOnDownmix = PlayerSettingsStorage.loadMaintainOriginalAudioOnDownmix() ?: true
         centerMixLevelDb = (PlayerSettingsStorage.loadCenterMixLevelDb() ?: 0)
             .coerceIn(CENTER_MIX_LEVEL_MIN_DB, CENTER_MIX_LEVEL_MAX_DB)
+        nightMode = NightMode.fromSettingValue(PlayerSettingsStorage.loadNightMode())
         decoderPriority = PlayerSettingsStorage.loadDecoderPriority() ?: 1
         mapDV7ToHevc = PlayerSettingsStorage.loadMapDV7ToHevc() ?: false
         tunnelingEnabled = PlayerSettingsStorage.loadTunnelingEnabled() ?: false
@@ -764,6 +772,14 @@ object PlayerSettingsRepository {
         showSkipButtons = enabled
         publish()
         PlayerSettingsStorage.saveShowSkipButtons(enabled)
+    }
+
+    fun setShowEndTime(enabled: Boolean) {
+        ensureLoaded()
+        if (showEndTime == enabled) return
+        showEndTime = enabled
+        publish()
+        PlayerSettingsStorage.saveShowEndTime(enabled)
     }
 
     fun setSeekPreviewEnabled(enabled: Boolean) {
@@ -1080,6 +1096,14 @@ object PlayerSettingsRepository {
         centerMixLevelDb = clamped
         publish()
         PlayerSettingsStorage.saveCenterMixLevelDb(clamped)
+    }
+
+    fun setNightMode(mode: NightMode) {
+        ensureLoaded()
+        if (nightMode == mode) return
+        nightMode = mode
+        publish()
+        PlayerSettingsStorage.saveNightMode(mode.settingValue)
     }
 
     fun setDecoderPriority(priority: Int) {
@@ -1631,6 +1655,7 @@ object PlayerSettingsRepository {
             swipeToSeekEnabled = swipeToSeekEnabled,
             playerControlGlassEnabled = playerControlGlassEnabled,
             showSkipButtons = showSkipButtons,
+            showEndTime = showEndTime,
             seekPreviewEnabled = seekPreviewEnabled,
             movieRecommendationsEnabled = movieRecommendationsEnabled,
             autoShowSubtitlesOnRewindEnabled = autoShowSubtitlesOnRewindEnabled,
@@ -1670,6 +1695,7 @@ object PlayerSettingsRepository {
             audioOutputChannels = audioOutputChannels,
             maintainOriginalAudioOnDownmix = maintainOriginalAudioOnDownmix,
             centerMixLevelDb = centerMixLevelDb,
+            nightMode = nightMode,
             decoderPriority = decoderPriority,
             mapDV7ToHevc = mapDV7ToHevc,
             tunnelingEnabled = tunnelingEnabled,
