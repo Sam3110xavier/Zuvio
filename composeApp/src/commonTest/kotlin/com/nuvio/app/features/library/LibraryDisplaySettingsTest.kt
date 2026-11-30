@@ -229,7 +229,7 @@ class LibraryDisplaySettingsTest {
     }
 
     @Test
-    fun `local unwatched is Plan to Watch while watched and in progress use their own projections`() {
+    fun `single local grid includes every saved status without duplicating watching items` {
         val section = LibrarySection(
             type = "local",
             displayTitle = "Library",
@@ -254,7 +254,7 @@ class LibraryDisplaySettingsTest {
             isWatching = { it.id in watchingIds },
         ).entries.map { it.item.id }
 
-        assertEquals(listOf("completed", "plan"), projectionFor(LibraryWatchedFilter.ALL))
+        assertEquals(listOf("completed", "dropped", "hold", "plan", "watching"), projectionFor(LibraryWatchedFilter.ALL))
         assertEquals(listOf("completed"), projectionFor(LibraryWatchedFilter.WATCHED))
         assertEquals(listOf("plan"), projectionFor(LibraryWatchedFilter.UNWATCHED))
     }
