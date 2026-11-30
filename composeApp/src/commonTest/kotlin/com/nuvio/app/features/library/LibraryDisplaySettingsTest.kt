@@ -331,7 +331,7 @@ class LibraryDisplaySettingsTest {
                 nativeSection = status,
             ).entries.map { it.item.id }
             assertEquals(ids, horizontal, status.name)
-            assertEquals(ids, vertical, status.name)
+            assertEquals(ids.sorted(), vertical, status.name)
         }
     }
 
