@@ -304,36 +304,23 @@ fun LibraryScreen(
             cutoffEpochMs = continueWatchingCutoffEpochMs,
         )
     }
-    val nativeWatchingShelfEntries = remember(
+    val nativeWatchingItemKeys = remember(
         effectiveWatchProgressEntries,
         uiState.items,
         isNativeLibrarySource,
     ) {
         if (!isNativeLibrarySource) {
-            emptyList()
+            emptySet()
         } else {
             val localItemsByKey = uiState.items.associateBy(::libraryDisplayItemKey)
             effectiveWatchProgressEntries
-                .continueWatchingEntries(limit = HomeContinueWatchingMaxRecentProgressItems)
+                .continueWatchingEntries(limit = Int.MAX_VALUE)
                 .mapNotNull { progress ->
                     val parentKey = "${progress.parentMetaType.trim().lowercase()}:${progress.parentMetaId.trim()}"
-                    val savedItem = localItemsByKey[parentKey]
+                    localItemsByKey[parentKey]
                         ?: uiState.items.singleOrNull { it.id.trim() == progress.parentMetaId.trim() }
-                    savedItem
-                        ?.takeIf { it.nativeStatus == NativeLibraryStatus.PLAN_TO_WATCH }
-                        ?.let { item ->
-                            NativeLibraryContinueWatchingEntry(
-                                continueWatchingItem = progress.toContinueWatchingItem(),
-                                libraryItem = item,
-                            )
-                        }
                 }
-                .distinctBy { entry -> libraryDisplayItemKey(entry.libraryItem) }
-        }
-    }
-    val nativeWatchingItemKeys = remember(nativeWatchingShelfEntries) {
-        nativeWatchingShelfEntries.mapTo(mutableSetOf()) { entry ->
-            libraryDisplayItemKey(entry.libraryItem)
+                .mapTo(mutableSetOf(), ::libraryDisplayItemKey)
         }
     }
     val isNativeWatchingItem: (LibraryItem) -> Boolean = remember(nativeWatchingItemKeys) {
