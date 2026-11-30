@@ -131,6 +131,7 @@ internal data class LibraryDeltaSyncItem(
     override val genres: List<String> = emptyList(),
     @SerialName("addon_base_url") override val addonBaseUrl: String? = null,
     @SerialName("added_at") override val addedAt: Long = 0,
+    @SerialName("native_status") override val nativeStatus: String = "plan_to_watch",
 ) : LibrarySyncFields
 
 internal interface LibrarySyncFields {

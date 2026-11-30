@@ -63,6 +63,8 @@ class SupabaseLibrarySyncAdapterTest {
         )
 
         assertEquals(NativeLibraryStatus.DROPPED, dropped.toLibraryItem().nativeStatus)
+        assertEquals("dropped", json.parseToJsonElement(json.encodeToString(dropped)).jsonObject
+            .getValue("native_status").jsonPrimitive.content)
         assertEquals(NativeLibraryStatus.PLAN_TO_WATCH, legacy.toLibraryItem().nativeStatus)
     }
 
