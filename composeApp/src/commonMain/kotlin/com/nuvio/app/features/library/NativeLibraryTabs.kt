@@ -80,15 +80,19 @@ internal fun buildNativeLibrarySections(
 
     return sections.mapNotNull { section ->
         val items = section.items.filter { item ->
-            val explicitTab = item.nativeStatus?.tab()
-            when (tab) {
-                NativeLibraryTab.PLANNED ->
-                    (explicitTab == null || explicitTab == tab) &&
-                        !isWatched(item) &&
-                        (explicitlyPlanned(item) || libraryDisplayItemKey(item) !in continueWatching)
-                NativeLibraryTab.COMPLETED ->
-                    (explicitTab == null || explicitTab == NativeLibraryTab.PLANNED) && isWatched(item)
-                else -> explicitTab == tab
+            // Completion is derived from synced watch history and takes precedence
+            // over manual placement. Keep the manual status for marking unwatched.
+            if (isWatched(item)) {
+                tab == NativeLibraryTab.COMPLETED
+            } else {
+                val explicitTab = item.nativeStatus?.tab()
+                when (tab) {
+                    NativeLibraryTab.PLANNED ->
+                        (explicitTab == null || explicitTab == tab) &&
+                            (explicitlyPlanned(item) || libraryDisplayItemKey(item) !in continueWatching)
+                    NativeLibraryTab.COMPLETED -> false
+                    else -> explicitTab == tab
+                }
             }
         }
         section.copy(items = items).takeIf { items.isNotEmpty() }

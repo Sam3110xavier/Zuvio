@@ -14,8 +14,10 @@ class NativeLibraryTabsTest {
             title("watched-planned", NativeLibraryStatus.PLAN_TO_WATCH),
             title("held", NativeLibraryStatus.ON_HOLD),
             title("dropped", NativeLibraryStatus.DROPPED),
+            title("watched-held", NativeLibraryStatus.ON_HOLD),
+            title("watched-dropped", NativeLibraryStatus.DROPPED),
         )
-        val continuing = listOf("unsaved", "watching", "held", "dropped", "watched", "watched-planned", "watched-unsaved")
+        val continuing = listOf("unsaved", "watching", "held", "dropped", "watched", "watched-planned", "watched-unsaved", "watched-held", "watched-dropped")
             .map(::progress)
             .associateBy(ContinueWatchingItem::libraryKey)
 
@@ -24,14 +26,37 @@ class NativeLibraryTabsTest {
                 sections = listOf(LibrarySection("movie", "Movies", savedTitles)),
                 tab = tab,
                 continueWatching = continuing,
-                isWatched = { it.id.startsWith("watched") || it.id == "held" },
+                isWatched = { it.id.startsWith("watched") },
             ).flatMap { section -> section.items.map(LibraryItem::id) }
 
         assertEquals(listOf("planned"), ids(NativeLibraryTab.PLANNED))
         assertEquals(listOf("unsaved", "watching"), ids(NativeLibraryTab.WATCHING))
-        assertEquals(listOf("watched", "watched-planned"), ids(NativeLibraryTab.COMPLETED))
+        assertEquals(listOf("watched", "watched-planned", "watched-held", "watched-dropped"), ids(NativeLibraryTab.COMPLETED))
         assertEquals(listOf("held"), ids(NativeLibraryTab.ON_HOLD))
         assertEquals(listOf("dropped"), ids(NativeLibraryTab.DROPPED))
+    }
+
+    @Test
+    fun `completed overrides manual placement and unwatch restores the manual tab`() {
+        for (status in listOf(NativeLibraryStatus.ON_HOLD, NativeLibraryStatus.DROPPED)) {
+            for (type in listOf("movie", "series")) {
+                val saved = title("saved", status).copy(type = type)
+                val continuing = progress(saved.id).copy(parentMetaType = type)
+                fun visibleTabs(watched: Boolean) = NativeLibraryTab.entries.filter { tab ->
+                    buildNativeLibrarySections(
+                        sections = listOf(LibrarySection(type, type, listOf(saved))),
+                        tab = tab,
+                        continueWatching = mapOf(continuing.libraryKey() to continuing),
+                        isWatched = { watched },
+                    ).any { section -> section.items.any { it.id == saved.id } }
+                }
+
+                assertEquals(listOf(status.tab()), visibleTabs(false))
+                assertEquals(listOf(NativeLibraryTab.COMPLETED), visibleTabs(true))
+                assertEquals(listOf(status.tab()), visibleTabs(false))
+                assertEquals(status, saved.nativeStatus)
+            }
+        }
     }
 
     @Test
