@@ -292,7 +292,7 @@ class LibraryDisplaySettingsTest {
             isWatched = { false },
             isWatching = { it.id == "watching" },
         )
-        assertEquals(listOf("plan"), local.single().items.map { it.id })
+        assertEquals(listOf("plan", "dropped", "hold"), local.single().items.map { it.id })
         assertEquals(listOf("plan", "dropped", "hold", "watching"), localAll.single().items.map { it.id })
         assertEquals(listOf("plan", "dropped", "hold", "watching"), remote.single().items.map { it.id })
     }
