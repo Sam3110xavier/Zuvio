@@ -288,10 +288,12 @@ internal fun filterLibrarySectionsByWatchedFilter(
     watchedFilter: LibraryWatchedFilter,
     isWatched: (LibraryItem) -> Boolean,
     isWatching: (LibraryItem) -> Boolean = { false },
+    nativeSection: NativeLibrarySection = NativeLibrarySection.ALL,
 ): List<LibrarySection> = sections.mapNotNull { section ->
     section.copy(
         items = section.items.filter { item ->
-            matchesLibraryWatchedFilter(item, sourceMode, watchedFilter, isWatched, isWatching)
+            (sourceMode != LibrarySourceMode.LOCAL || matchesNativeLibrarySection(item, nativeSection)) &&
+                matchesLibraryWatchedFilter(item, sourceMode, watchedFilter, isWatched, isWatching)
         },
     ).takeIf { section -> section.items.isNotEmpty() }
 }
