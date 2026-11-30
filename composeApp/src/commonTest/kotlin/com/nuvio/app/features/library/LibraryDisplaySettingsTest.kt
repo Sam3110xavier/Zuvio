@@ -229,6 +229,62 @@ class LibraryDisplaySettingsTest {
     }
 
     @Test
+    fun `local unwatched is Plan to Watch while watched remains history based`() {
+        val section = LibrarySection(
+            type = "local",
+            displayTitle = "Library",
+            items = listOf(
+                item("plan"),
+                item("dropped").copy(nativeStatus = NativeLibraryStatus.DROPPED),
+                item("hold").copy(nativeStatus = NativeLibraryStatus.ON_HOLD),
+                item("completed"),
+            ),
+        )
+        val watchedIds = setOf("completed")
+        fun projectionFor(filter: LibraryWatchedFilter) = buildLibraryVerticalProjection(
+            sections = listOf(section),
+            sourceMode = LibrarySourceMode.LOCAL,
+            selectedSectionKey = null,
+            selectedType = null,
+            sortOption = LibrarySortOption.TITLE_ASC,
+            watchedFilter = filter,
+            isWatched = { it.id in watchedIds },
+        ).entries.map { it.item.id }
+
+        assertEquals(listOf("completed", "dropped", "hold", "plan"), projectionFor(LibraryWatchedFilter.ALL))
+        assertEquals(listOf("completed"), projectionFor(LibraryWatchedFilter.WATCHED))
+        assertEquals(listOf("plan"), projectionFor(LibraryWatchedFilter.UNWATCHED))
+    }
+
+    @Test
+    fun `horizontal watched filter keeps local Plan to Watch semantics and does not change remote providers`() {
+        val section = LibrarySection(
+            type = "local",
+            displayTitle = "Library",
+            items = listOf(
+                item("plan"),
+                item("dropped").copy(nativeStatus = NativeLibraryStatus.DROPPED),
+                item("hold").copy(nativeStatus = NativeLibraryStatus.ON_HOLD),
+            ),
+        )
+        val local = filterLibrarySectionsByWatchedFilter(
+            sections = listOf(section),
+            sourceMode = LibrarySourceMode.LOCAL,
+            watchedFilter = LibraryWatchedFilter.UNWATCHED,
+            isWatched = { false },
+        )
+        val remote = filterLibrarySectionsByWatchedFilter(
+            sections = listOf(section),
+            sourceMode = LibrarySourceMode.TRAKT,
+            watchedFilter = LibraryWatchedFilter.UNWATCHED,
+            isWatched = { false },
+        )
+
+        assertEquals(listOf("plan"), local.single().items.map { it.id })
+        assertEquals(listOf("plan", "dropped", "hold"), remote.single().items.map { it.id })
+    }
+
+    @Test
     fun `vertical projection filters by genre and year with faceted counts`() {
         val section = LibrarySection(
             type = "local",

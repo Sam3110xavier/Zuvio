@@ -149,6 +149,16 @@ import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import com.nuvio.app.features.servers.ServerRepository
 import com.nuvio.app.features.home.components.HomePosterCard
+import com.nuvio.app.features.home.HomeContinueWatchingMaxRecentProgressItems
+import com.nuvio.app.features.home.filterEntriesForContinueWatchingWindow
+import com.nuvio.app.features.home.components.HomeContinueWatchingSection
+import com.nuvio.app.features.tracking.TrackingSettingsRepository
+import com.nuvio.app.features.watchprogress.ContinueWatchingItem
+import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepository
+import com.nuvio.app.features.watchprogress.WatchProgressClock
+import com.nuvio.app.features.watchprogress.WatchProgressRepository
+import com.nuvio.app.features.watchprogress.continueWatchingEntries
+import com.nuvio.app.features.watchprogress.toContinueWatchingItem
 import com.nuvio.app.features.home.components.HomeSkeletonRow
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.tracking.TrackingRefreshIntent
@@ -231,6 +241,18 @@ fun LibraryScreen(
         WatchedRepository.uiState
     }.collectAsStateWithLifecycle()
     val fullyWatchedSeriesKeys by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()
+    val watchProgressUiState by remember {
+        WatchProgressRepository.ensureLoaded()
+        WatchProgressRepository.uiState
+    }.collectAsStateWithLifecycle()
+    val continueWatchingPreferences by remember {
+        ContinueWatchingPreferencesRepository.ensureLoaded()
+        ContinueWatchingPreferencesRepository.uiState
+    }.collectAsStateWithLifecycle()
+    val trackingSettingsUiState by remember {
+        TrackingSettingsRepository.ensureLoaded()
+        TrackingSettingsRepository.uiState
+    }.collectAsStateWithLifecycle()
     val displaySettings by remember {
         LibraryDisplaySettingsRepository.ensureLoaded()
         LibraryDisplaySettingsRepository.uiState
@@ -253,6 +275,100 @@ fun LibraryScreen(
     val sourceMode = displaySettings.viewMode
         .takeUnless { it == LibraryViewMode.Servers && !hasServers }
         ?: LibraryViewMode.Saved
+
+    val isNativeLibrarySource = sourceMode == LibraryViewMode.Saved &&
+        uiState.sourceMode == LibrarySourceMode.LOCAL
+    val droppedSectionTitle = stringResource(Res.string.library_status_dropped)
+    val onHoldSectionTitle = stringResource(Res.string.library_status_on_hold)
+    val watchingSectionTitle = stringResource(Res.string.library_status_watching)
+    val nativeLibrarySections = remember(uiState.items, isNativeLibrarySource, droppedSectionTitle, onHoldSectionTitle) {
+        if (!isNativeLibrarySource) {
+            emptyList()
+        } else {
+            listOf(
+                LibrarySection(
+                    type = "nuvio:dropped",
+                    displayTitle = droppedSectionTitle,
+                    items = uiState.items.filter { it.nativeStatus == NativeLibraryStatus.DROPPED },
+                ),
+                LibrarySection(
+                    type = "nuvio:on_hold",
+                    displayTitle = onHoldSectionTitle,
+                    items = uiState.items.filter { it.nativeStatus == NativeLibraryStatus.ON_HOLD },
+                ),
+            ).filter { it.items.isNotEmpty() }
+        }
+    }
+    val nativeLibraryDisplaySections = remember(nativeLibrarySections) {
+        nativeLibrarySections.map { section ->
+            LibraryDisplaySection(
+                source = section,
+                type = section.type,
+                displayTitle = section.displayTitle,
+                previewEntries = section.items.take(LIBRARY_SECTION_PREVIEW_LIMIT).map { item ->
+                    LibraryDisplayEntry(
+                        globalKey = librarySectionItemKey(section.type, item),
+                        item = item,
+                        section = null,
+                        exiting = false,
+                    )
+                },
+            )
+        }
+    }
+    val continueWatchingCutoffEpochMs = remember(
+        watchProgressUiState.source,
+        trackingSettingsUiState.continueWatchingDaysCap,
+    ) {
+        WatchProgressRepository.activeProviderContinueWatchingCutoffEpochMs(
+            daysCap = trackingSettingsUiState.continueWatchingDaysCap,
+            nowEpochMs = WatchProgressClock.nowEpochMs(),
+        )
+    }
+    val effectiveWatchProgressEntries = remember(
+        watchProgressUiState.entries,
+        watchProgressUiState.hiddenContentIds,
+        continueWatchingCutoffEpochMs,
+    ) {
+        val droppedShows = HashMap<String, Boolean>()
+        val visibleProviderEntries = watchProgressUiState.entries.filterNot { entry ->
+            entry.parentMetaId in watchProgressUiState.hiddenContentIds ||
+                droppedShows.getOrPut(entry.parentMetaId) {
+                    WatchProgressRepository.isDroppedShow(entry.parentMetaId)
+                }
+        }
+        filterEntriesForContinueWatchingWindow(
+            entries = visibleProviderEntries,
+            cutoffEpochMs = continueWatchingCutoffEpochMs,
+        )
+    }
+    val nativeWatchingShelfEntries = remember(
+        effectiveWatchProgressEntries,
+        uiState.items,
+        isNativeLibrarySource,
+    ) {
+        if (!isNativeLibrarySource) {
+            emptyList()
+        } else {
+            val localItemsByKey = uiState.items.associateBy(::libraryDisplayItemKey)
+            effectiveWatchProgressEntries
+                .continueWatchingEntries(limit = HomeContinueWatchingMaxRecentProgressItems)
+                .mapNotNull { progress ->
+                    val parentKey = "${progress.parentMetaType.trim().lowercase()}:${progress.parentMetaId.trim()}"
+                    val savedItem = localItemsByKey[parentKey]
+                        ?: uiState.items.singleOrNull { it.id.trim() == progress.parentMetaId.trim() }
+                    savedItem
+                        ?.takeIf { it.nativeStatus == NativeLibraryStatus.PLAN_TO_WATCH }
+                        ?.let { item ->
+                            NativeLibraryContinueWatchingEntry(
+                                continueWatchingItem = progress.toContinueWatchingItem(),
+                                libraryItem = item,
+                            )
+                        }
+                }
+                .distinctBy { entry -> libraryDisplayItemKey(entry.libraryItem) }
+        }
+    }
     var showReleaseCalendar by rememberSaveable { mutableStateOf(false) }
     val releaseCalendarCacheState by LibraryReleaseCalendarCache.state.collectAsStateWithLifecycle()
     val releaseCalendarCacheKey = remember(uiState.items) {
@@ -314,6 +430,32 @@ fun LibraryScreen(
             uiState.sections
         }
     }
+    val horizontalSections = remember(
+        currentModeSections,
+        uiState.sourceMode,
+        sourceMode,
+        displaySettings.layoutMode,
+        libraryWatchedFilter,
+        watchedUiState.watchedKeys,
+        fullyWatchedSeriesKeys,
+    ) {
+        if (sourceMode.showsLibrarySections && displaySettings.layoutMode == LibraryLayoutMode.HORIZONTAL) {
+            filterLibrarySectionsByWatchedFilter(
+                sections = currentModeSections,
+                sourceMode = uiState.sourceMode,
+                watchedFilter = libraryWatchedFilter,
+                isWatched = { item ->
+                    WatchingState.isPosterWatched(
+                        watchedKeys = watchedUiState.watchedKeys,
+                        item = item.toMetaPreview(),
+                        fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                    )
+                },
+            )
+        } else {
+            currentModeSections
+        }
+    }
     val orderListKeys = if (!sourceMode.showsLibrarySections) emptyList() else {
         if (displaySettings.layoutMode == LibraryLayoutMode.HORIZONTAL) currentModeSections.map { it.type }
         else listOfNotNull(currentModeSections.firstOrNull { it.type == displaySettings.selectedSectionKey }?.type
@@ -321,10 +463,10 @@ fun LibraryScreen(
     }
     val providerOrders = rememberLibraryProviderOrders(uiState.sourceMode, orderListKeys, effectiveSortOption)
     val visibleSortOption = if (providerOrders.failed) LibrarySortOption.DEFAULT else effectiveSortOption
-    val sortedSections = remember(currentModeSections, displaySettings, uiState.sourceMode, sourceMode, providerOrders) {
+    val sortedSections = remember(horizontalSections, displaySettings, uiState.sourceMode, sourceMode, providerOrders) {
         if (sourceMode.showsLibrarySections && displaySettings.layoutMode == LibraryLayoutMode.HORIZONTAL) {
             sortLibrarySections(
-                sections = currentModeSections,
+                sections = horizontalSections,
                 selected = visibleSortOption,
                 sourceMode = uiState.sourceMode,
                 providerOrders = providerOrders.ranks,
@@ -851,6 +993,39 @@ fun LibraryScreen(
                                 activeDownloadItemFor = activeDownloadItemFor,
                                 onActiveDownloadTogglePause = onActiveDownloadTogglePause,
                             )
+                        }
+                        if (nativeLibraryDisplaySections.isNotEmpty()) {
+                            librarySections(
+                                displaySections = nativeLibraryDisplaySections,
+                                releaseInfoFor = releaseInfoFor,
+                                watchedKeys = watchedUiState.watchedKeys,
+                                fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                                sortOption = effectiveSortOption,
+                                posterPattern = effectivePosterPattern,
+                                onPosterClick = effectivePosterClick,
+                                onSectionViewAllClick = onSectionViewAllClick,
+                                onPosterLongClick = null,
+                                onDisintegrated = {},
+                            )
+                        }
+                        if (nativeWatchingShelfEntries.isNotEmpty()) {
+                            val watchingItemsByParentId = nativeWatchingShelfEntries.associate { entry ->
+                                entry.continueWatchingItem.parentMetaId to entry.libraryItem
+                            }
+                            item(key = "library-native-watching") {
+                                HomeContinueWatchingSection(
+                                    items = nativeWatchingShelfEntries.map { it.continueWatchingItem },
+                                    style = continueWatchingPreferences.style,
+                                    dataSourceKey = watchProgressUiState.source,
+                                    useEpisodeThumbnails = continueWatchingPreferences.useEpisodeThumbnails,
+                                    blurNextUp = continueWatchingPreferences.blurNextUp,
+                                    title = watchingSectionTitle,
+                                    onItemClick = { continueWatchingItem ->
+                                        watchingItemsByParentId[continueWatchingItem.parentMetaId]
+                                            ?.let { item -> effectivePosterClick?.invoke(item) }
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -3350,6 +3525,11 @@ private data class LibraryDisplaySection(
     val type: String,
     val displayTitle: String,
     val previewEntries: List<LibraryDisplayEntry>,
+)
+
+private data class NativeLibraryContinueWatchingEntry(
+    val continueWatchingItem: ContinueWatchingItem,
+    val libraryItem: LibraryItem,
 )
 
 private class LibraryExitingEntry(

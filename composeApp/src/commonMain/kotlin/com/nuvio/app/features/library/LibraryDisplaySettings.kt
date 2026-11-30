@@ -215,6 +215,31 @@ internal fun sortLibrarySections(
         section.copy(items = sortLibraryItems(section.items, selected, sourceMode, section.type, providerOrders[section.type]))
     }
 
+internal fun matchesLibraryWatchedFilter(
+    item: LibraryItem,
+    sourceMode: LibrarySourceMode,
+    watchedFilter: LibraryWatchedFilter,
+    isWatched: (LibraryItem) -> Boolean,
+): Boolean = when (watchedFilter) {
+    LibraryWatchedFilter.ALL -> true
+    LibraryWatchedFilter.WATCHED -> isWatched(item)
+    LibraryWatchedFilter.UNWATCHED -> !isWatched(item) &&
+        (sourceMode != LibrarySourceMode.LOCAL || item.nativeStatus == NativeLibraryStatus.PLAN_TO_WATCH)
+}
+
+internal fun filterLibrarySectionsByWatchedFilter(
+    sections: List<LibrarySection>,
+    sourceMode: LibrarySourceMode,
+    watchedFilter: LibraryWatchedFilter,
+    isWatched: (LibraryItem) -> Boolean,
+): List<LibrarySection> = sections.mapNotNull { section ->
+    section.copy(
+        items = section.items.filter { item ->
+            matchesLibraryWatchedFilter(item, sourceMode, watchedFilter, isWatched)
+        },
+    ).takeIf { section -> section.items.isNotEmpty() }
+}
+
 internal fun buildLibraryVerticalProjection(
     sections: List<LibrarySection>,
     sourceMode: LibrarySourceMode,
@@ -290,11 +315,12 @@ internal fun buildLibraryVerticalProjection(
     val filteredEntries = typeFilteredEntries.filter { entry ->
         (effectiveGenre == null || entry.item.hasLibraryGenre(effectiveGenre)) &&
             (effectiveYear == null || libraryReleaseYear(entry.item)?.toString() == effectiveYear) &&
-            when (watchedFilter) {
-                LibraryWatchedFilter.ALL -> true
-                LibraryWatchedFilter.WATCHED -> isWatched(entry.item)
-                LibraryWatchedFilter.UNWATCHED -> !isWatched(entry.item)
-            }
+            matchesLibraryWatchedFilter(
+                item = entry.item,
+                sourceMode = sourceMode,
+                watchedFilter = watchedFilter,
+                isWatched = isWatched,
+            )
     }
     val entryByKey = filteredEntries.associateBy { entry -> libraryDisplayItemKey(entry.item) }
     val sortedEntries = sortLibraryItems(

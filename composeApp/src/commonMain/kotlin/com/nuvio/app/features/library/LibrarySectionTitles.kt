@@ -16,6 +16,8 @@ private val librarySectionTitleResources: Map<String, StringResource> = mapOf(
     "simkl:status:hold" to Res.string.library_status_on_hold,
     "simkl:status:completed" to Res.string.library_status_completed,
     "simkl:status:dropped" to Res.string.library_status_dropped,
+    "nuvio:dropped" to Res.string.library_status_dropped,
+    "nuvio:on_hold" to Res.string.library_status_on_hold,
 )
 
 @Composable
