@@ -35,9 +35,25 @@ data class LibraryItem(
     override val trackingProviderItemId: String? = null,
     override val trackingSourceUrl: String? = null,
     val savedAtEpochMs: Long,
+    val nativeStatus: NativeLibraryStatus = NativeLibraryStatus.PLAN_TO_WATCH,
 ) : TrackingAttributedItem {
     override val trackingContentId: String
         get() = id
+}
+
+@Serializable
+enum class NativeLibraryStatus {
+    PLAN_TO_WATCH,
+    DROPPED,
+    ON_HOLD;
+
+    companion object {
+        fun fromWireValue(value: String?): NativeLibraryStatus =
+            entries.firstOrNull { status ->
+                status.name.equals(value?.trim(), ignoreCase = true) ||
+                    status.name.replace('_', ' ').equals(value?.trim(), ignoreCase = true)
+            } ?: PLAN_TO_WATCH
+    }
 }
 
 data class LibrarySection(

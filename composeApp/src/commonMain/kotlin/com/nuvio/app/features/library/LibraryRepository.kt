@@ -61,6 +61,8 @@ object LibraryRepository {
 
     private val _uiState = MutableStateFlow(LibraryUiState())
     val uiState: StateFlow<LibraryUiState> = _uiState.asStateFlow()
+    private val _localItems = MutableStateFlow<List<LibraryItem>>(emptyList())
+    val localItems: StateFlow<List<LibraryItem>> = _localItems.asStateFlow()
 
     private val localState = LibraryLocalState()
     private val loadLock = SynchronizedObject()
@@ -359,13 +361,55 @@ object LibraryRepository {
 
     fun save(item: LibraryItem) {
         ensureLoaded()
-        val snapshot = localState.upsert(item.copy(savedAtEpochMs = LibraryClock.nowEpochMs()))
+        val existing = localState.find(item.id, item.type)
+        val snapshot = localState.upsert(
+            item.copy(
+                savedAtEpochMs = existing?.savedAtEpochMs ?: LibraryClock.nowEpochMs(),
+                nativeStatus = existing?.nativeStatus ?: item.nativeStatus,
+            ),
+        )
         log.i {
             "Saving local library item item=${item.id} type=${item.type} profile=${snapshot.token.profileId}"
         }
         persist(snapshot)
         publish()
         pushToServer(snapshot)
+    }
+
+    fun localSavedItem(id: String, type: String): LibraryItem? {
+        ensureLoaded()
+        return localState.find(id, type)
+    }
+
+    fun saveNativeItem(item: LibraryItem, status: NativeLibraryStatus) {
+        ensureLoaded()
+        require(!item.isServerItem) { "Server titles cannot be added to the native library" }
+        val existing = localState.find(item.id, item.type)
+        val snapshot = localState.upsert(
+            item.copy(
+                savedAtEpochMs = existing?.savedAtEpochMs ?: LibraryClock.nowEpochMs(),
+                nativeStatus = status,
+            ),
+        )
+        if (existing == null && AddonEventDispatcher.hasEnabledAddonFor(ADDON_LIBRARY_RESOURCE)) {
+            AddonEventDispatcher.library(type = item.type, id = item.id, action = AddonLibraryAction.LIBRARY_ADD)
+        }
+        persist(snapshot)
+        publish()
+        pushToServer(snapshot)
+    }
+
+    fun removeNativeItem(id: String, type: String): Boolean {
+        ensureLoaded()
+        val result = localState.remove(id, type)
+        if (result.affectedCount == 0) return false
+        if (AddonEventDispatcher.hasEnabledAddonFor(ADDON_LIBRARY_RESOURCE)) {
+            AddonEventDispatcher.library(type = type, id = id, action = AddonLibraryAction.LIBRARY_REMOVE)
+        }
+        persist(result.snapshot)
+        publish()
+        pushToServer(result.snapshot)
+        return true
     }
 
     fun remove(id: String) {
@@ -650,6 +694,10 @@ object LibraryRepository {
 
     private fun publish() {
         val localSnapshot = localState.snapshot()
+        val localItems = localSnapshot.items.sortedByDescending(LibraryItem::savedAtEpochMs)
+        localState.runIfTokenCurrent(localSnapshot.token) {
+            _localItems.value = localItems
+        }
         val sourceMode = effectiveLibrarySourceMode()
         activeLibraryProvider(sourceMode)?.let { provider ->
             val providerSnapshot = provider.snapshot()
