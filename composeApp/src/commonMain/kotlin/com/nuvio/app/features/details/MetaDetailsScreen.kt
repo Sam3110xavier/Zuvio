@@ -534,16 +534,12 @@ fun MetaDetailsScreen(
                         Unit
                     }
                 }
-                val savePlanToWatch = remember(meta, localSavedItem) {
+                val savePlanToWatch = remember(meta) {
                     {
-                        if (localSavedItem == null) {
-                            LibraryRepository.saveNativeItem(
-                                item = meta.toLibraryItem(savedAtEpochMs = 0L),
-                                status = NativeLibraryStatus.PLAN_TO_WATCH,
-                            )
-                        } else {
-                            openNativeLibraryStatusPicker()
-                        }
+                        LibraryRepository.saveNativeItem(
+                            item = meta.toLibraryItem(savedAtEpochMs = 0L),
+                            status = NativeLibraryStatus.PLAN_TO_WATCH,
+                        )
                         Unit
                     }
                 }
