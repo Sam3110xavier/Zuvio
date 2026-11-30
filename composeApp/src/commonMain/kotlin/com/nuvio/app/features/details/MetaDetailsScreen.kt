@@ -1469,7 +1469,7 @@ fun MetaDetailsScreen(
                             backgroundColor = dominantBackdropColor.takeIf { dominantColorEnabled },
                             headerBackground = null,
                             onBack = onBackFromDetails,
-                            onToggleSaved = toggleSaved,
+                            onToggleSaved = openNativeLibraryStatusPicker,
                             glassBackdrop = cinematicContentBackdrop.takeIf { cinematicGlassEnabled && it.isReady },
                         )
 
