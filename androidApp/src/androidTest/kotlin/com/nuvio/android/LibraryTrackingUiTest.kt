@@ -17,6 +17,8 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.core.ui.TrackingListPickerDialog
+import com.nuvio.app.features.library.NativeLibraryStatus
+import com.nuvio.app.features.library.NativeLibraryStatusPickerDialog
 import com.nuvio.app.features.library.LibraryListDialogMode
 import com.nuvio.app.features.library.LibraryListDialogState
 import com.nuvio.app.features.library.LibraryListManagementController
@@ -137,6 +139,35 @@ class LibraryTrackingUiTest {
         compose.onNodeWithText("Failed to save list").assertIsDisplayed()
         compose.onNodeWithText("internal backend body").assertDoesNotExist()
         compose.onNodeWithText("Weekend").assertIsDisplayed()
+    }
+
+    @Test
+    fun nativeLibraryStatusPickerSelectsOnlyTheThreeNativeDestinations() {
+        val selected = mutableStateOf(NativeLibraryStatus.PLAN_TO_WATCH)
+        var saved = false
+        var removed = false
+        compose.setContent {
+            NuvioTheme {
+                NativeLibraryStatusPickerDialog(
+                    visible = true,
+                    title = "Arrival",
+                    selectedStatus = selected.value,
+                    isSaved = true,
+                    onStatusSelected = { selected.value = it },
+                    onDismiss = {},
+                    onSave = { saved = true },
+                    onRemove = { removed = true },
+                )
+            }
+        }
+        compose.onNodeWithText("Dropped").performClick()
+        compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithText("Remove").performClick()
+        compose.runOnIdle {
+            assertEquals(NativeLibraryStatus.DROPPED, selected.value)
+            assertEquals(true, saved)
+            assertEquals(true, removed)
+        }
     }
 
     private fun screenshot(name: String) {

@@ -146,6 +146,8 @@ import com.nuvio.app.features.details.components.TrailerPlayerPopup
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.mdblist.MdbListSettingsRepository
 import com.nuvio.app.features.library.LibraryRepository
+import com.nuvio.app.features.library.NativeLibraryStatus
+import com.nuvio.app.features.library.NativeLibraryStatusPickerDialog
 import com.nuvio.app.features.library.PendingTrackingMembershipRemoval
 import com.nuvio.app.features.library.TrackingMembershipRemovalConfirmationHost
 import com.nuvio.app.features.library.executeTrackingMembershipOperation
@@ -256,6 +258,10 @@ fun MetaDetailsScreen(
         LibraryRepository.ensureLoaded()
         LibraryRepository.uiState
     }.collectAsStateWithLifecycle()
+    val nativeLibraryItems by remember {
+        LibraryRepository.ensureLoaded()
+        LibraryRepository.localItems
+    }.collectAsStateWithLifecycle()
     val watchedUiState by remember {
         WatchedRepository.ensureLoaded()
         WatchedRepository.uiState
@@ -294,6 +300,10 @@ fun MetaDetailsScreen(
     var commentsError by remember(type, id) { mutableStateOf<String?>(null) }
     var selectedComment by remember(type, id) { mutableStateOf<TraktCommentReview?>(null) }
     val detailsScope = rememberCoroutineScope()
+    var showNativeLibraryStatusPicker by remember(type, id) { mutableStateOf(false) }
+    var selectedNativeLibraryStatus by remember(type, id) {
+        mutableStateOf(NativeLibraryStatus.PLAN_TO_WATCH)
+    }
     var showLibraryListPicker by remember(type, id) { mutableStateOf(false) }
     var pickerTabs by remember(type, id) { mutableStateOf<List<TrackingLibraryTab>>(emptyList()) }
     var pickerMembership by remember(type, id) { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
@@ -503,21 +513,26 @@ fun MetaDetailsScreen(
                 val meta = displayedMeta
                 val metaPreview = remember(meta) { meta.toMetaPreview() }
                 val todayIsoDate = CurrentDateProvider.todayIsoDate()
-                val isSaved = remember(
-                    libraryUiState.items,
-                    libraryUiState.sections,
-                    libraryUiState.sourceMode,
-                    meta.id,
-                    meta.type,
-                ) {
-                    LibraryRepository.isSaved(meta.id, meta.type)
+                val localSavedItem = remember(nativeLibraryItems, meta.id, meta.type) {
+                    nativeLibraryItems.firstOrNull { item ->
+                        item.id == meta.id && item.type.equals(meta.type, ignoreCase = true)
+                    }
                 }
+                val isSaved = localSavedItem != null
                 val isWatched = remember(watchedUiState.watchedKeys, fullyWatchedSeriesKeys, metaPreview) {
                     WatchingState.isPosterWatched(
                         watchedKeys = watchedUiState.watchedKeys,
                         item = metaPreview,
                         fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                     )
+                }
+                val openNativeLibraryStatusPicker = remember(meta, localSavedItem) {
+                    {
+                        selectedNativeLibraryStatus =
+                            localSavedItem?.nativeStatus ?: NativeLibraryStatus.PLAN_TO_WATCH
+                        showNativeLibraryStatusPicker = true
+                        Unit
+                    }
                 }
                 val openLibraryListPicker = remember(meta) {
                     {
@@ -539,46 +554,6 @@ fun MetaDetailsScreen(
                                 pickerError = error.message ?: getString(Res.string.trakt_lists_load_failed)
                             }
                             pickerPending = false
-                        }
-                        Unit
-                    }
-                }
-                val toggleSaved = remember(meta, trackingListsUpdateFailedMessage) {
-                    {
-                        val item = meta.toLibraryItem(savedAtEpochMs = 0L)
-                        detailsScope.launch {
-                            val toggleMembership: suspend (Set<TrackingProviderId>) ->
-                                TrackingMembershipApplyResult = { confirmedProviders ->
-                                LibraryRepository.toggleSaved(
-                                    item = item,
-                                    confirmedRemovalProviders = confirmedProviders,
-                                )
-                            }
-                            executeTrackingMembershipOperation(
-                                operation = { toggleMembership(emptySet()) },
-                                onSuccess = { result ->
-                                    if (result.requiresRemovalConfirmation) {
-                                        pendingTrackingRemoval = PendingTrackingMembershipRemoval(
-                                            itemTitle = item.name,
-                                            confirmations = result.requiredRemovalConfirmations,
-                                            retry = toggleMembership,
-                                            onApplied = ::showTrackingMembershipRewriteFeedback,
-                                            onFailure = { error ->
-                                                NuvioToastController.show(
-                                                    error.message ?: trackingListsUpdateFailedMessage,
-                                                )
-                                            },
-                                        )
-                                    } else {
-                                        showTrackingMembershipRewriteFeedback(result)
-                                    }
-                                },
-                                onFailure = { error ->
-                                    NuvioToastController.show(
-                                        error.message ?: trackingListsUpdateFailedMessage,
-                                    )
-                                },
-                            )
                         }
                         Unit
                     }
@@ -1279,7 +1254,7 @@ fun MetaDetailsScreen(
                                                             onPlayLongClick = if (showManualPlayOption) onPrimaryPlayLongClick else null,
                                                             onShuffleClick = onShuffleClick,
                                                             onWatchedClick = toggleWatched,
-                                                            onSaveClick = toggleSaved,
+                                                            onSaveClick = openNativeLibraryStatusPicker,
                                                             onSaveLongClick = openLibraryListPicker,
                                                             onDownloadClick = onDownloadClick,
                                                             onPlayFromStartClick = onPlayFromStartClick,
@@ -1340,7 +1315,7 @@ fun MetaDetailsScreen(
                                         onShuffleClick = onShuffleClick,
                                         shuffleEnabled = shuffleSettings.enabled,
                                         onPrimaryPlayLongClick = onPrimaryPlayLongClick,
-                                        onSaveClick = toggleSaved,
+                                        onSaveClick = openNativeLibraryStatusPicker,
                                         onSaveLongClick = openLibraryListPicker,
                                         onWatchedClick = toggleWatched,
                                         userRating = titleUserRating,
@@ -1724,6 +1699,26 @@ fun MetaDetailsScreen(
                                 },
                             )
                         }
+
+                        NativeLibraryStatusPickerDialog(
+                            visible = showNativeLibraryStatusPicker,
+                            title = meta.name,
+                            selectedStatus = selectedNativeLibraryStatus,
+                            isSaved = isSaved,
+                            onStatusSelected = { selectedNativeLibraryStatus = it },
+                            onDismiss = { showNativeLibraryStatusPicker = false },
+                            onSave = {
+                                LibraryRepository.saveNativeItem(
+                                    item = meta.toLibraryItem(savedAtEpochMs = 0L),
+                                    status = selectedNativeLibraryStatus,
+                                )
+                                showNativeLibraryStatusPicker = false
+                            },
+                            onRemove = {
+                                LibraryRepository.removeNativeItem(id = meta.id, type = meta.type)
+                                showNativeLibraryStatusPicker = false
+                            },
+                        )
 
                         TrackingListPickerDialog(
                             visible = showLibraryListPicker,

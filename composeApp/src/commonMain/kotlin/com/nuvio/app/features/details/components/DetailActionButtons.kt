@@ -444,7 +444,7 @@ private fun detailActionSet(
         onClick = onWatchedClick,
     )
     val saveAction = DetailSecondaryAction(
-        label = stringResource(if (isSaved) Res.string.hero_remove_from_library else Res.string.hero_add_to_library),
+        label = stringResource(if (isSaved) Res.string.sidebar_library else Res.string.hero_add_to_library),
         icon = Icons.Default.Add,
         drawable = Res.drawable.sidebar_library.takeIf { isSaved },
         isActive = isSaved,
