@@ -278,44 +278,6 @@ fun LibraryScreen(
 
     val isNativeLibrarySource = sourceMode == LibraryViewMode.Saved &&
         uiState.sourceMode == LibrarySourceMode.LOCAL
-    val droppedSectionTitle = stringResource(Res.string.library_status_dropped)
-    val onHoldSectionTitle = stringResource(Res.string.library_status_on_hold)
-    val watchingSectionTitle = stringResource(Res.string.library_status_watching)
-    val nativeLibrarySections = remember(uiState.items, isNativeLibrarySource, droppedSectionTitle, onHoldSectionTitle) {
-        if (!isNativeLibrarySource) {
-            emptyList()
-        } else {
-            listOf(
-                LibrarySection(
-                    type = "nuvio:dropped",
-                    displayTitle = droppedSectionTitle,
-                    items = uiState.items.filter { it.nativeStatus == NativeLibraryStatus.DROPPED },
-                ),
-                LibrarySection(
-                    type = "nuvio:on_hold",
-                    displayTitle = onHoldSectionTitle,
-                    items = uiState.items.filter { it.nativeStatus == NativeLibraryStatus.ON_HOLD },
-                ),
-            ).filter { it.items.isNotEmpty() }
-        }
-    }
-    val nativeLibraryDisplaySections = remember(nativeLibrarySections) {
-        nativeLibrarySections.map { section ->
-            LibraryDisplaySection(
-                source = section,
-                type = section.type,
-                displayTitle = section.displayTitle,
-                previewEntries = section.items.take(LIBRARY_SECTION_PREVIEW_LIMIT).map { item ->
-                    LibraryDisplayEntry(
-                        globalKey = librarySectionItemKey(section.type, item),
-                        item = item,
-                        section = null,
-                        exiting = false,
-                    )
-                },
-            )
-        }
-    }
     val continueWatchingCutoffEpochMs = remember(
         watchProgressUiState.source,
         trackingSettingsUiState.continueWatchingDaysCap,
@@ -461,7 +423,6 @@ fun LibraryScreen(
                     )
                 },
                 isWatching = isNativeWatchingItem,
-                isWatching = isNativeWatchingItem,
             )
         } else {
             currentModeSections
@@ -517,6 +478,7 @@ fun LibraryScreen(
                         fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                     )
                 },
+                isWatching = isNativeWatchingItem,
             )
         } else {
             LibraryVerticalProjection(
@@ -1006,39 +968,7 @@ fun LibraryScreen(
                                 onActiveDownloadTogglePause = onActiveDownloadTogglePause,
                             )
                         }
-                        if (nativeLibraryDisplaySections.isNotEmpty()) {
-                            librarySections(
-                                displaySections = nativeLibraryDisplaySections,
-                                releaseInfoFor = releaseInfoFor,
-                                watchedKeys = watchedUiState.watchedKeys,
-                                fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                                sortOption = effectiveSortOption,
-                                posterPattern = effectivePosterPattern,
-                                onPosterClick = effectivePosterClick,
-                                onSectionViewAllClick = onSectionViewAllClick,
-                                onPosterLongClick = null,
-                                onDisintegrated = {},
-                            )
-                        }
-                        if (nativeWatchingShelfEntries.isNotEmpty()) {
-                            val watchingItemsByParentId = nativeWatchingShelfEntries.associate { entry ->
-                                entry.continueWatchingItem.parentMetaId to entry.libraryItem
-                            }
-                            item(key = "library-native-watching") {
-                                HomeContinueWatchingSection(
-                                    items = nativeWatchingShelfEntries.map { it.continueWatchingItem },
-                                    style = continueWatchingPreferences.style,
-                                    dataSourceKey = watchProgressUiState.source,
-                                    useEpisodeThumbnails = continueWatchingPreferences.useEpisodeThumbnails,
-                                    blurNextUp = continueWatchingPreferences.blurNextUp,
-                                    title = watchingSectionTitle,
-                                    onItemClick = { continueWatchingItem ->
-                                        watchingItemsByParentId[continueWatchingItem.parentMetaId]
-                                            ?.let { item -> effectivePosterClick?.invoke(item) }
-                                    },
-                                )
-                            }
-                        }
+
                     }
                 }
             }
