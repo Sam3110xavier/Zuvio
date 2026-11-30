@@ -361,6 +361,7 @@ fun LibraryScreen(
     val libraryWatchedFilter = remember(libraryWatchedFilterName) {
         runCatching { LibraryWatchedFilter.valueOf(libraryWatchedFilterName) }.getOrDefault(LibraryWatchedFilter.ALL)
     }
+    val nativeLibrarySection = displaySettings.nativeSection
     val coroutineScope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     ScreenActivityEffect(listState) { screenActive ->
@@ -389,6 +390,7 @@ fun LibraryScreen(
         sourceMode,
         displaySettings.layoutMode,
         libraryWatchedFilter,
+        nativeLibrarySection,
         watchedUiState.watchedKeys,
         fullyWatchedSeriesKeys,
         nativeWatchingItemKeys,
@@ -406,6 +408,7 @@ fun LibraryScreen(
                     )
                 },
                 isWatching = isNativeWatchingItem,
+                nativeSection = nativeLibrarySection,
             )
         } else {
             currentModeSections
@@ -462,6 +465,7 @@ fun LibraryScreen(
                     )
                 },
                 isWatching = isNativeWatchingItem,
+                nativeSection = nativeLibrarySection,
             )
         } else {
             LibraryVerticalProjection(
@@ -911,11 +915,13 @@ fun LibraryScreen(
                                     sortOption = effectiveSortOption,
                                     verticalProjection = verticalProjection,
                                     watchedFilter = libraryWatchedFilter,
+                                    nativeSection = nativeLibrarySection,
                                     onSectionSelected = LibraryDisplaySettingsRepository::setSelectedSection,
                                     onTypeSelected = LibraryDisplaySettingsRepository::setSelectedType,
                                     onGenreSelected = { genre -> libraryGenre = genre },
                                     onYearSelected = { year -> libraryYear = year },
                                     onWatchedFilterSelected = { filter -> libraryWatchedFilterName = filter.name },
+                                    onNativeSectionSelected = LibraryDisplaySettingsRepository::setNativeSection,
                                     onSortSelected = LibraryDisplaySettingsRepository::setSortOption,
                                     modifier = libraryContentTransitionModifier()
                                         .padding(horizontal = 16.dp)
