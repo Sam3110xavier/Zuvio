@@ -230,33 +230,6 @@ internal fun sortLibrarySections(
         section.copy(items = sortLibraryItems(section.items, selected, sourceMode, section.type, providerOrders[section.type]))
     }
 
-internal enum class NativeLibrarySection {
-    ALL,
-    PLAN_TO_WATCH,
-    DROPPED,
-    ON_HOLD,
-}
-
-internal fun matchesNativeLibrarySection(
-    item: LibraryItem,
-    section: NativeLibrarySection,
-): Boolean = when (section) {
-    NativeLibrarySection.ALL -> true
-    NativeLibrarySection.PLAN_TO_WATCH -> item.nativeStatus == NativeLibraryStatus.PLAN_TO_WATCH
-    NativeLibrarySection.DROPPED -> item.nativeStatus == NativeLibraryStatus.DROPPED
-    NativeLibrarySection.ON_HOLD -> item.nativeStatus == NativeLibraryStatus.ON_HOLD
-}
-
-internal fun matchesNativeLibrarySection(
-    item: LibraryItem,
-    section: NativeLibrarySection,
-): Boolean = when (section) {
-    NativeLibrarySection.ALL -> true
-    NativeLibrarySection.PLAN_TO_WATCH -> item.nativeStatus == NativeLibraryStatus.PLAN_TO_WATCH
-    NativeLibrarySection.DROPPED -> item.nativeStatus == NativeLibraryStatus.DROPPED
-    NativeLibrarySection.ON_HOLD -> item.nativeStatus == NativeLibraryStatus.ON_HOLD
-}
-
 internal fun matchesLibraryWatchedFilter(
     item: LibraryItem,
     sourceMode: LibrarySourceMode,
