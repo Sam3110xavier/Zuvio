@@ -11,6 +11,7 @@
     <string name="profile_custom_background_url">Custom background URL</string>
     <string name="profile_custom_background_url_description">Paste an image link to use as this profile\'s background, or leave this empty to use the default background.</string>
     <string name="profile_custom_background_url_placeholder">https://example.com/background.jpg</string>
+    <string name="profile_save_failed">Could not finish saving this profile. Try again.</string>
     <string name="profile_background_url_invalid">Enter a valid http:// or https:// image URL.</string>
     <string name="about_licenses_attributions_subtitle">Data sources, acknowledgements, and platform licenses</string>
     <string name="about_supporters_contributors_subtitle">Open recognition and project credits</string>

@@ -88,6 +88,8 @@ fun ProfileEditScreen(
     var customBackgroundUrlInput by rememberSaveable { mutableStateOf(currentProfile?.profileBackgroundUrl.orEmpty()) }
     var usesPrimaryAddons by rememberSaveable { mutableStateOf(currentProfile?.usesPrimaryAddons ?: false) }
     var isSaving by remember { mutableStateOf(false) }
+    var backgroundEdited by rememberSaveable { mutableStateOf(false) }
+    var showSaveFailure by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showPinSetup by remember { mutableStateOf(false) }
     var showPinClear by remember { mutableStateOf(false) }
@@ -98,6 +100,14 @@ fun ProfileEditScreen(
         currentProfile?.userId,
     ) {
         mutableStateOf(false)
+    }
+
+    LaunchedEffect(currentProfile?.profileBackgroundId, currentProfile?.profileBackgroundUrl) {
+        if (!backgroundEdited) {
+            selectedBackgroundId = currentProfile?.profileBackgroundId
+            selectedBackgroundUrl = currentProfile?.profileBackgroundUrl
+            customBackgroundUrlInput = selectedBackgroundUrl.orEmpty()
+        }
     }
 
     LaunchedEffect(currentProfile?.profileIndex, currentProfile?.userId) {
@@ -170,16 +180,22 @@ fun ProfileEditScreen(
                         usesPrimaryAddons = usesPrimaryAddons,
                     )
                 } else {
-                    ProfileRepository.updateProfile(
-                        profileIndex = currentProfile!!.profileIndex,
+                    val editedProfile = checkNotNull(currentProfile)
+                    val saved = ProfileRepository.updateProfile(
+                        profileIndex = editedProfile.profileIndex,
                         name = name,
                         avatarColorHex = avatarColorHex,
                         avatarId = if (customAvatarUrl == null) selectedAvatarId else null,
                         avatarUrl = customAvatarUrl,
-                        profileBackgroundId = selectedBackgroundId,
-                        profileBackgroundUrl = selectedBackgroundUrl,
+                        profileBackgroundId = if (backgroundEdited) selectedBackgroundId else editedProfile.profileBackgroundId,
+                        profileBackgroundUrl = if (backgroundEdited) selectedBackgroundUrl else editedProfile.profileBackgroundUrl,
                         usesPrimaryAddons = usesPrimaryAddons,
+                        backgroundEdited = backgroundEdited,
                     )
+                    if (!saved) {
+                        showSaveFailure = true
+                        return@launch
+                    }
                 }
                 onSaved()
             } finally {
@@ -266,6 +282,7 @@ fun ProfileEditScreen(
                             customBackgroundUrl = currentProfile?.profileBackgroundUrl,
                             standardBackgroundColor = previewAccent,
                             onSelectionChange = { id, url ->
+                                backgroundEdited = true
                                 selectedBackgroundId = id
                                 selectedBackgroundUrl = url
                                 customBackgroundUrlInput = ""
@@ -293,6 +310,7 @@ fun ProfileEditScreen(
                         NuvioInputField(
                             value = customBackgroundUrlInput,
                             onValueChange = { value ->
+                                backgroundEdited = true
                                 customBackgroundUrlInput = value
                                 val normalized = normalizedAvatarUrl(value)
                                 if (normalized != null) {
@@ -550,6 +568,17 @@ fun ProfileEditScreen(
                 }
             },
             onDismiss = { showBiometricDisablePin = false },
+        )
+    }
+
+    if (showSaveFailure) {
+        NuvioStatusModal(
+            title = stringResource(Res.string.profile_edit_edit_title),
+            message = stringResource(Res.string.profile_save_failed),
+            isVisible = true,
+            confirmText = stringResource(Res.string.action_ok),
+            onConfirm = { showSaveFailure = false },
+            onDismiss = { showSaveFailure = false },
         )
     }
 
