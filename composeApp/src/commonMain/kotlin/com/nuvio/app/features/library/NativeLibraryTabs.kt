@@ -50,7 +50,7 @@ internal fun buildNativeLibrarySections(
             }
             if (saved != null && explicitlyPlanned(saved)) return@mapIndexedNotNull null
             val sortTimestamp = continueWatching.size.toLong() - index
-            saved?.copy(savedAtEpochMs = sortTimestamp) ?: LibraryItem(
+            val item = saved ?: LibraryItem(
                 id = progress.parentMetaId,
                 type = progress.parentMetaType,
                 name = progress.title,
@@ -59,6 +59,7 @@ internal fun buildNativeLibrarySections(
                 logo = progress.logo,
                 savedAtEpochMs = sortTimestamp,
             )
+            if (isWatched(item)) null else item.copy(savedAtEpochMs = sortTimestamp)
         }.groupBy(LibraryItem::type).map { (type, items) ->
             LibrarySection(type, type.toLibraryDisplayTitle(), items)
         }
@@ -70,7 +71,8 @@ internal fun buildNativeLibrarySections(
             when (tab) {
                 NativeLibraryTab.PLANNED ->
                     (explicitTab == null || explicitTab == tab) &&
-                        !isWatched(item) && libraryDisplayItemKey(item) !in continueWatching
+                        !isWatched(item) &&
+                        (explicitlyPlanned(item) || libraryDisplayItemKey(item) !in continueWatching)
                 NativeLibraryTab.COMPLETED ->
                     (explicitTab == null || explicitTab == NativeLibraryTab.PLANNED) && isWatched(item)
                 else -> explicitTab == tab

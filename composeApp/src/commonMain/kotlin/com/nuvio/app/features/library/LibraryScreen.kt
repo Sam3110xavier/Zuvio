@@ -315,9 +315,17 @@ fun LibraryScreen(
         emptyList()
     }
     val continuingByKey = remember(continuingItems) {
-        continuingItems.distinctBy(ContinueWatchingItem::libraryKey).associateBy(ContinueWatchingItem::libraryKey)
+        buildMap {
+            continuingItems.forEach { item ->
+                val key = item.libraryKey()
+                if (key !in this) put(key, item)
+            }
+        }
     }
-    val latestActivity = if (isNativeLibrary && uiState.items.any { it.nativeStatus == NativeLibraryStatus.PLAN_TO_WATCH }) {
+    val latestActivity = if (
+        (nativeTab == NativeLibraryTab.PLANNED || nativeTab == NativeLibraryTab.WATCHING) &&
+        uiState.items.any { it.nativeStatus == NativeLibraryStatus.PLAN_TO_WATCH }
+    ) {
         val progress by remember {
             WatchProgressRepository.ensureLoaded()
             WatchProgressRepository.uiState

@@ -11,10 +11,11 @@ class NativeLibraryTabsTest {
             title("planned"),
             title("watching"),
             title("watched"),
+            title("watched-planned", NativeLibraryStatus.PLAN_TO_WATCH),
             title("held", NativeLibraryStatus.ON_HOLD),
             title("dropped", NativeLibraryStatus.DROPPED),
         )
-        val continuing = listOf("unsaved", "watching", "held", "dropped")
+        val continuing = listOf("unsaved", "watching", "held", "dropped", "watched", "watched-planned", "watched-unsaved")
             .map(::progress)
             .associateBy(ContinueWatchingItem::libraryKey)
 
@@ -23,12 +24,12 @@ class NativeLibraryTabsTest {
                 sections = listOf(LibrarySection("movie", "Movies", savedTitles)),
                 tab = tab,
                 continueWatching = continuing,
-                isWatched = { it.id == "watched" || it.id == "held" },
+                isWatched = { it.id.startsWith("watched") || it.id == "held" },
             ).flatMap { section -> section.items.map(LibraryItem::id) }
 
         assertEquals(listOf("planned"), ids(NativeLibraryTab.PLANNED))
         assertEquals(listOf("unsaved", "watching"), ids(NativeLibraryTab.WATCHING))
-        assertEquals(listOf("watched"), ids(NativeLibraryTab.COMPLETED))
+        assertEquals(listOf("watched", "watched-planned"), ids(NativeLibraryTab.COMPLETED))
         assertEquals(listOf("held"), ids(NativeLibraryTab.ON_HOLD))
         assertEquals(listOf("dropped"), ids(NativeLibraryTab.DROPPED))
     }
