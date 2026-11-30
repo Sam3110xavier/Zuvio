@@ -1,6 +1,7 @@
 package com.nuvio.app.features.library.sync
 
 import com.nuvio.app.features.library.LibraryItem
+import com.nuvio.app.features.library.NativeLibraryStatus
 import com.nuvio.app.features.library.LibraryLocalState
 import com.nuvio.app.features.library.LibraryStoragePayloadCodec
 import com.nuvio.app.features.library.toMetaPreview
@@ -33,6 +34,36 @@ class SupabaseLibrarySyncAdapterTest {
 
         assertEquals(item.logo, payload.getValue("logo").jsonPrimitive.content)
         assertEquals(item, json.decodeFromString<LibrarySyncItem>(payload.toString()).toLibraryItem())
+    }
+
+    @Test
+    fun `library push and snapshot decode preserve native status`() {
+        for (status in listOf(NativeLibraryStatus.DROPPED, NativeLibraryStatus.ON_HOLD)) {
+            val item = LibraryItem(
+                id = "tt123",
+                type = "movie",
+                name = "Title",
+                savedAtEpochMs = 1L,
+                nativeStatus = status,
+            )
+            val payload = json.parseToJsonElement(json.encodeToString(item.toSyncItem())).jsonObject
+
+            assertEquals(status.name.lowercase(), payload.getValue("native_status").jsonPrimitive.content)
+            assertEquals(status, json.decodeFromString<LibrarySyncItem>(payload.toString()).toLibraryItem().nativeStatus)
+        }
+    }
+
+    @Test
+    fun `delta decode preserves native status and legacy payload defaults to plan to watch`() {
+        val dropped = json.decodeFromString<LibraryDeltaSyncItem>(
+            """{"event_id":2,"operation":"upsert","content_id":"tt123","content_type":"movie","native_status":"dropped"}""",
+        )
+        val legacy = json.decodeFromString<LibrarySyncItem>(
+            """{"content_id":"tt123","content_type":"movie"}""",
+        )
+
+        assertEquals(NativeLibraryStatus.DROPPED, dropped.toLibraryItem().nativeStatus)
+        assertEquals(NativeLibraryStatus.PLAN_TO_WATCH, legacy.toLibraryItem().nativeStatus)
     }
 
     @Test
