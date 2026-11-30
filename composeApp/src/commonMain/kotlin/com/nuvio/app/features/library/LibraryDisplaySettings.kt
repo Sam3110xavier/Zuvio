@@ -30,12 +30,20 @@ enum class LibraryWatchedFilter {
     UNWATCHED,
 }
 
+internal enum class NativeLibrarySection {
+    ALL,
+    PLAN_TO_WATCH,
+    DROPPED,
+    ON_HOLD,
+}
+
 data class LibraryDisplaySettingsUiState(
     val layoutMode: LibraryLayoutMode = LibraryLayoutMode.HORIZONTAL,
     val sortOption: LibrarySortOption = LibrarySortOption.DEFAULT,
     val viewMode: LibraryViewMode = LibraryViewMode.Saved,
     val selectedSectionKey: String? = null,
     val selectedType: String? = null,
+    val nativeSection: NativeLibrarySection = NativeLibrarySection.ALL,
 )
 
 /** Which collection the Library tab shows. */
@@ -103,6 +111,13 @@ object LibraryDisplaySettingsRepository {
         ensureLoaded()
         if (_uiState.value.selectedType == type) return
         _uiState.value = _uiState.value.copy(selectedType = type)
+        persist()
+    }
+
+    fun setNativeSection(section: NativeLibrarySection) {
+        ensureLoaded()
+        if (_uiState.value.nativeSection == section) return
+        _uiState.value = _uiState.value.copy(nativeSection = section, selectedType = null)
         persist()
     }
 
@@ -220,6 +235,16 @@ internal enum class NativeLibrarySection {
     PLAN_TO_WATCH,
     DROPPED,
     ON_HOLD,
+}
+
+internal fun matchesNativeLibrarySection(
+    item: LibraryItem,
+    section: NativeLibrarySection,
+): Boolean = when (section) {
+    NativeLibrarySection.ALL -> true
+    NativeLibrarySection.PLAN_TO_WATCH -> item.nativeStatus == NativeLibraryStatus.PLAN_TO_WATCH
+    NativeLibrarySection.DROPPED -> item.nativeStatus == NativeLibraryStatus.DROPPED
+    NativeLibrarySection.ON_HOLD -> item.nativeStatus == NativeLibraryStatus.ON_HOLD
 }
 
 internal fun matchesNativeLibrarySection(
@@ -408,6 +433,7 @@ private data class StoredLibraryDisplaySettings(
     @SerialName("view_mode") val viewMode: String? = null,
     @SerialName("selected_section_key") val selectedSectionKey: String? = null,
     @SerialName("selected_type") val selectedType: String? = null,
+    @SerialName("native_section") val nativeSection: String = NativeLibrarySection.ALL.name,
 )
 
 private fun libraryProviderOrderComparator(ranks: Map<String, Int>): Comparator<LibraryItem> =
