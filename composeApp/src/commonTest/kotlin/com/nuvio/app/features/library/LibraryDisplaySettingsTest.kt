@@ -229,7 +229,7 @@ class LibraryDisplaySettingsTest {
     }
 
     @Test
-    fun `local unwatched is Plan to Watch while watched remains history based`() {
+    fun `local unwatched is Plan to Watch while watched and in progress use their own projections`() {
         val section = LibrarySection(
             type = "local",
             displayTitle = "Library",
@@ -238,9 +238,11 @@ class LibraryDisplaySettingsTest {
                 item("dropped").copy(nativeStatus = NativeLibraryStatus.DROPPED),
                 item("hold").copy(nativeStatus = NativeLibraryStatus.ON_HOLD),
                 item("completed"),
+                item("watching"),
             ),
         )
         val watchedIds = setOf("completed")
+        val watchingIds = setOf("watching")
         fun projectionFor(filter: LibraryWatchedFilter) = buildLibraryVerticalProjection(
             sections = listOf(section),
             sourceMode = LibrarySourceMode.LOCAL,
@@ -249,9 +251,10 @@ class LibraryDisplaySettingsTest {
             sortOption = LibrarySortOption.TITLE_ASC,
             watchedFilter = filter,
             isWatched = { it.id in watchedIds },
+            isWatching = { it.id in watchingIds },
         ).entries.map { it.item.id }
 
-        assertEquals(listOf("completed", "dropped", "hold", "plan"), projectionFor(LibraryWatchedFilter.ALL))
+        assertEquals(listOf("completed", "dropped", "hold", "plan", "watching"), projectionFor(LibraryWatchedFilter.ALL))
         assertEquals(listOf("completed"), projectionFor(LibraryWatchedFilter.WATCHED))
         assertEquals(listOf("plan"), projectionFor(LibraryWatchedFilter.UNWATCHED))
     }
@@ -265,6 +268,7 @@ class LibraryDisplaySettingsTest {
                 item("plan"),
                 item("dropped").copy(nativeStatus = NativeLibraryStatus.DROPPED),
                 item("hold").copy(nativeStatus = NativeLibraryStatus.ON_HOLD),
+                item("watching"),
             ),
         )
         val local = filterLibrarySectionsByWatchedFilter(
@@ -272,6 +276,7 @@ class LibraryDisplaySettingsTest {
             sourceMode = LibrarySourceMode.LOCAL,
             watchedFilter = LibraryWatchedFilter.UNWATCHED,
             isWatched = { false },
+            isWatching = { it.id == "watching" },
         )
         val remote = filterLibrarySectionsByWatchedFilter(
             sections = listOf(section),
@@ -281,7 +286,7 @@ class LibraryDisplaySettingsTest {
         )
 
         assertEquals(listOf("plan"), local.single().items.map { it.id })
-        assertEquals(listOf("plan", "dropped", "hold"), remote.single().items.map { it.id })
+        assertEquals(listOf("plan", "dropped", "hold", "watching"), remote.single().items.map { it.id })
     }
 
     @Test

@@ -220,10 +220,12 @@ internal fun matchesLibraryWatchedFilter(
     sourceMode: LibrarySourceMode,
     watchedFilter: LibraryWatchedFilter,
     isWatched: (LibraryItem) -> Boolean,
+    isWatching: (LibraryItem) -> Boolean = { false },
 ): Boolean = when (watchedFilter) {
     LibraryWatchedFilter.ALL -> true
     LibraryWatchedFilter.WATCHED -> isWatched(item)
     LibraryWatchedFilter.UNWATCHED -> !isWatched(item) &&
+        !isWatching(item) &&
         (sourceMode != LibrarySourceMode.LOCAL || item.nativeStatus == NativeLibraryStatus.PLAN_TO_WATCH)
 }
 
@@ -232,10 +234,11 @@ internal fun filterLibrarySectionsByWatchedFilter(
     sourceMode: LibrarySourceMode,
     watchedFilter: LibraryWatchedFilter,
     isWatched: (LibraryItem) -> Boolean,
+    isWatching: (LibraryItem) -> Boolean = { false },
 ): List<LibrarySection> = sections.mapNotNull { section ->
     section.copy(
         items = section.items.filter { item ->
-            matchesLibraryWatchedFilter(item, sourceMode, watchedFilter, isWatched)
+            matchesLibraryWatchedFilter(item, sourceMode, watchedFilter, isWatched, isWatching)
         },
     ).takeIf { section -> section.items.isNotEmpty() }
 }
@@ -251,6 +254,7 @@ internal fun buildLibraryVerticalProjection(
     selectedYear: String? = null,
     watchedFilter: LibraryWatchedFilter = LibraryWatchedFilter.ALL,
     isWatched: (LibraryItem) -> Boolean = { false },
+    isWatching: (LibraryItem) -> Boolean = { false },
 ): LibraryVerticalProjection {
     val availableSections = if (sourceMode.isRemoteTrackingSource) sections else emptyList()
     val selectedSection = if (sourceMode.isRemoteTrackingSource) {
@@ -320,6 +324,7 @@ internal fun buildLibraryVerticalProjection(
                 sourceMode = sourceMode,
                 watchedFilter = watchedFilter,
                 isWatched = isWatched,
+                isWatching = isWatching,
             )
     }
     val entryByKey = filteredEntries.associateBy { entry -> libraryDisplayItemKey(entry.item) }

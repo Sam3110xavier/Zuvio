@@ -369,6 +369,14 @@ fun LibraryScreen(
                 .distinctBy { entry -> libraryDisplayItemKey(entry.libraryItem) }
         }
     }
+    val nativeWatchingItemKeys = remember(nativeWatchingShelfEntries) {
+        nativeWatchingShelfEntries.mapTo(mutableSetOf()) { entry ->
+            libraryDisplayItemKey(entry.libraryItem)
+        }
+    }
+    val isNativeWatchingItem: (LibraryItem) -> Boolean = remember(nativeWatchingItemKeys) {
+        { item -> libraryDisplayItemKey(item) in nativeWatchingItemKeys }
+    }
     var showReleaseCalendar by rememberSaveable { mutableStateOf(false) }
     val releaseCalendarCacheState by LibraryReleaseCalendarCache.state.collectAsStateWithLifecycle()
     val releaseCalendarCacheKey = remember(uiState.items) {
@@ -438,6 +446,7 @@ fun LibraryScreen(
         libraryWatchedFilter,
         watchedUiState.watchedKeys,
         fullyWatchedSeriesKeys,
+        nativeWatchingItemKeys,
     ) {
         if (sourceMode.showsLibrarySections && displaySettings.layoutMode == LibraryLayoutMode.HORIZONTAL) {
             filterLibrarySectionsByWatchedFilter(
@@ -451,6 +460,8 @@ fun LibraryScreen(
                         fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                     )
                 },
+                isWatching = isNativeWatchingItem,
+                isWatching = isNativeWatchingItem,
             )
         } else {
             currentModeSections
@@ -483,6 +494,7 @@ fun LibraryScreen(
         libraryWatchedFilter,
         watchedUiState.watchedKeys,
         fullyWatchedSeriesKeys,
+        nativeWatchingItemKeys,
         displaySettings,
         sourceMode,
         providerOrders,
