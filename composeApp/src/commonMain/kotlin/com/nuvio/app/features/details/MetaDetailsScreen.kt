@@ -2048,6 +2048,7 @@ private fun DetailHeaderOverlay(
     headerBackground: (@Composable () -> Unit)?,
     onBack: () -> Unit,
     onToggleSaved: () -> Unit,
+    onToggleSavedLongClick: (() -> Unit)? = null,
     glassBackdrop: Backdrop? = null,
 ) {
     val headerTarget = if (isHeroCollapsed.value) 1f else 0f
@@ -2084,6 +2085,7 @@ private fun DetailHeaderOverlay(
             background = headerBackground,
             onBack = onBack,
             onToggleSaved = onToggleSaved,
+            onToggleSavedLongClick = onToggleSavedLongClick,
             modifier = Modifier.zIndex(2f),
             glassBackdrop = glassBackdrop,
         )
