@@ -233,10 +233,11 @@ internal fun buildLibraryVerticalProjection(
     selectedGenre: String? = null,
     selectedYear: String? = null,
     watchedFilter: LibraryWatchedFilter = LibraryWatchedFilter.ALL,
+    preserveRows: Boolean = false,
     isWatched: (LibraryItem) -> Boolean = { false },
 ): LibraryVerticalProjection {
-    val availableSections = if (sourceMode.isRemoteTrackingSource) sections else emptyList()
-    val selectedSection = if (sourceMode.isRemoteTrackingSource) {
+    val availableSections = if (!preserveRows && sourceMode.isRemoteTrackingSource) sections else emptyList()
+    val selectedSection = if (availableSections.isNotEmpty()) {
         sections.firstOrNull { it.type == selectedSectionKey } ?: sections.firstOrNull()
     } else {
         null
@@ -248,14 +249,8 @@ internal fun buildLibraryVerticalProjection(
             section.items.map { item -> LibraryVerticalEntry(item, section) }
         }
     }
-    val deduplicatedEntries = LinkedHashMap<String, LibraryVerticalEntry>()
-    baseEntries.forEach { entry ->
-        val key = libraryDisplayItemKey(entry.item)
-        if (key !in deduplicatedEntries) {
-            deduplicatedEntries[key] = entry
-        }
-    }
-    val availableTypes = deduplicatedEntries.values
+    val facetEntries = if (preserveRows) baseEntries else baseEntries.distinctBy { libraryDisplayItemKey(it.item) }
+    val availableTypes = facetEntries
         .map { entry -> (entry.item.mediaCategory ?: entry.item.type).normalizedLibraryType() }
         .filter { it.isNotBlank() }
         .distinct()
@@ -263,7 +258,7 @@ internal fun buildLibraryVerticalProjection(
     val effectiveType = selectedType
         ?.normalizedLibraryType()
         ?.takeIf { it in availableTypes }
-    val typeFilteredEntries = deduplicatedEntries.values.filter { entry ->
+    val typeFilteredEntries = facetEntries.filter { entry ->
         effectiveType == null || (entry.item.mediaCategory ?: entry.item.type).normalizedLibraryType() == effectiveType
     }
     val effectiveGenre = selectedGenre?.takeIf { genre ->
@@ -288,7 +283,7 @@ internal fun buildLibraryVerticalProjection(
         .entries
         .sortedByDescending { it.key }
         .map { (year, count) -> LibraryFilterOption(key = year, count = count) }
-    val entriesForTypeCounts = deduplicatedEntries.values.filter { entry ->
+    val entriesForTypeCounts = facetEntries.filter { entry ->
         (effectiveGenre == null || entry.item.hasLibraryGenre(effectiveGenre)) &&
             (effectiveYear == null || libraryReleaseYear(entry.item)?.toString() == effectiveYear)
     }
@@ -305,7 +300,7 @@ internal fun buildLibraryVerticalProjection(
             }
     }
     val entryByKey = filteredEntries.associateBy { entry -> libraryDisplayItemKey(entry.item) }
-    val sortedEntries = sortLibraryItems(
+    val sortedEntries = if (preserveRows) filteredEntries else sortLibraryItems(
         items = filteredEntries.map { entry -> entry.item },
         selected = sortOption,
         sourceMode = sourceMode,

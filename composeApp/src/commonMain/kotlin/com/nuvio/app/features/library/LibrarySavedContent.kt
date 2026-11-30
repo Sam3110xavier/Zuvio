@@ -116,7 +116,7 @@ internal fun LibrarySavedControls(
     }
 
     val leadingChips: @Composable (Boolean) -> Unit = { fillWidth ->
-        if (layoutMode == LibraryLayoutMode.VERTICAL) {
+        if (verticalProjection.availableTypes.isNotEmpty()) {
             val typeOptions = buildList {
                 add(NuvioDropdownOption(key = "", label = "$allTypesLabel (${verticalProjection.allTypesCount})"))
                 addAll(
@@ -162,14 +162,15 @@ internal fun LibrarySavedControls(
         }
     }
 
-    val chipCount = 2 +
+    val leadingChipCount = if (verticalProjection.availableTypes.isEmpty()) 1 else 2
+    val chipCount = leadingChipCount +
         (if (verticalProjection.availableGenres.isNotEmpty()) 1 else 0) +
         (if (verticalProjection.availableYears.isNotEmpty()) 1 else 0) +
         (if (nativeTab == null) 1 else 0)
 
     BoxWithConstraints(modifier = modifier) {
         val available = minOf(maxWidth, CompactFilterRowMaxWidth)
-        val singleRow = layoutMode == LibraryLayoutMode.VERTICAL &&
+        val singleRow =
             CompactFilterMinChipWidth * chipCount + FilterChipSpacing * (chipCount - 1) <= available
         Column(
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -202,7 +203,7 @@ internal fun LibrarySavedControls(
                 }
             }
 
-            if (layoutMode == LibraryLayoutMode.VERTICAL && !singleRow) {
+            if (!singleRow && chipCount > leadingChipCount) {
                 LibraryFilterRow {
                     facetChips(true)
                 }

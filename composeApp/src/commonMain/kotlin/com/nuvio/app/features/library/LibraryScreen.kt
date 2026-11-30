@@ -371,18 +371,6 @@ fun LibraryScreen(
     }
     val providerOrders = rememberLibraryProviderOrders(uiState.sourceMode, orderListKeys, effectiveSortOption)
     val visibleSortOption = if (providerOrders.failed) LibrarySortOption.DEFAULT else effectiveSortOption
-    val sortedSections = remember(currentModeSections, displaySettings, uiState.sourceMode, sourceMode, providerOrders) {
-        if (sourceMode.showsLibrarySections && displaySettings.layoutMode == LibraryLayoutMode.HORIZONTAL) {
-            sortLibrarySections(
-                sections = currentModeSections,
-                selected = visibleSortOption,
-                sourceMode = uiState.sourceMode,
-                providerOrders = providerOrders.ranks,
-            )
-        } else {
-            emptyList()
-        }
-    }
     val verticalProjection = remember(
         currentModeSections,
         uiState.sourceMode,
@@ -395,7 +383,7 @@ fun LibraryScreen(
         sourceMode,
         providerOrders,
     ) {
-        if (sourceMode.showsLibrarySections && displaySettings.layoutMode == LibraryLayoutMode.VERTICAL) {
+        if (sourceMode.showsLibrarySections) {
             buildLibraryVerticalProjection(
                 sections = currentModeSections,
                 sourceMode = uiState.sourceMode,
@@ -406,6 +394,7 @@ fun LibraryScreen(
                 selectedGenre = libraryGenre,
                 selectedYear = libraryYear,
                 watchedFilter = if (isNativeLibrary) LibraryWatchedFilter.ALL else libraryWatchedFilter,
+                preserveRows = displaySettings.layoutMode == LibraryLayoutMode.HORIZONTAL,
                 isWatched = { item ->
                     WatchingState.isPosterWatched(
                         watchedKeys = watchedUiState.watchedKeys,
@@ -424,6 +413,23 @@ fun LibraryScreen(
             )
         }
     }
+    val sortedSections = remember(currentModeSections, verticalProjection, displaySettings.layoutMode, uiState.sourceMode, visibleSortOption, providerOrders) {
+        if (displaySettings.layoutMode == LibraryLayoutMode.HORIZONTAL) {
+            val itemsBySection = verticalProjection.entries.groupBy({ it.section.type }, { it.item })
+            sortLibrarySections(
+                sections = currentModeSections.mapNotNull { section ->
+                    itemsBySection[section.type]?.let { section.copy(items = it) }
+                },
+                selected = visibleSortOption,
+                sourceMode = uiState.sourceMode,
+                providerOrders = providerOrders.ranks,
+            )
+        } else {
+            emptyList()
+        }
+    }
+    val hasRowFilters = verticalProjection.selectedType != null || verticalProjection.selectedGenre != null ||
+        verticalProjection.selectedYear != null || (!isNativeLibrary && libraryWatchedFilter != LibraryWatchedFilter.ALL)
     val releaseInfoFor = remember(hydratedReleaseInfo, unknownReleaseLabel) {
         { item: LibraryItem ->
             resolveReleaseInfoForDisplay(
@@ -544,7 +550,11 @@ fun LibraryScreen(
         disintegration.sync(
             sourceMode = uiState.sourceMode,
             sections = sortedSections,
-            previewLimit = if (nativeTab == NativeLibraryTab.WATCHING) Int.MAX_VALUE else LIBRARY_SECTION_PREVIEW_LIMIT,
+            previewLimit = if (nativeTab == NativeLibraryTab.WATCHING || (isRemoteSource && hasRowFilters)) {
+                Int.MAX_VALUE
+            } else {
+                LIBRARY_SECTION_PREVIEW_LIMIT
+            },
             request = disintegrationRequest.takeUnless { nativeTab == NativeLibraryTab.WATCHING },
         )
     } else {
@@ -897,7 +907,8 @@ fun LibraryScreen(
                                 posterPattern = effectivePosterPattern,
                                 onPosterClick = effectivePosterClick,
                                 onSectionViewAllClick = onSectionViewAllClick.takeUnless {
-                                    sourceMode == LibraryViewMode.Downloaded || nativeTab == NativeLibraryTab.WATCHING
+                                    sourceMode == LibraryViewMode.Downloaded || nativeTab == NativeLibraryTab.WATCHING ||
+                                        (isRemoteSource && hasRowFilters)
                                 },
                                 onPosterLongClick = effectivePosterLongClick,
                                 onDisintegrated = disintegration::onExited,
