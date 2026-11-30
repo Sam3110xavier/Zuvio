@@ -534,6 +534,19 @@ fun MetaDetailsScreen(
                         Unit
                     }
                 }
+                val savePlanToWatch = remember(meta, localSavedItem) {
+                    {
+                        if (localSavedItem == null) {
+                            LibraryRepository.saveNativeItem(
+                                item = meta.toLibraryItem(savedAtEpochMs = 0L),
+                                status = NativeLibraryStatus.PLAN_TO_WATCH,
+                            )
+                        } else {
+                            openNativeLibraryStatusPicker()
+                        }
+                        Unit
+                    }
+                }
                 val openLibraryListPicker = remember(meta) {
                     {
                         val libraryItem = meta.toLibraryItem(savedAtEpochMs = 0L)
@@ -1254,8 +1267,8 @@ fun MetaDetailsScreen(
                                                             onPlayLongClick = if (showManualPlayOption) onPrimaryPlayLongClick else null,
                                                             onShuffleClick = onShuffleClick,
                                                             onWatchedClick = toggleWatched,
-                                                            onSaveClick = openNativeLibraryStatusPicker,
-                                                            onSaveLongClick = openLibraryListPicker,
+                                                            onSaveClick = savePlanToWatch,
+                                                            onSaveLongClick = openNativeLibraryStatusPicker,
                                                             onDownloadClick = onDownloadClick,
                                                             onPlayFromStartClick = onPlayFromStartClick,
                                                             onPlayExternallyClick = onPlayExternallyClick,
@@ -1469,7 +1482,7 @@ fun MetaDetailsScreen(
                             backgroundColor = dominantBackdropColor.takeIf { dominantColorEnabled },
                             headerBackground = null,
                             onBack = onBackFromDetails,
-                            onToggleSaved = openNativeLibraryStatusPicker,
+                            onToggleSaved = savePlanToWatch,
                             glassBackdrop = cinematicContentBackdrop.takeIf { cinematicGlassEnabled && it.isReady },
                         )
 
