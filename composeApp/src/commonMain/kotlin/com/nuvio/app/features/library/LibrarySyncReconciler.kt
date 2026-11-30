@@ -71,6 +71,7 @@ internal fun reconcileLibraryDelta(
 }
 
 private fun LibraryItem.withPreviousNativeStatus(previous: LibraryItem?): LibraryItem {
-    val previousStatus = previous?.nativeStatus ?: return this
-    return if (nativeStatus == null) copy(nativeStatus = previousStatus) else this
+    if (previous == null) return this
+    val previousStatus = previous.nativeStatus ?: return this
+    return if (nativeStatus == null && savedAtEpochMs == previous.savedAtEpochMs) copy(nativeStatus = previousStatus) else this
 }

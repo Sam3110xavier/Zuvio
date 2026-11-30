@@ -15,6 +15,7 @@ import com.nuvio.app.features.library.sync.consumeCursorPages
 import com.nuvio.app.features.library.sync.libraryDeltaPageSize
 import com.nuvio.app.features.library.sync.librarySnapshotPageSize
 import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.profiles.MAX_PROFILES
 import com.nuvio.app.core.poster.CustomPosterUrlRepository
 import com.nuvio.app.features.servers.ServerItemRef
 import com.nuvio.app.features.tracking.TrackingLibraryProvider
@@ -46,6 +47,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import nuvio.composeapp.generated.resources.Res
@@ -226,9 +228,10 @@ object LibraryRepository {
             val pullSnapshot = localState.markPullStarted(serializedToken) ?: return@withLock
 
             try {
-                if (!pullSnapshot.deltaInitialized) {
-                    val cursorBeforeSnapshot = syncAdapter.getDeltaCursor(profileId)
-                    val serverItems = syncAdapter.pullSnapshot(
+                val compatibilitySnapshot = if (pullSnapshot.deltaInitialized) syncAdapter.pullCompatibilitySnapshot(profileId) else null
+                if (!pullSnapshot.deltaInitialized || compatibilitySnapshot != null) {
+                    val cursorBeforeSnapshot = if (compatibilitySnapshot != null) pullSnapshot.deltaCursorEventId else syncAdapter.getDeltaCursor(profileId)
+                    val serverItems = compatibilitySnapshot ?: syncAdapter.pullSnapshot(
                         profileId = profileId,
                         pageSize = librarySnapshotPageSize,
                     )
@@ -632,49 +635,10 @@ object LibraryRepository {
                 // A pull can advance the revision without removing pending writes.
                 val pending = localState.snapshot()
                 if (pending.token != snapshot.token || !pending.hasPendingPush) return@withLock
-                val itemsByKey = pending.items.associateBy { libraryItemKey(it.id, it.type) }
-                val upserts = pending.pendingUpsertKeys.mapNotNull { key ->
-                    itemsByKey[libraryItemKey(key.contentId, key.contentType)]?.let { key to it }
-                }.filterNot { (_, item) -> item.isServerItem }
-                val confirmedUpserts = mutableListOf<LibrarySyncKey>()
-                var confirmedDeletes = emptyList<LibrarySyncKey>()
-
-                suspend fun attempt(operation: String, action: suspend () -> Unit) {
-                    try {
-                        action()
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (error: Exception) {
-                        log.e(error) { "Library $operation failed for profile=$profileId" }
-                    }
-                }
-
-                attempt("upsert") {
-                    syncAdapter.pushItems(profileId, upserts.map { it.second })
-                    val (statusUpdates, otherUpdates) = upserts.partition { it.second.nativeStatus != null }
-                    confirmedUpserts += otherUpdates.map { it.first }
-                    if (statusUpdates.isNotEmpty()) {
-                        val keys = statusUpdates.mapTo(mutableSetOf()) { it.first }
-                        val serverStatuses = syncAdapter.pullStatusItems(profileId, keys)
-                            .associate { libraryItemKey(it.id, it.type) to it.nativeStatus }
-                        val confirmedStatuses = statusUpdates.filter { (key, item) ->
-                            serverStatuses[libraryItemKey(key.contentId, key.contentType)] == item.nativeStatus
-                        }
-                        confirmedUpserts += confirmedStatuses.map { it.first }
-                        if (confirmedStatuses.size != statusUpdates.size) {
-                            log.w { "Some library status updates are still pending for profile=$profileId" }
-                        }
-                    }
-                }
-                val confirmedAuth = AuthRepository.state.value
-                if (confirmedAuth !is AuthState.Authenticated || confirmedAuth.userId != authState.userId ||
-                    !isActiveOperation(pending.token)
-                ) return@withLock
-                attempt("delete") {
-                    syncAdapter.deleteItems(profileId, pending.pendingDeleteKeys.filterNot { ServerItemRef.isServerId(it.contentId) })
-                    confirmedDeletes = pending.pendingDeleteKeys
-                }
-                if (AuthRepository.state.value == confirmedAuth && isActiveOperation(pending.token) &&
+                val (confirmedUpserts, confirmedDeletes) = syncPendingMutations(
+                    profileId, pending.items, pending.pendingUpsertKeys, pending.pendingDeleteKeys,
+                ) { AuthRepository.state.value == currentAuthState && isActiveOperation(pending.token) }
+                if (AuthRepository.state.value == currentAuthState && isActiveOperation(pending.token) &&
                     (confirmedUpserts.isNotEmpty() || confirmedDeletes.isNotEmpty())
                 ) {
                     localState.markPushCompleted(pending, confirmedUpserts, confirmedDeletes)?.let {
@@ -693,6 +657,90 @@ object LibraryRepository {
         }
         installResult.detachedPushJob?.cancel()
         pushJob.start()
+    }
+
+    // Called before the authentication token and profile-scoped storage are destroyed.
+    // A failed or timed-out flush leaves the account signed in and the queue intact.
+    internal suspend fun flushBeforeSignOut(account: AuthState.Authenticated): Boolean {
+        if (account.isAnonymous) return true
+        return withTimeoutOrNull(15_000L) {
+            nuvioSyncMutex.withLock {
+                if (AuthRepository.state.value != account) return@withLock false
+                val active = localState.snapshot()
+                for (profileId in 1..MAX_PROFILES) {
+                    val current = active.takeIf { it.hasLoaded && it.token.profileId == profileId }
+                    val disk = if (current == null) LibraryStorage.loadPayload(profileId)
+                        ?.let(LibraryStoragePayloadCodec::decode) else null
+                    val items = current?.items ?: disk?.items.orEmpty()
+                    val upserts = current?.pendingUpsertKeys ?: disk?.pendingUpsertKeys.orEmpty()
+                    val deletes = current?.pendingDeleteKeys ?: disk?.pendingDeleteKeys.orEmpty()
+                    if (upserts.isEmpty() && deletes.isEmpty()) continue
+                    val (confirmedUpserts, confirmedDeletes) = syncPendingMutations(profileId, items, upserts, deletes) {
+                        AuthRepository.state.value == account &&
+                            (current == null || localState.isCurrent(current))
+                    }
+                    if (!confirmedUpserts.containsAll(upserts) || !confirmedDeletes.containsAll(deletes)) {
+                        return@withLock false
+                    }
+                    if (current != null) {
+                        val completed = localState.markPushCompleted(current, confirmedUpserts, confirmedDeletes)
+                            ?: return@withLock false
+                        persist(completed)
+                        publish()
+                    }
+                }
+                AuthRepository.state.value == account && !localState.snapshot().hasPendingPush
+            }
+        } ?: false
+    }
+
+    private suspend fun syncPendingMutations(
+        profileId: Int,
+        items: List<LibraryItem>,
+        upsertKeys: List<LibrarySyncKey>,
+        deleteKeys: List<LibrarySyncKey>,
+        isCurrent: () -> Boolean,
+    ): Pair<List<LibrarySyncKey>, List<LibrarySyncKey>> {
+        val itemsByKey = items.associateBy { libraryItemKey(it.id, it.type) }
+        val upserts = upsertKeys.mapNotNull { key ->
+            itemsByKey[libraryItemKey(key.contentId, key.contentType)]?.let { key to it }
+        }
+        val confirmedUpserts = mutableListOf<LibrarySyncKey>()
+        var confirmedDeletes = emptyList<LibrarySyncKey>()
+        suspend fun attempt(operation: String, action: suspend () -> Unit) {
+            try {
+                action()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                log.e(error) { "Library $operation failed for profile=$profileId" }
+            }
+        }
+        if (!isCurrent()) return confirmedUpserts to confirmedDeletes
+        attempt("upsert") {
+            val (localOnly, remote) = upserts.partition { (_, item) -> item.isServerItem }
+            confirmedUpserts += localOnly.map { it.first }
+            syncAdapter.pushItems(profileId, remote.map { it.second })
+            val (statusUpdates, otherUpdates) = remote.partition { it.second.nativeStatus != null }
+            confirmedUpserts += otherUpdates.map { it.first }
+            if (statusUpdates.isNotEmpty() && isCurrent()) {
+                val keys = statusUpdates.mapTo(mutableSetOf()) { it.first }
+                val serverStatuses = syncAdapter.pullStatusItems(profileId, keys)
+                    .associate { libraryItemKey(it.id, it.type) to it.nativeStatus }
+                val confirmedStatuses = statusUpdates.filter { (key, item) ->
+                    serverStatuses[libraryItemKey(key.contentId, key.contentType)] == item.nativeStatus
+                }
+                confirmedUpserts += confirmedStatuses.map { it.first }
+                if (confirmedStatuses.size != statusUpdates.size) {
+                    log.w { "Some library status updates are still pending for profile=$profileId" }
+                }
+            }
+        }
+        if (isCurrent()) attempt("delete") {
+            syncAdapter.deleteItems(profileId, deleteKeys.filterNot { ServerItemRef.isServerId(it.contentId) })
+            confirmedDeletes = deleteKeys
+        }
+        return confirmedUpserts to confirmedDeletes
     }
 
     private fun publish() {
