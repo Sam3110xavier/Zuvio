@@ -69,10 +69,10 @@ internal fun buildNativeLibrarySections(
             val explicitTab = item.nativeStatus?.tab()
             when (tab) {
                 NativeLibraryTab.PLANNED ->
-                    explicitlyPlanned(item) || (explicitTab == null || explicitTab == tab) &&
+                    (explicitTab == null || explicitTab == tab) &&
                         !isWatched(item) && libraryDisplayItemKey(item) !in continueWatching
                 NativeLibraryTab.COMPLETED ->
-                    (explicitTab == null || explicitTab == NativeLibraryTab.PLANNED) && !explicitlyPlanned(item) && isWatched(item)
+                    (explicitTab == null || explicitTab == NativeLibraryTab.PLANNED) && isWatched(item)
                 else -> explicitTab == tab
             }
         }
