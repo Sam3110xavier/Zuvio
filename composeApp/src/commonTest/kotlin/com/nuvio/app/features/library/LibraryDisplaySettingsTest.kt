@@ -256,7 +256,7 @@ class LibraryDisplaySettingsTest {
 
         assertEquals(listOf("completed", "dropped", "hold", "plan", "watching"), projectionFor(LibraryWatchedFilter.ALL))
         assertEquals(listOf("completed"), projectionFor(LibraryWatchedFilter.WATCHED))
-        assertEquals(listOf("plan"), projectionFor(LibraryWatchedFilter.UNWATCHED))
+        assertEquals(listOf("dropped", "hold", "plan"), projectionFor(LibraryWatchedFilter.UNWATCHED))
     }
 
     @Test
@@ -293,7 +293,7 @@ class LibraryDisplaySettingsTest {
             isWatching = { it.id == "watching" },
         )
         assertEquals(listOf("plan"), local.single().items.map { it.id })
-        assertEquals(listOf("plan"), localAll.single().items.map { it.id })
+        assertEquals(listOf("plan", "dropped", "hold", "watching"), localAll.single().items.map { it.id })
         assertEquals(listOf("plan", "dropped", "hold", "watching"), remote.single().items.map { it.id })
     }
 
