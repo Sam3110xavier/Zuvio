@@ -201,7 +201,7 @@ internal fun LibrarySavedControls(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     LibraryChip(
-                        label = stringResource(Res.string.library_filter_all_types),
+                        label = stringResource(Res.string.library_type_all),
                         selected = nativeSection == NativeLibrarySection.ALL,
                         onClick = { onNativeSectionSelected(NativeLibrarySection.ALL) },
                     )
