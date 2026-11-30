@@ -243,6 +243,8 @@ internal fun AppTabHost(
                     onPreviewLongClick = actions.onPosterLongClick,
                     onDownloadsClick = actions.onDownloadsClick,
                     onOpenDownload = actions.onOpenDownload,
+                    onContinueWatchingClick = actions.onContinueWatchingClick,
+                    onContinueWatchingLongPress = actions.onContinueWatchingLongPress,
                     disintegrationRequest = state.libraryDisintegrationRequest,
                 )
             }

@@ -36,6 +36,7 @@ data class LibraryDisplaySettingsUiState(
     val viewMode: LibraryViewMode = LibraryViewMode.Saved,
     val selectedSectionKey: String? = null,
     val selectedType: String? = null,
+    val nativeTab: NativeLibraryTab = NativeLibraryTab.PLANNED,
 )
 
 /** Which collection the Library tab shows. */
@@ -103,6 +104,13 @@ object LibraryDisplaySettingsRepository {
         ensureLoaded()
         if (_uiState.value.selectedType == type) return
         _uiState.value = _uiState.value.copy(selectedType = type)
+        persist()
+    }
+
+    fun setNativeTab(tab: NativeLibraryTab) {
+        ensureLoaded()
+        if (_uiState.value.nativeTab == tab) return
+        _uiState.value = _uiState.value.copy(nativeTab = tab, selectedType = null)
         persist()
     }
 
@@ -333,6 +341,7 @@ internal fun encodeLibraryDisplaySettings(state: LibraryDisplaySettingsUiState):
             viewMode = state.viewMode.name,
             selectedSectionKey = state.selectedSectionKey,
             selectedType = state.selectedType,
+            nativeTab = state.nativeTab.name,
         ),
     )
 
@@ -356,6 +365,8 @@ internal fun decodeLibraryDisplaySettings(payload: String?): LibraryDisplaySetti
             ?: LibraryViewMode.Saved,
         selectedSectionKey = stored?.selectedSectionKey,
         selectedType = stored?.selectedType,
+        nativeTab = NativeLibraryTab.entries.firstOrNull { it.name == stored?.nativeTab }
+            ?: NativeLibraryTab.PLANNED,
     )
 }
 
@@ -382,7 +393,10 @@ private fun libraryTitleTieBreakKey(item: LibraryItem): String =
         .lowercase()
 
 internal fun libraryDisplayItemKey(item: LibraryItem): String =
-    "${item.type.normalizedLibraryType()}:${item.id.trim()}"
+    libraryDisplayItemKey(item.type, item.id)
+
+internal fun libraryDisplayItemKey(type: String, id: String): String =
+    "${type.normalizedLibraryType()}:${id.trim()}"
 
 private fun String.normalizedLibraryType(): String = trim().lowercase()
 
@@ -396,6 +410,7 @@ private data class StoredLibraryDisplaySettings(
     @SerialName("view_mode") val viewMode: String? = null,
     @SerialName("selected_section_key") val selectedSectionKey: String? = null,
     @SerialName("selected_type") val selectedType: String? = null,
+    @SerialName("native_tab") val nativeTab: String? = null,
 )
 
 private fun libraryProviderOrderComparator(ranks: Map<String, Int>): Comparator<LibraryItem> =

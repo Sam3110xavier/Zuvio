@@ -255,8 +255,14 @@ internal class LibraryLocalState {
 
     fun upsert(item: LibraryItem): LibraryLocalSnapshot = synchronized(lock) {
         val key = libraryItemKey(item.id, item.type)
-        itemsById[key] = item
-        pendingUpsertKeysByKey[key] = item.toLibrarySyncKey()
+        val previous = itemsById[key]
+        val updated = if (item.nativeStatus != null && previous != null) {
+            previous.copy(nativeStatus = item.nativeStatus)
+        } else {
+            item.copy(nativeStatus = item.nativeStatus ?: previous?.nativeStatus)
+        }
+        itemsById[key] = updated
+        pendingUpsertKeysByKey[key] = updated.toLibrarySyncKey()
         pendingDeleteKeysByKey.remove(key)
         revision += 1L
         contentRevision += 1L

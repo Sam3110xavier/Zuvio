@@ -55,6 +55,8 @@ internal fun LibrarySavedControls(
     sortOption: LibrarySortOption,
     verticalProjection: LibraryVerticalProjection,
     watchedFilter: LibraryWatchedFilter,
+    nativeTab: NativeLibraryTab?,
+    onNativeTabSelected: (NativeLibraryTab) -> Unit,
     onSectionSelected: (String) -> Unit,
     onTypeSelected: (String?) -> Unit,
     onGenreSelected: (String?) -> Unit,
@@ -66,7 +68,7 @@ internal fun LibrarySavedControls(
     val sortOptions = availableLibrarySortOptions(sourceMode)
     val allTypesLabel = stringResource(Res.string.library_filter_all_types)
     val allLabel = stringResource(Res.string.library_type_all)
-    val facetChips: @Composable (Boolean) -> Unit = { fillWidth ->
+    val facetChips: @Composable (Boolean) -> Unit = facetChips@{ fillWidth ->
         if (verticalProjection.availableGenres.isNotEmpty()) {
             val genreTitle = stringResource(Res.string.library_filter_genre)
             FacetSlot(fillWidth) {
@@ -93,6 +95,7 @@ internal fun LibrarySavedControls(
                 )
             }
         }
+        if (nativeTab != null) return@facetChips
         val watchedTitle = stringResource(Res.string.library_filter_watched)
         FacetSlot(fillWidth) {
             NuvioDropdownChip(
@@ -161,7 +164,8 @@ internal fun LibrarySavedControls(
 
     val chipCount = 2 +
         (if (verticalProjection.availableGenres.isNotEmpty()) 1 else 0) +
-        (if (verticalProjection.availableYears.isNotEmpty()) 1 else 0) + 1
+        (if (verticalProjection.availableYears.isNotEmpty()) 1 else 0) +
+        (if (nativeTab == null) 1 else 0)
 
     BoxWithConstraints(modifier = modifier) {
         val available = minOf(maxWidth, CompactFilterRowMaxWidth)
@@ -170,6 +174,20 @@ internal fun LibrarySavedControls(
         Column(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            if (nativeTab != null) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    NativeLibraryTab.entries.forEach { tab ->
+                        LibraryChip(
+                            label = stringResource(tab.label),
+                            selected = tab == nativeTab,
+                            onClick = { onNativeTabSelected(tab) },
+                        )
+                    }
+                }
+            }
             if (singleRow) {
                 LibraryFilterRow(modifier = Modifier.widthIn(max = CompactFilterRowMaxWidth), shrinkToFit = true) {
                     leadingChips(true)

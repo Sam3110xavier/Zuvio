@@ -146,6 +146,7 @@ import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.home.rememberLibraryContinueWatchingItems
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import com.nuvio.app.features.servers.ServerRepository
 import com.nuvio.app.features.home.components.HomePosterCard
@@ -155,6 +156,7 @@ import com.nuvio.app.features.tracking.TrackingRefreshIntent
 import com.nuvio.app.features.watched.WatchedClock
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
+import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import com.nuvio.app.features.watching.application.WatchingState
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.AddonsUiState
@@ -208,6 +210,8 @@ fun LibraryScreen(
     onPreviewLongClick: ((MetaPreview) -> Unit)? = null,
     onDownloadsClick: (() -> Unit)? = null,
     onOpenDownload: ((DownloadItem) -> Unit)? = null,
+    onContinueWatchingClick: ((ContinueWatchingItem) -> Unit)? = null,
+    onContinueWatchingLongPress: ((ContinueWatchingItem) -> Unit)? = null,
 ) {
     val uiState by remember {
         LibraryRepository.ensureLoaded()
@@ -302,7 +306,20 @@ fun LibraryScreen(
         selected = displaySettings.sortOption,
         sourceMode = uiState.sourceMode,
     )
-    val currentModeSections = remember(sourceMode, uiState.sections, uiState.items, downloadsUiState.items) {
+    val isNativeLibrary = sourceMode == LibraryViewMode.Saved && !isRemoteSource
+    val nativeTab = displaySettings.nativeTab.takeIf { isNativeLibrary }
+    val continuingItems = if (nativeTab == NativeLibraryTab.WATCHING || nativeTab == NativeLibraryTab.PLANNED) {
+        rememberLibraryContinueWatchingItems()
+    } else {
+        emptyList()
+    }
+    val continuingByKey = remember(continuingItems) {
+        continuingItems.distinctBy(ContinueWatchingItem::libraryKey).associateBy(ContinueWatchingItem::libraryKey)
+    }
+    val currentModeSections = remember(
+        sourceMode, uiState.sections, uiState.items, downloadsUiState.items,
+        nativeTab, continuingByKey, watchedUiState.watchedKeys, fullyWatchedSeriesKeys,
+    ) {
         if (sourceMode == LibraryViewMode.Downloaded) {
             buildDownloadedSections(
                 savedSections = uiState.sections,
@@ -310,6 +327,14 @@ fun LibraryScreen(
                 downloadItems = downloadsUiState.items,
                 offlineMetadataFor = DownloadsRepository::getOfflineMetadata,
             )
+        } else if (nativeTab != null) {
+            buildNativeLibrarySections(uiState.sections, nativeTab, continuingByKey) { item ->
+                WatchingState.isPosterWatched(
+                    watchedKeys = watchedUiState.watchedKeys,
+                    item = item.toMetaPreview(),
+                    fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                )
+            }
         } else {
             uiState.sections
         }
@@ -355,7 +380,7 @@ fun LibraryScreen(
                 providerOrders = providerOrders.ranks,
                 selectedGenre = libraryGenre,
                 selectedYear = libraryYear,
-                watchedFilter = libraryWatchedFilter,
+                watchedFilter = if (isNativeLibrary) LibraryWatchedFilter.ALL else libraryWatchedFilter,
                 isWatched = { item ->
                     WatchingState.isPosterWatched(
                         watchedKeys = watchedUiState.watchedKeys,
@@ -494,8 +519,8 @@ fun LibraryScreen(
         disintegration.sync(
             sourceMode = uiState.sourceMode,
             sections = sortedSections,
-            previewLimit = LIBRARY_SECTION_PREVIEW_LIMIT,
-            request = disintegrationRequest,
+            previewLimit = if (nativeTab == NativeLibraryTab.WATCHING) Int.MAX_VALUE else LIBRARY_SECTION_PREVIEW_LIMIT,
+            request = disintegrationRequest.takeUnless { nativeTab == NativeLibraryTab.WATCHING },
         )
     } else {
         disintegration.reset()
@@ -637,19 +662,21 @@ fun LibraryScreen(
                 )
             }
 
-            val effectivePosterClick: ((LibraryItem) -> Unit)? = if (sourceMode == LibraryViewMode.Downloaded) {
-                { item ->
-                    if (item.isSeries) {
-                        onPosterClick?.invoke(item)
-                    } else {
-                        onPosterClick?.invoke(item)
-                    }
-                }
+            val effectivePosterClick: ((LibraryItem) -> Unit)? = if (
+                nativeTab == NativeLibraryTab.WATCHING && onContinueWatchingClick != null
+            ) {
+                { item -> continuingByKey[libraryDisplayItemKey(item)]?.let(onContinueWatchingClick) }
             } else {
                 onPosterClick
             }
 
-            val effectivePosterLongClick: ((LibraryItem, LibrarySection) -> Unit)? = if (sourceMode == LibraryViewMode.Downloaded) {
+            val effectivePosterLongClick: ((LibraryItem, LibrarySection) -> Unit)? = if (
+                nativeTab == NativeLibraryTab.WATCHING
+            ) {
+                onContinueWatchingLongPress?.let { onLongPress ->
+                    { item, _ -> continuingByKey[libraryDisplayItemKey(item)]?.let(onLongPress) }
+                }
+            } else if (sourceMode == LibraryViewMode.Downloaded) {
                 { item, _ ->
                     val matchingDownloads = downloadsUiState.items.filter {
                         it.contentId == item.id
@@ -776,7 +803,7 @@ fun LibraryScreen(
                         }
                     }
 
-                    currentModeSections.isEmpty() -> {
+                    currentModeSections.isEmpty() && !isNativeLibrary -> {
                         item {
                             HomeEmptyStateCard(
                                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -812,6 +839,8 @@ fun LibraryScreen(
                                     sortOption = effectiveSortOption,
                                     verticalProjection = verticalProjection,
                                     watchedFilter = libraryWatchedFilter,
+                                    nativeTab = nativeTab,
+                                    onNativeTabSelected = LibraryDisplaySettingsRepository::setNativeTab,
                                     onSectionSelected = LibraryDisplaySettingsRepository::setSelectedSection,
                                     onTypeSelected = LibraryDisplaySettingsRepository::setSelectedType,
                                     onGenreSelected = { genre -> libraryGenre = genre },
@@ -824,6 +853,15 @@ fun LibraryScreen(
                                 )
                             }
                         }
+                        if (nativeTab != null && currentModeSections.isEmpty()) {
+                            item {
+                                HomeEmptyStateCard(
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                    title = stringResource(nativeTab.label),
+                                    message = stringResource(Res.string.native_library_tab_empty),
+                                )
+                            }
+                        }
                         when (displaySettings.layoutMode) {
                             LibraryLayoutMode.HORIZONTAL -> librarySections(
                                 displaySections = librarySectionsDisplay,
@@ -833,7 +871,9 @@ fun LibraryScreen(
                                 sortOption = effectiveSortOption,
                                 posterPattern = effectivePosterPattern,
                                 onPosterClick = effectivePosterClick,
-                                onSectionViewAllClick = if (sourceMode == LibraryViewMode.Downloaded) null else onSectionViewAllClick,
+                                onSectionViewAllClick = onSectionViewAllClick.takeUnless {
+                                    sourceMode == LibraryViewMode.Downloaded || nativeTab == NativeLibraryTab.WATCHING
+                                },
                                 onPosterLongClick = effectivePosterLongClick,
                                 onDisintegrated = disintegration::onExited,
                                 activeDownloadItemFor = activeDownloadItemFor,
@@ -3394,7 +3434,7 @@ private class LibraryDisintegrationHolder {
 
         for (section in sections) {
             seenTypes += section.type
-            val entries = ArrayList<LibraryDisplayEntry>(previewLimit + 1)
+            val entries = ArrayList<LibraryDisplayEntry>(minOf(previewLimit, section.items.size) + 1)
             section.items.take(previewLimit).forEach { item ->
                 entries += LibraryDisplayEntry(
                     globalKey = librarySectionItemKey(section.type, item),

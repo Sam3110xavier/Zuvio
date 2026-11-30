@@ -368,6 +368,14 @@ object LibraryRepository {
         pushToServer(snapshot)
     }
 
+    fun setNativeStatus(item: LibraryItem, status: NativeLibraryStatus) {
+        ensureLoaded()
+        require(!item.isServerItem) { "Server titles cannot be added to the native library" }
+        withAddonLibraryEvent(item.id, item.type) {
+            save(item.copy(nativeStatus = status))
+        }
+    }
+
     fun remove(id: String) {
         ensureLoaded()
         val removedType = if (AddonEventDispatcher.hasEnabledAddonFor(ADDON_LIBRARY_RESOURCE)) savedItem(id)?.type else null
@@ -759,7 +767,7 @@ object LibraryRepository {
 
 internal const val LOCAL_LIBRARY_LIST_KEY = "local"
 
-private val LibraryItem.isServerItem: Boolean
+internal val LibraryItem.isServerItem: Boolean
     get() = ServerItemRef.isServerId(id)
 private const val DEFAULT_LOCAL_LIBRARY_TAB_TITLE = "Nuvio Library"
 private const val DEFAULT_LIBRARY_OTHER_TITLE = "Other"
