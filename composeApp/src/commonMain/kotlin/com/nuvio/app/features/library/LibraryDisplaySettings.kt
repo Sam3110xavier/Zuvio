@@ -30,7 +30,7 @@ enum class LibraryWatchedFilter {
     UNWATCHED,
 }
 
-internal enum class NativeLibrarySection {
+enum class NativeLibrarySection {
     ALL,
     PLAN_TO_WATCH,
     DROPPED,
@@ -248,10 +248,7 @@ internal fun matchesLibraryWatchedFilter(
     return when (watchedFilter) {
         LibraryWatchedFilter.ALL -> true
         LibraryWatchedFilter.WATCHED -> isWatched(item)
-        LibraryWatchedFilter.UNWATCHED ->
-            !isWatched(item) &&
-                !isWatching(item) &&
-                item.nativeStatus == NativeLibraryStatus.PLAN_TO_WATCH
+        LibraryWatchedFilter.UNWATCHED -> !isWatched(item) && !isWatching(item)
     }
 }
 
