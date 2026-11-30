@@ -298,6 +298,75 @@ class LibraryDisplaySettingsTest {
     }
 
     @Test
+    fun `native status sections filter both horizontal and vertical projections`() {
+        val section = LibrarySection(
+            type = "movie",
+            displayTitle = "Movies",
+            items = listOf(
+                item("plan"),
+                item("dropped").copy(nativeStatus = NativeLibraryStatus.DROPPED),
+                item("hold").copy(nativeStatus = NativeLibraryStatus.ON_HOLD),
+            ),
+        )
+        val expected = mapOf(
+            NativeLibrarySection.ALL to listOf("plan", "dropped", "hold"),
+            NativeLibrarySection.PLAN_TO_WATCH to listOf("plan"),
+            NativeLibrarySection.DROPPED to listOf("dropped"),
+            NativeLibrarySection.ON_HOLD to listOf("hold"),
+        )
+        expected.forEach { (status, ids) ->
+            val horizontal = filterLibrarySectionsByWatchedFilter(
+                sections = listOf(section),
+                sourceMode = LibrarySourceMode.LOCAL,
+                watchedFilter = LibraryWatchedFilter.ALL,
+                isWatched = { false },
+                nativeSection = status,
+            ).flatMap { it.items }.map { it.id }
+            val vertical = buildLibraryVerticalProjection(
+                sections = listOf(section),
+                sourceMode = LibrarySourceMode.LOCAL,
+                selectedSectionKey = null,
+                selectedType = null,
+                sortOption = LibrarySortOption.TITLE_ASC,
+                nativeSection = status,
+            ).entries.map { it.item.id }
+            assertEquals(ids, horizontal, status.name)
+            assertEquals(ids, vertical, status.name)
+        }
+    }
+
+    @Test
+    fun `watched filter composes with every native status section`() {
+        val section = LibrarySection(
+            type = "movie",
+            displayTitle = "Movies",
+            items = listOf(
+                item("plan"),
+                item("dropped").copy(nativeStatus = NativeLibraryStatus.DROPPED),
+                item("hold").copy(nativeStatus = NativeLibraryStatus.ON_HOLD),
+                item("watching"),
+            ),
+        )
+        val expected = mapOf(
+            NativeLibrarySection.ALL to listOf("plan", "dropped", "hold"),
+            NativeLibrarySection.PLAN_TO_WATCH to listOf("plan"),
+            NativeLibrarySection.DROPPED to listOf("dropped"),
+            NativeLibrarySection.ON_HOLD to listOf("hold"),
+        )
+        expected.forEach { (status, ids) ->
+            val results = filterLibrarySectionsByWatchedFilter(
+                sections = listOf(section),
+                sourceMode = LibrarySourceMode.LOCAL,
+                watchedFilter = LibraryWatchedFilter.UNWATCHED,
+                isWatched = { it.id == "hold" },
+                isWatching = { it.id == "watching" },
+                nativeSection = status,
+            ).flatMap { it.items }.map { it.id }
+            assertEquals(ids.filterNot { it == "hold" }, results, status.name)
+        }
+    }
+
+    @Test
     fun `vertical projection filters by genre and year with faceted counts`() {
         val section = LibrarySection(
             type = "local",
@@ -348,6 +417,7 @@ class LibraryDisplaySettingsTest {
             sortOption = LibrarySortOption.TITLE_DESC,
             selectedSectionKey = "personal:1",
             selectedType = "series",
+            nativeSection = NativeLibrarySection.DROPPED,
         )
 
         assertEquals(state, decodeLibraryDisplaySettings(encodeLibraryDisplaySettings(state)))
