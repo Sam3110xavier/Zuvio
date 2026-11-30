@@ -6,10 +6,35 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class ProfileBackgroundTest {
+    private val noEntitlements = CosmeticEntitlements.None
+    private val backgroundEntitlements = CosmeticEntitlements(
+        setOf(CosmeticEntitlement.PROFILE_BACKGROUNDS),
+    )
+
     @Test
-    fun catalogBackgroundResolvesWithoutSupporterEntitlement() {
+    fun customBackgroundResolvesWithoutSupporterEntitlement() {
+        val profile = NuvioProfile(
+            profileBackgroundUrl = "https://example.com/background.png",
+        )
+        assertEquals(
+            ProfileBackgroundSelection.Custom("https://example.com/background.png"),
+            resolveProfileBackground(profile, noEntitlements),
+        )
+    }
+
+    @Test
+    fun catalogBackgroundDoesNotResolveWithoutSupporterEntitlement() {
         val profile = NuvioProfile(profileBackgroundId = "aurora")
-        assertEquals(ProfileBackgroundSelection.Catalog("aurora"), resolveProfileBackground(profile))
+        assertNull(resolveProfileBackground(profile, noEntitlements))
+    }
+
+    @Test
+    fun catalogBackgroundResolvesWithSupporterEntitlement() {
+        val profile = NuvioProfile(profileBackgroundId = "aurora")
+        assertEquals(
+            ProfileBackgroundSelection.Catalog("aurora"),
+            resolveProfileBackground(profile, backgroundEntitlements),
+        )
     }
 
     @Test
@@ -20,17 +45,20 @@ class ProfileBackgroundTest {
         )
         assertEquals(
             ProfileBackgroundSelection.Custom("https://example.com/background.png"),
-            resolveProfileBackground(profile),
+            resolveProfileBackground(profile, noEntitlements),
         )
     }
 
     @Test
-    fun blankCustomBackgroundFallsBackToCatalogBackground() {
+    fun blankCustomBackgroundFallsBackToEntitledCatalogBackground() {
         val profile = NuvioProfile(
             profileBackgroundId = "aurora",
             profileBackgroundUrl = "  ",
         )
-        assertEquals(ProfileBackgroundSelection.Catalog("aurora"), resolveProfileBackground(profile))
+        assertEquals(
+            ProfileBackgroundSelection.Catalog("aurora"),
+            resolveProfileBackground(profile, backgroundEntitlements),
+        )
     }
 
     @Test
@@ -40,12 +68,12 @@ class ProfileBackgroundTest {
         )
         assertEquals(
             ProfileBackgroundSelection.Custom("https://example.com/background.png"),
-            resolveProfileBackground(profile),
+            resolveProfileBackground(profile, noEntitlements),
         )
     }
 
     @Test
     fun noBackgroundSelectionReturnsNull() {
-        assertNull(resolveProfileBackground(NuvioProfile()))
+        assertNull(resolveProfileBackground(NuvioProfile(), noEntitlements))
     }
 }
