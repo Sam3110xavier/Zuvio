@@ -149,16 +149,12 @@ import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import com.nuvio.app.features.servers.ServerRepository
 import com.nuvio.app.features.home.components.HomePosterCard
-import com.nuvio.app.features.home.HomeContinueWatchingMaxRecentProgressItems
 import com.nuvio.app.features.home.filterEntriesForContinueWatchingWindow
-import com.nuvio.app.features.home.components.HomeContinueWatchingSection
 import com.nuvio.app.features.tracking.TrackingSettingsRepository
-import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepository
 import com.nuvio.app.features.watchprogress.WatchProgressClock
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.features.watchprogress.continueWatchingEntries
-import com.nuvio.app.features.watchprogress.toContinueWatchingItem
 import com.nuvio.app.features.home.components.HomeSkeletonRow
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.tracking.TrackingRefreshIntent
@@ -3454,11 +3450,6 @@ private data class LibraryDisplaySection(
     val type: String,
     val displayTitle: String,
     val previewEntries: List<LibraryDisplayEntry>,
-)
-
-private data class NativeLibraryContinueWatchingEntry(
-    val continueWatchingItem: ContinueWatchingItem,
-    val libraryItem: LibraryItem,
 )
 
 private class LibraryExitingEntry(
