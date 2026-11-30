@@ -157,7 +157,6 @@ import com.nuvio.app.features.watched.WatchedClock
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
-import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.features.watching.application.WatchingState
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.AddonsUiState
@@ -202,7 +201,7 @@ fun LibraryScreen(
     onPosterClick: ((LibraryItem) -> Unit)? = null,
     onCalendarEpisodeClick: ((LibraryItem, Int?, Int?) -> Unit)? = null,
     onPosterLongClick: ((LibraryItem, LibrarySection) -> Unit)? = null,
-    onSectionViewAllClick: ((LibrarySection, LibrarySortOption) -> Unit)? = null,
+    onSectionViewAllClick: ((LibrarySection, LibrarySortOption, NativeLibraryViewAll?) -> Unit)? = null,
     onCloudFilePlay: ((CloudLibraryItem, CloudLibraryFile) -> Unit)? = null,
     onConnectCloudClick: (() -> Unit)? = null,
     disintegrationRequest: DisintegrationRequest<String>? = null,
@@ -322,25 +321,7 @@ fun LibraryScreen(
             }
         }
     }
-    val latestActivity = if (
-        (nativeTab == NativeLibraryTab.PLANNED || nativeTab == NativeLibraryTab.WATCHING) &&
-        uiState.items.any { it.nativeStatus == NativeLibraryStatus.PLAN_TO_WATCH }
-    ) {
-        val progress by remember {
-            WatchProgressRepository.ensureLoaded()
-            WatchProgressRepository.uiState
-        }.collectAsStateWithLifecycle()
-        remember(progress.entries, watchedUiState.items) {
-            buildMap<String, Long> {
-                fun record(type: String, id: String, time: Long) {
-                    val key = libraryDisplayItemKey(type, id)
-                    put(key, maxOf(get(key) ?: 0L, time))
-                }
-                progress.entries.forEach { record(it.parentMetaType, it.parentMetaId, it.lastUpdatedEpochMs) }
-                watchedUiState.items.forEach { record(it.type, it.id, it.markedAtEpochMs) }
-            }
-        }
-    } else emptyMap()
+    val latestActivity = rememberNativeLibraryActivity(nativeTab, uiState.items, watchedUiState.items)
     val currentModeSections = remember(
         sourceMode, uiState.sections, uiState.items, downloadsUiState.items,
         nativeTab, continuingByKey, latestActivity, watchedUiState.watchedKeys, fullyWatchedSeriesKeys,
@@ -797,6 +778,19 @@ fun LibraryScreen(
                     onRetry = { serverShelvesRequest++ },
                 )
             } else {
+                if (nativeTab != null) {
+                    item(key = "native-library-tabs") {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            NativeLibraryTabsRow(nativeTab, LibraryDisplaySettingsRepository::setNativeTab)
+                            if (uiState.hasPendingStatusSync) {
+                                Text(
+                                    text = stringResource(Res.string.native_library_status_sync_pending),
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                )
+                            }
+                        }
+                    }
+                }
                 when {
                     sourceMode == LibraryViewMode.Saved && (!uiState.isLoaded || (uiState.isLoading && uiState.sections.isEmpty())) -> {
                         if (displaySettings.layoutMode == LibraryLayoutMode.VERTICAL) {
@@ -875,7 +869,6 @@ fun LibraryScreen(
                                     verticalProjection = verticalProjection,
                                     watchedFilter = libraryWatchedFilter,
                                     nativeTab = nativeTab,
-                                    onNativeTabSelected = LibraryDisplaySettingsRepository::setNativeTab,
                                     onSectionSelected = LibraryDisplaySettingsRepository::setSelectedSection,
                                     onTypeSelected = LibraryDisplaySettingsRepository::setSelectedType,
                                     onGenreSelected = { genre -> libraryGenre = genre },
@@ -897,6 +890,22 @@ fun LibraryScreen(
                                 )
                             }
                         }
+                        if (currentModeSections.isNotEmpty() && verticalProjection.entries.isEmpty()) {
+                            item {
+                                HomeEmptyStateCard(
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                    title = stringResource(Res.string.native_library_no_matches),
+                                    message = stringResource(Res.string.native_library_no_matches_message),
+                                    actionLabel = stringResource(Res.string.native_library_clear_filters),
+                                    onActionClick = {
+                                        LibraryDisplaySettingsRepository.setSelectedType(null)
+                                        libraryGenre = null
+                                        libraryYear = null
+                                        libraryWatchedFilterName = LibraryWatchedFilter.ALL.name
+                                    },
+                                )
+                            }
+                        }
                         when (displaySettings.layoutMode) {
                             LibraryLayoutMode.HORIZONTAL -> librarySections(
                                 displaySections = librarySectionsDisplay,
@@ -909,6 +918,13 @@ fun LibraryScreen(
                                 onSectionViewAllClick = onSectionViewAllClick.takeUnless {
                                     sourceMode == LibraryViewMode.Downloaded || nativeTab == NativeLibraryTab.WATCHING ||
                                         (isRemoteSource && hasRowFilters)
+                                }?.let { open ->
+                                    { section, sort ->
+                                        open(section, sort, nativeTab?.let {
+                                            NativeLibraryViewAll(it, verticalProjection.selectedType,
+                                                verticalProjection.selectedGenre, verticalProjection.selectedYear)
+                                        })
+                                    }
                                 },
                                 onPosterLongClick = effectivePosterLongClick,
                                 onDisintegrated = disintegration::onExited,

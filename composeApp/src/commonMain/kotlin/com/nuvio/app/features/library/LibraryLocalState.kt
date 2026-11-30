@@ -371,12 +371,16 @@ internal class LibraryLocalState {
         }
     }
 
-    fun markPushCompleted(snapshot: LibraryLocalSnapshot): LibraryLocalSnapshot? = synchronized(lock) {
+    fun markPushCompleted(
+        snapshot: LibraryLocalSnapshot,
+        upserts: Collection<LibrarySyncKey> = snapshot.pendingUpsertKeys,
+        deletes: Collection<LibrarySyncKey> = snapshot.pendingDeleteKeys,
+    ): LibraryLocalSnapshot? = synchronized(lock) {
         if (!isCurrentLocked(snapshot)) {
             null
         } else {
-            pendingUpsertKeysByKey.clear()
-            pendingDeleteKeysByKey.clear()
+            upserts.forEach { pendingUpsertKeysByKey.remove(libraryItemKey(it.contentId, it.contentType)) }
+            deletes.forEach { pendingDeleteKeysByKey.remove(libraryItemKey(it.contentId, it.contentType)) }
             revision += 1L
             snapshotLocked()
         }

@@ -1,7 +1,7 @@
 package com.nuvio.app.features.catalog
 
 import com.nuvio.app.features.details.MoreLikeThisSource
-import com.nuvio.app.features.library.NativeLibraryStatus
+import com.nuvio.app.features.library.NativeLibraryViewAll
 import com.nuvio.app.features.library.LibrarySortOption
 import kotlinx.serialization.Serializable
 
@@ -21,7 +21,7 @@ sealed interface CatalogTarget {
         override val contentType: String,
         val sectionType: String,
         val sortOption: LibrarySortOption = LibrarySortOption.DEFAULT,
-        val nativeStatusesAtOpen: Map<String, NativeLibraryStatus>? = null,
+        val nativeView: NativeLibraryViewAll? = null,
     ) : CatalogTarget {
         override val supportsPagination: Boolean = false
     }

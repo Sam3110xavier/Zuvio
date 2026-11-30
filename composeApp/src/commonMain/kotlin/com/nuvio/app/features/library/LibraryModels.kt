@@ -79,6 +79,7 @@ data class LibraryUiState(
     val isLoaded: Boolean = false,
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
+    val hasPendingStatusSync: Boolean = false,
 )
 
 fun MetaDetails.toLibraryItem(savedAtEpochMs: Long): LibraryItem =

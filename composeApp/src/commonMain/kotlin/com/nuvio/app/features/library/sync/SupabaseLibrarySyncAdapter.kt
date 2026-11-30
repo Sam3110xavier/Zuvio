@@ -26,17 +26,32 @@ object SupabaseLibrarySyncAdapter : LibrarySyncAdapter {
         profileId: Int,
         pageSize: Int,
     ): List<LibraryItem> =
-        collectOffsetPages(pageSize) { limit, offset ->
-            val params = buildJsonObject {
-                put("p_profile_id", profileId)
-                put("p_limit", limit)
-                put("p_offset", offset)
-            }
-            SupabaseProvider.client.postgrest
-                .rpc("sync_pull_library", params)
-                .decodeList<LibrarySyncItem>()
-                .map(LibrarySyncItem::toLibraryItem)
+        collectOffsetPages(pageSize) { limit, offset -> pullSnapshotPage(profileId, limit, offset) }
+
+    override suspend fun pullStatusItems(profileId: Int, keys: Set<LibrarySyncKey>): List<LibraryItem> {
+        val remaining = keys.toMutableSet()
+        val matches = mutableListOf<LibraryItem>()
+        var offset = 0
+        while (remaining.isNotEmpty()) {
+            val page = pullSnapshotPage(profileId, librarySnapshotPageSize, offset)
+            matches += page.filter { remaining.remove(it.toLibrarySyncKey()) }
+            if (page.size < librarySnapshotPageSize) break
+            offset += librarySnapshotPageSize
         }
+        return matches
+    }
+
+    private suspend fun pullSnapshotPage(profileId: Int, limit: Int, offset: Int): List<LibraryItem> {
+        val params = buildJsonObject {
+            put("p_profile_id", profileId)
+            put("p_limit", limit)
+            put("p_offset", offset)
+        }
+        return SupabaseProvider.client.postgrest
+            .rpc("sync_pull_library", params)
+            .decodeList<LibrarySyncItem>()
+            .map(LibrarySyncItem::toLibraryItem)
+    }
 
     override suspend fun getDeltaCursor(profileId: Int): Long {
         val params = buildJsonObject {

@@ -234,6 +234,7 @@ internal fun buildLibraryVerticalProjection(
     selectedYear: String? = null,
     watchedFilter: LibraryWatchedFilter = LibraryWatchedFilter.ALL,
     preserveRows: Boolean = false,
+    keepUnavailableFilters: Boolean = false,
     isWatched: (LibraryItem) -> Boolean = { false },
 ): LibraryVerticalProjection {
     val availableSections = if (!preserveRows && sourceMode.isRemoteTrackingSource) sections else emptyList()
@@ -257,15 +258,15 @@ internal fun buildLibraryVerticalProjection(
         .sortedWith(compareBy<String> { type -> LibraryTypeOrder.indexOf(type).takeIf { it >= 0 } ?: LibraryTypeOrder.size }.thenBy { it })
     val effectiveType = selectedType
         ?.normalizedLibraryType()
-        ?.takeIf { it in availableTypes }
+        ?.takeIf { keepUnavailableFilters || it in availableTypes }
     val typeFilteredEntries = facetEntries.filter { entry ->
         effectiveType == null || (entry.item.mediaCategory ?: entry.item.type).normalizedLibraryType() == effectiveType
     }
     val effectiveGenre = selectedGenre?.takeIf { genre ->
-        typeFilteredEntries.any { entry -> entry.item.hasLibraryGenre(genre) }
+        keepUnavailableFilters || typeFilteredEntries.any { entry -> entry.item.hasLibraryGenre(genre) }
     }
     val effectiveYear = selectedYear?.takeIf { year ->
-        typeFilteredEntries.any { entry -> libraryReleaseYear(entry.item)?.toString() == year }
+        keepUnavailableFilters || typeFilteredEntries.any { entry -> libraryReleaseYear(entry.item)?.toString() == year }
     }
     val genreOptions = typeFilteredEntries
         .filter { entry -> effectiveYear == null || libraryReleaseYear(entry.item)?.toString() == effectiveYear }

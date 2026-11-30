@@ -56,7 +56,6 @@ internal fun LibrarySavedControls(
     verticalProjection: LibraryVerticalProjection,
     watchedFilter: LibraryWatchedFilter,
     nativeTab: NativeLibraryTab?,
-    onNativeTabSelected: (NativeLibraryTab) -> Unit,
     onSectionSelected: (String) -> Unit,
     onTypeSelected: (String?) -> Unit,
     onGenreSelected: (String?) -> Unit,
@@ -175,20 +174,6 @@ internal fun LibrarySavedControls(
         Column(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (nativeTab != null) {
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    NativeLibraryTab.entries.forEach { tab ->
-                        LibraryChip(
-                            label = stringResource(tab.label),
-                            selected = tab == nativeTab,
-                            onClick = { onNativeTabSelected(tab) },
-                        )
-                    }
-                }
-            }
             if (singleRow) {
                 LibraryFilterRow(modifier = Modifier.widthIn(max = CompactFilterRowMaxWidth), shrinkToFit = true) {
                     leadingChips(true)
@@ -426,3 +411,15 @@ internal fun LibraryItem.toPosterPreview(
 ): MetaPreview = toMetaPreview()
     .copy(releaseInfo = releaseInfoFor(this))
     .let { if (posterPattern.isNotBlank()) it.withCustomPosterUrl(posterPattern) else it }
+
+@Composable
+internal fun NativeLibraryTabsRow(selected: NativeLibraryTab, onSelected: (NativeLibraryTab) -> Unit) {
+    Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        NativeLibraryTab.entries.forEach { tab ->
+            LibraryChip(label = stringResource(tab.label), selected = tab == selected, onClick = { onSelected(tab) })
+        }
+    }
+}

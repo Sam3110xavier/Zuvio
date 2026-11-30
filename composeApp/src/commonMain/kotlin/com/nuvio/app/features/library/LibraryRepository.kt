@@ -7,6 +7,8 @@ import com.nuvio.app.core.tracking.ensureTrackingProvidersRegistered
 import com.nuvio.app.features.addons.ADDON_LIBRARY_RESOURCE
 import com.nuvio.app.features.addons.AddonEventDispatcher
 import com.nuvio.app.features.addons.AddonLibraryAction
+import com.nuvio.app.features.library.sync.LibrarySyncKey
+import com.nuvio.app.features.library.sync.toLibrarySyncKey
 import com.nuvio.app.features.library.sync.LibrarySyncAdapter
 import com.nuvio.app.features.library.sync.SupabaseLibrarySyncAdapter
 import com.nuvio.app.features.library.sync.consumeCursorPages
@@ -630,38 +632,54 @@ object LibraryRepository {
                 // A pull can advance the revision without removing pending writes.
                 val pending = localState.snapshot()
                 if (pending.token != snapshot.token || !pending.hasPendingPush) return@withLock
-                runCatching {
-                    val itemsByKey = pending.items.associateBy { item ->
-                        libraryItemKey(item.id, item.type)
+                val itemsByKey = pending.items.associateBy { libraryItemKey(it.id, it.type) }
+                val upserts = pending.pendingUpsertKeys.mapNotNull { key ->
+                    itemsByKey[libraryItemKey(key.contentId, key.contentType)]?.let { key to it }
+                }.filterNot { (_, item) -> item.isServerItem }
+                val confirmedUpserts = mutableListOf<LibrarySyncKey>()
+                var confirmedDeletes = emptyList<LibrarySyncKey>()
+
+                suspend fun attempt(operation: String, action: suspend () -> Unit) {
+                    try {
+                        action()
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        log.e(error) { "Library $operation failed for profile=$profileId" }
                     }
-                    val upsertItems = pending.pendingUpsertKeys.mapNotNull { key ->
-                        itemsByKey[libraryItemKey(key.contentId, key.contentType)]
-                    }.filterNot { ServerItemRef.isServerId(it.id) }
-                    syncAdapter.pushItems(profileId, upsertItems)
-                    syncAdapter.deleteItems(profileId, pending.pendingDeleteKeys.filterNot { ServerItemRef.isServerId(it.contentId) })
-                    val statusUpdates = upsertItems.filter { it.nativeStatus != null }
+                }
+
+                attempt("upsert") {
+                    syncAdapter.pushItems(profileId, upserts.map { it.second })
+                    val (statusUpdates, otherUpdates) = upserts.partition { it.second.nativeStatus != null }
+                    confirmedUpserts += otherUpdates.map { it.first }
                     if (statusUpdates.isNotEmpty()) {
-                        val serverStatuses = syncAdapter.pullSnapshot(profileId, librarySnapshotPageSize)
+                        val keys = statusUpdates.mapTo(mutableSetOf()) { it.first }
+                        val serverStatuses = syncAdapter.pullStatusItems(profileId, keys)
                             .associate { libraryItemKey(it.id, it.type) to it.nativeStatus }
-                        check(statusUpdates.all { serverStatuses[libraryItemKey(it.id, it.type)] == it.nativeStatus }) {
-                            "Supabase did not confirm all library status updates for profile=$profileId"
+                        val confirmedStatuses = statusUpdates.filter { (key, item) ->
+                            serverStatuses[libraryItemKey(key.contentId, key.contentType)] == item.nativeStatus
+                        }
+                        confirmedUpserts += confirmedStatuses.map { it.first }
+                        if (confirmedStatuses.size != statusUpdates.size) {
+                            log.w { "Some library status updates are still pending for profile=$profileId" }
                         }
                     }
-                    val confirmedAuth = AuthRepository.state.value
-                    if (confirmedAuth is AuthState.Authenticated && confirmedAuth.userId == authState.userId &&
-                        isActiveOperation(pending.token)
-                    ) {
-                        localState.markPushCompleted(pending)?.let(::persist)
-                    }
-                    log.i {
-                        "Library delta push completed profile=$profileId " +
-                            "upserts=${upsertItems.size} deletes=${pending.pendingDeleteKeys.size}"
-                    }
-                }.onFailure { error ->
-                    if (error is CancellationException) throw error
-                    log.e(error) {
-                        "Failed to push library delta profile=$profileId " +
-                            "upserts=${pending.pendingUpsertKeys.size} deletes=${pending.pendingDeleteKeys.size}"
+                }
+                val confirmedAuth = AuthRepository.state.value
+                if (confirmedAuth !is AuthState.Authenticated || confirmedAuth.userId != authState.userId ||
+                    !isActiveOperation(pending.token)
+                ) return@withLock
+                attempt("delete") {
+                    syncAdapter.deleteItems(profileId, pending.pendingDeleteKeys.filterNot { ServerItemRef.isServerId(it.contentId) })
+                    confirmedDeletes = pending.pendingDeleteKeys
+                }
+                if (AuthRepository.state.value == confirmedAuth && isActiveOperation(pending.token) &&
+                    (confirmedUpserts.isNotEmpty() || confirmedDeletes.isNotEmpty())
+                ) {
+                    localState.markPushCompleted(pending, confirmedUpserts, confirmedDeletes)?.let {
+                        persist(it)
+                        publish()
                     }
                 }
             }
@@ -709,12 +727,16 @@ object LibraryRepository {
             }
             .sortedBy { it.displayTitle }
 
+        val pendingKeys = localSnapshot.pendingUpsertKeys.toSet()
         val newUiState = LibraryUiState(
             sourceMode = LibrarySourceMode.LOCAL,
             items = items,
             sections = sections,
             isLoaded = localSnapshot.hasLoaded,
             isLoading = localSnapshot.isLoading,
+            hasPendingStatusSync = localSnapshot.items.any {
+                it.nativeStatus != null && it.toLibrarySyncKey() in pendingKeys
+            },
             errorMessage = null,
         )
         localState.runIfCurrent(localSnapshot) {

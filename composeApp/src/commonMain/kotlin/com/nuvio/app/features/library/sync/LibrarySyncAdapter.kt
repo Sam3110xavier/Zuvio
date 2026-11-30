@@ -22,6 +22,9 @@ interface LibrarySyncAdapter {
         pageSize: Int,
     ): List<LibraryItem>
 
+    suspend fun pullStatusItems(profileId: Int, keys: Set<LibrarySyncKey>): List<LibraryItem> =
+        pullSnapshot(profileId, librarySnapshotPageSize).filter { it.toLibrarySyncKey() in keys }
+
     suspend fun getDeltaCursor(profileId: Int): Long
 
     suspend fun pullDelta(
