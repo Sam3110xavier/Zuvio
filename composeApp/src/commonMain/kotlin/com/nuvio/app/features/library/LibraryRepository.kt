@@ -385,12 +385,11 @@ object LibraryRepository {
         ensureLoaded()
         require(!item.isServerItem) { "Server titles cannot be added to the native library" }
         val existing = localState.find(item.id, item.type)
-        val snapshot = localState.upsert(
-            item.copy(
-                savedAtEpochMs = existing?.savedAtEpochMs ?: LibraryClock.nowEpochMs(),
-                nativeStatus = status,
-            ),
+        val updatedItem = existing?.copy(nativeStatus = status) ?: item.copy(
+            savedAtEpochMs = LibraryClock.nowEpochMs(),
+            nativeStatus = status,
         )
+        val snapshot = localState.upsert(updatedItem)
         if (existing == null && AddonEventDispatcher.hasEnabledAddonFor(ADDON_LIBRARY_RESOURCE)) {
             AddonEventDispatcher.library(type = item.type, id = item.id, action = AddonLibraryAction.LIBRARY_ADD)
         }
