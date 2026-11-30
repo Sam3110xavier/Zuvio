@@ -33,6 +33,9 @@ import nuvio.composeapp.generated.resources.library_filter_genre
 import nuvio.composeapp.generated.resources.library_filter_list
 import nuvio.composeapp.generated.resources.library_filter_sort
 import nuvio.composeapp.generated.resources.library_filter_type
+import nuvio.composeapp.generated.resources.library_status_plan_to_watch
+import nuvio.composeapp.generated.resources.library_status_dropped
+import nuvio.composeapp.generated.resources.library_status_on_hold
 import nuvio.composeapp.generated.resources.library_filter_watched
 import nuvio.composeapp.generated.resources.library_filter_year
 import nuvio.composeapp.generated.resources.library_type_all
@@ -55,11 +58,13 @@ internal fun LibrarySavedControls(
     sortOption: LibrarySortOption,
     verticalProjection: LibraryVerticalProjection,
     watchedFilter: LibraryWatchedFilter,
+    nativeSection: NativeLibrarySection = NativeLibrarySection.ALL,
     onSectionSelected: (String) -> Unit,
     onTypeSelected: (String?) -> Unit,
     onGenreSelected: (String?) -> Unit,
     onYearSelected: (String?) -> Unit,
     onWatchedFilterSelected: (LibraryWatchedFilter) -> Unit,
+    onNativeSectionSelected: (NativeLibrarySection) -> Unit = {},
     onSortSelected: (LibrarySortOption) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -190,7 +195,33 @@ internal fun LibrarySavedControls(
                 }
             }
 
-            if (layoutMode == LibraryLayoutMode.VERTICAL &&
+            if (sourceMode == LibrarySourceMode.LOCAL) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    LibraryChip(
+                        label = stringResource(Res.string.library_filter_all_types),
+                        selected = nativeSection == NativeLibrarySection.ALL,
+                        onClick = { onNativeSectionSelected(NativeLibrarySection.ALL) },
+                    )
+                    LibraryChip(
+                        label = stringResource(Res.string.library_status_plan_to_watch),
+                        selected = nativeSection == NativeLibrarySection.PLAN_TO_WATCH,
+                        onClick = { onNativeSectionSelected(NativeLibrarySection.PLAN_TO_WATCH) },
+                    )
+                    LibraryChip(
+                        label = stringResource(Res.string.library_status_dropped),
+                        selected = nativeSection == NativeLibrarySection.DROPPED,
+                        onClick = { onNativeSectionSelected(NativeLibrarySection.DROPPED) },
+                    )
+                    LibraryChip(
+                        label = stringResource(Res.string.library_status_on_hold),
+                        selected = nativeSection == NativeLibrarySection.ON_HOLD,
+                        onClick = { onNativeSectionSelected(NativeLibrarySection.ON_HOLD) },
+                    )
+                }
+            } else if (layoutMode == LibraryLayoutMode.VERTICAL &&
                 sourceMode.isRemoteTrackingSource &&
                 verticalProjection.availableSections.isNotEmpty()
             ) {
