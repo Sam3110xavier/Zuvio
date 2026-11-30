@@ -251,6 +251,10 @@ object LibraryRepository {
                 log.e(error) { "Failed to pull library from server" }
             }
         }
+        val pending = localState.snapshot()
+        if (pending.token == operationToken && isActiveOperation(operationToken)) {
+            pushToServer(pending)
+        }
     }
 
     private suspend fun pullLibraryDelta(
@@ -617,38 +621,47 @@ object LibraryRepository {
         val pushJob = syncScope.launch(start = CoroutineStart.LAZY) {
             delay(delayMs)
             nuvioSyncMutex.withLock {
-                if (!localState.isCurrent(snapshot)) {
-                    val current = localState.snapshot()
-                    log.d {
-                        "Skipping stale debounced library push scheduled=${snapshot.token} " +
-                            "current=${current.token} scheduledRevision=${snapshot.revision} " +
-                            "currentRevision=${current.revision}"
-                    }
-                    return@withLock
-                }
                 val currentAuthState = AuthRepository.state.value
-                if (currentAuthState !is AuthState.Authenticated || currentAuthState.isAnonymous) {
+                if (currentAuthState !is AuthState.Authenticated || currentAuthState.isAnonymous ||
+                    currentAuthState.userId != authState.userId || !isActiveOperation(snapshot.token)
+                ) {
                     return@withLock
                 }
+                // A pull can advance the revision without removing pending writes.
+                val pending = localState.snapshot()
+                if (pending.token != snapshot.token || !pending.hasPendingPush) return@withLock
                 runCatching {
-                    val itemsByKey = snapshot.items.associateBy { item ->
+                    val itemsByKey = pending.items.associateBy { item ->
                         libraryItemKey(item.id, item.type)
                     }
-                    val upsertItems = snapshot.pendingUpsertKeys.mapNotNull { key ->
+                    val upsertItems = pending.pendingUpsertKeys.mapNotNull { key ->
                         itemsByKey[libraryItemKey(key.contentId, key.contentType)]
                     }.filterNot { ServerItemRef.isServerId(it.id) }
                     syncAdapter.pushItems(profileId, upsertItems)
-                    syncAdapter.deleteItems(profileId, snapshot.pendingDeleteKeys.filterNot { ServerItemRef.isServerId(it.contentId) })
-                    localState.markPushCompleted(snapshot)?.let(::persist)
+                    syncAdapter.deleteItems(profileId, pending.pendingDeleteKeys.filterNot { ServerItemRef.isServerId(it.contentId) })
+                    val statusUpdates = upsertItems.filter { it.nativeStatus != null }
+                    if (statusUpdates.isNotEmpty()) {
+                        val serverStatuses = syncAdapter.pullSnapshot(profileId, librarySnapshotPageSize)
+                            .associate { libraryItemKey(it.id, it.type) to it.nativeStatus }
+                        check(statusUpdates.all { serverStatuses[libraryItemKey(it.id, it.type)] == it.nativeStatus }) {
+                            "Supabase did not confirm all library status updates for profile=$profileId"
+                        }
+                    }
+                    val confirmedAuth = AuthRepository.state.value
+                    if (confirmedAuth is AuthState.Authenticated && confirmedAuth.userId == authState.userId &&
+                        isActiveOperation(pending.token)
+                    ) {
+                        localState.markPushCompleted(pending)?.let(::persist)
+                    }
                     log.i {
                         "Library delta push completed profile=$profileId " +
-                            "upserts=${upsertItems.size} deletes=${snapshot.pendingDeleteKeys.size}"
+                            "upserts=${upsertItems.size} deletes=${pending.pendingDeleteKeys.size}"
                     }
                 }.onFailure { error ->
                     if (error is CancellationException) throw error
                     log.e(error) {
                         "Failed to push library delta profile=$profileId " +
-                            "upserts=${snapshot.pendingUpsertKeys.size} deletes=${snapshot.pendingDeleteKeys.size}"
+                            "upserts=${pending.pendingUpsertKeys.size} deletes=${pending.pendingDeleteKeys.size}"
                     }
                 }
             }
