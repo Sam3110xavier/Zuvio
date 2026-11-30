@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CheckCircleOutline
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -128,6 +131,11 @@ import com.nuvio.app.features.library.LibrarySection
 import com.nuvio.app.features.library.rememberLibrarySectionTitleResolver
 import com.nuvio.app.features.library.LibrarySortOption
 import com.nuvio.app.features.library.LibrarySourceMode
+import com.nuvio.app.features.library.LibraryDisplaySettingsRepository
+import com.nuvio.app.features.library.NativeLibraryStatus
+import com.nuvio.app.features.library.nativeMoveDestinations
+import com.nuvio.app.features.library.isServerItem
+import com.nuvio.app.features.library.tab
 import com.nuvio.app.features.library.PendingTrackingMembershipRemoval
 import com.nuvio.app.features.library.TrackingMembershipRemovalConfirmationHost
 import com.nuvio.app.features.library.executeTrackingMembershipOperation
@@ -1389,6 +1397,9 @@ internal fun MainAppContent(
                         contentType = section.items.firstOrNull()?.type ?: "movie",
                         sectionType = section.type,
                         sortOption = sortOption,
+                        nativeStatusesAtOpen = if (isRemoteLibrarySource) null else section.items.associate {
+                            it.id to (it.nativeStatus ?: NativeLibraryStatus.PLAN_TO_WATCH)
+                        },
                     ),
                 ),
             )
@@ -2120,6 +2131,26 @@ internal fun MainAppContent(
                     )
                     val removesFromLibrary = isSaved &&
                         (posterActionTarget.libraryItem != null || !isRemoteLibrarySource)
+                    val moveActions = buildList {
+                        val target = posterActionTarget.libraryItem ?: return@buildList
+                        if (isRemoteLibrarySource || target.isServerItem) return@buildList
+                        val saved = libraryItems.firstOrNull {
+                            it.id == target.id && it.type.equals(target.type, ignoreCase = true)
+                        } ?: return@buildList
+                        val tab = LibraryDisplaySettingsRepository.uiState.value.nativeTab
+                        val profileId = ProfileRepository.activeProfileId
+                        for (destination in nativeMoveDestinations(tab, saved.nativeStatus)) {
+                            add(PosterZoomOverlayAction(
+                                icon = when (destination) {
+                                    NativeLibraryStatus.PLAN_TO_WATCH -> Icons.Default.BookmarkBorder
+                                    NativeLibraryStatus.ON_HOLD -> Icons.Default.Pause
+                                    NativeLibraryStatus.DROPPED -> Icons.Default.Block
+                                },
+                                label = stringResource(Res.string.native_library_move_to, stringResource(destination.tab().label)),
+                                onSelected = { LibraryRepository.moveNativeItem(profileId, saved, destination) },
+                            ))
+                        }
+                    }
                     NuvioPosterZoomActionOverlay(
                         imageUrl = selectedPosterAnchor?.imageUrl ?: preview.poster,
                         title = preview.name,
@@ -2262,7 +2293,7 @@ internal fun MainAppContent(
                                     }
                                 },
                             ),
-                        ),
+                        ) + moveActions,
                         backdrop = posterOverlayBackdrop,
                         onDismissed = {
                             selectedPosterActionTarget = null

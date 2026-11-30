@@ -157,6 +157,7 @@ import com.nuvio.app.features.watched.WatchedClock
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
+import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.features.watching.application.WatchingState
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.AddonsUiState
@@ -316,9 +317,25 @@ fun LibraryScreen(
     val continuingByKey = remember(continuingItems) {
         continuingItems.distinctBy(ContinueWatchingItem::libraryKey).associateBy(ContinueWatchingItem::libraryKey)
     }
+    val latestActivity = if (isNativeLibrary && uiState.items.any { it.nativeStatus == NativeLibraryStatus.PLAN_TO_WATCH }) {
+        val progress by remember {
+            WatchProgressRepository.ensureLoaded()
+            WatchProgressRepository.uiState
+        }.collectAsStateWithLifecycle()
+        remember(progress.entries, watchedUiState.items) {
+            buildMap<String, Long> {
+                fun record(type: String, id: String, time: Long) {
+                    val key = libraryDisplayItemKey(type, id)
+                    put(key, maxOf(get(key) ?: 0L, time))
+                }
+                progress.entries.forEach { record(it.parentMetaType, it.parentMetaId, it.lastUpdatedEpochMs) }
+                watchedUiState.items.forEach { record(it.type, it.id, it.markedAtEpochMs) }
+            }
+        }
+    } else emptyMap()
     val currentModeSections = remember(
         sourceMode, uiState.sections, uiState.items, downloadsUiState.items,
-        nativeTab, continuingByKey, watchedUiState.watchedKeys, fullyWatchedSeriesKeys,
+        nativeTab, continuingByKey, latestActivity, watchedUiState.watchedKeys, fullyWatchedSeriesKeys,
     ) {
         if (sourceMode == LibraryViewMode.Downloaded) {
             buildDownloadedSections(
@@ -328,7 +345,7 @@ fun LibraryScreen(
                 offlineMetadataFor = DownloadsRepository::getOfflineMetadata,
             )
         } else if (nativeTab != null) {
-            buildNativeLibrarySections(uiState.sections, nativeTab, continuingByKey) { item ->
+            buildNativeLibrarySections(uiState.sections, nativeTab, continuingByKey, latestActivity) { item ->
                 WatchingState.isPosterWatched(
                     watchedKeys = watchedUiState.watchedKeys,
                     item = item.toMetaPreview(),

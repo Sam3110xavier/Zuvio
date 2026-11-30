@@ -33,6 +33,36 @@ class NativeLibraryTabsTest {
         assertEquals(listOf("dropped"), ids(NativeLibraryTab.DROPPED))
     }
 
+    @Test
+    fun `each manual status offers only the other two destinations`() {
+        for (status in NativeLibraryStatus.entries) {
+            assertEquals(NativeLibraryStatus.entries - status, nativeMoveDestinations(status.tab(), status))
+        }
+        assertEquals(
+            listOf(NativeLibraryStatus.ON_HOLD, NativeLibraryStatus.DROPPED),
+            nativeMoveDestinations(NativeLibraryTab.PLANNED, null),
+        )
+        assertEquals(emptyList(), nativeMoveDestinations(NativeLibraryTab.COMPLETED, null))
+    }
+
+    @Test
+    fun `moving back to planned supersedes older playback until playback resumes`() {
+        val saved = title("rewatch", NativeLibraryStatus.PLAN_TO_WATCH).copy(savedAtEpochMs = 10L)
+        val progress = progress(saved.id)
+        fun visible(tab: NativeLibraryTab, lastPlayed: Long): Boolean = buildNativeLibrarySections(
+            sections = listOf(LibrarySection("movie", "Movies", listOf(saved))),
+            tab = tab,
+            continueWatching = mapOf(progress.libraryKey() to progress),
+            latestActivity = mapOf(progress.libraryKey() to lastPlayed),
+            isWatched = { false },
+        ).isNotEmpty()
+
+        assertEquals(true, visible(NativeLibraryTab.PLANNED, 9L))
+        assertEquals(false, visible(NativeLibraryTab.WATCHING, 9L))
+        assertEquals(false, visible(NativeLibraryTab.PLANNED, 11L))
+        assertEquals(true, visible(NativeLibraryTab.WATCHING, 11L))
+    }
+
     private fun title(id: String, status: NativeLibraryStatus? = null) =
         LibraryItem(id = id, type = "movie", name = id, savedAtEpochMs = 1L, nativeStatus = status)
 

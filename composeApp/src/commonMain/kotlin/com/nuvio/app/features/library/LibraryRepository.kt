@@ -376,6 +376,14 @@ object LibraryRepository {
         }
     }
 
+    internal fun moveNativeItem(profileId: Int, previous: LibraryItem, destination: NativeLibraryStatus) {
+        if (effectiveLibrarySourceMode() != LibrarySourceMode.LOCAL || previous.isServerItem) return
+        val snapshot = localState.moveNativeItem(profileId, previous, destination) ?: return
+        persist(snapshot)
+        publish()
+        pushToServer(snapshot)
+    }
+
     fun remove(id: String) {
         ensureLoaded()
         val removedType = if (AddonEventDispatcher.hasEnabledAddonFor(ADDON_LIBRARY_RESOURCE)) savedItem(id)?.type else null

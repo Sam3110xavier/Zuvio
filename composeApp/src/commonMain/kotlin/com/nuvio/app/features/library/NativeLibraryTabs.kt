@@ -23,14 +23,24 @@ internal fun NativeLibraryStatus.tab(): NativeLibraryTab = when (this) {
     NativeLibraryStatus.DROPPED -> NativeLibraryTab.DROPPED
 }
 
+internal fun nativeMoveDestinations(tab: NativeLibraryTab, status: NativeLibraryStatus?): List<NativeLibraryStatus> {
+    val current = status ?: NativeLibraryStatus.PLAN_TO_WATCH
+    return if (current.tab() == tab) NativeLibraryStatus.entries.filter { it != current } else emptyList()
+}
+
 internal fun ContinueWatchingItem.libraryKey(): String = libraryDisplayItemKey(parentMetaType, parentMetaId)
 
 internal fun buildNativeLibrarySections(
     sections: List<LibrarySection>,
     tab: NativeLibraryTab,
     continueWatching: Map<String, ContinueWatchingItem>,
+    latestActivity: Map<String, Long> = emptyMap(),
     isWatched: (LibraryItem) -> Boolean,
 ): List<LibrarySection> {
+    fun explicitlyPlanned(item: LibraryItem): Boolean =
+        item.nativeStatus == NativeLibraryStatus.PLAN_TO_WATCH &&
+            item.savedAtEpochMs > (latestActivity[libraryDisplayItemKey(item)] ?: 0L)
+
     if (tab == NativeLibraryTab.WATCHING) {
         val savedItems = sections.flatMap(LibrarySection::items).associateBy(::libraryDisplayItemKey)
         return continueWatching.values.mapIndexedNotNull { index, progress ->
@@ -38,6 +48,7 @@ internal fun buildNativeLibrarySections(
             if (saved?.nativeStatus == NativeLibraryStatus.ON_HOLD || saved?.nativeStatus == NativeLibraryStatus.DROPPED) {
                 return@mapIndexedNotNull null
             }
+            if (saved != null && explicitlyPlanned(saved)) return@mapIndexedNotNull null
             val sortTimestamp = continueWatching.size.toLong() - index
             saved?.copy(savedAtEpochMs = sortTimestamp) ?: LibraryItem(
                 id = progress.parentMetaId,
@@ -58,10 +69,10 @@ internal fun buildNativeLibrarySections(
             val explicitTab = item.nativeStatus?.tab()
             when (tab) {
                 NativeLibraryTab.PLANNED ->
-                    (explicitTab == null || explicitTab == tab) &&
+                    explicitlyPlanned(item) || (explicitTab == null || explicitTab == tab) &&
                         !isWatched(item) && libraryDisplayItemKey(item) !in continueWatching
                 NativeLibraryTab.COMPLETED ->
-                    (explicitTab == null || explicitTab == NativeLibraryTab.PLANNED) && isWatched(item)
+                    (explicitTab == null || explicitTab == NativeLibraryTab.PLANNED) && !explicitlyPlanned(item) && isWatched(item)
                 else -> explicitTab == tab
             }
         }

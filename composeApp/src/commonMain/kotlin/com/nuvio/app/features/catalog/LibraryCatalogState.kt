@@ -1,5 +1,6 @@
 package com.nuvio.app.features.catalog
 
+import com.nuvio.app.features.library.NativeLibraryStatus
 import com.nuvio.app.features.library.LibraryUiState
 import com.nuvio.app.features.library.LibraryProviderOrders
 import com.nuvio.app.features.library.LibrarySortOption
@@ -41,7 +42,9 @@ private suspend fun LibraryUiState.libraryCatalogState(
     val items = sections.firstOrNull { it.type == target.sectionType }?.items.orEmpty()
     return CatalogUiState(
         items = sortLibraryItems(
-            items = items,
+            items = target.nativeStatusesAtOpen?.let { statuses ->
+                items.filter { statuses[it.id] == (it.nativeStatus ?: NativeLibraryStatus.PLAN_TO_WATCH) }
+            } ?: items,
             selected = if (orders.failed) LibrarySortOption.DEFAULT else target.sortOption,
             sourceMode = sourceMode,
             listKey = target.sectionType,
