@@ -1479,6 +1479,7 @@ fun MetaDetailsScreen(
                             headerBackground = null,
                             onBack = onBackFromDetails,
                             onToggleSaved = savePlanToWatch,
+                            onToggleSavedLongClick = openNativeLibraryStatusPicker,
                             glassBackdrop = cinematicContentBackdrop.takeIf { cinematicGlassEnabled && it.isReady },
                         )
 
