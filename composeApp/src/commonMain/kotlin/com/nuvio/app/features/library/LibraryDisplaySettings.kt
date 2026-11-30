@@ -368,6 +368,44 @@ internal fun buildLibraryVerticalProjection(
     )
 }
 
+internal fun encodeLibraryDisplaySettings(state: LibraryDisplaySettingsUiState): String =
+    LibraryDisplaySettingsJson.encodeToString(
+        StoredLibraryDisplaySettings(
+            layoutMode = state.layoutMode.name,
+            sortOption = state.sortOption.name,
+            viewMode = state.viewMode.name,
+            selectedSectionKey = state.selectedSectionKey,
+            selectedType = state.selectedType,
+            nativeSection = state.nativeSection.name,
+        ),
+    )
+
+internal fun decodeLibraryDisplaySettings(payload: String?): LibraryDisplaySettingsUiState {
+    val stored = payload
+        ?.takeIf { it.isNotBlank() }
+        ?.let { value ->
+            runCatching {
+                LibraryDisplaySettingsJson.decodeFromString<StoredLibraryDisplaySettings>(value)
+            }.getOrNull()
+        }
+    return LibraryDisplaySettingsUiState(
+        layoutMode = stored?.layoutMode
+            ?.let { value -> LibraryLayoutMode.entries.firstOrNull { it.name == value } }
+            ?: LibraryLayoutMode.HORIZONTAL,
+        sortOption = stored?.sortOption
+            ?.let { value -> LibrarySortOption.entries.firstOrNull { it.name == value } }
+            ?: LibrarySortOption.DEFAULT,
+        viewMode = stored?.viewMode
+            ?.let { value -> LibraryViewMode.entries.firstOrNull { it.name == value } }
+            ?: LibraryViewMode.Saved,
+        selectedSectionKey = stored?.selectedSectionKey,
+        selectedType = stored?.selectedType,
+        nativeSection = stored?.nativeSection
+            ?.let { value -> NativeLibrarySection.entries.firstOrNull { it.name == value } }
+            ?: NativeLibrarySection.ALL,
+    )
+}
+
 private val LibraryDisplaySettingsJson = Json {
     ignoreUnknownKeys = true
     encodeDefaults = true
