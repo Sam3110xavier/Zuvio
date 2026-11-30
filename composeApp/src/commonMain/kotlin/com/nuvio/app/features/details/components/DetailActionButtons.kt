@@ -65,6 +65,7 @@ import nuvio.composeapp.generated.resources.hero_add_to_library
 import nuvio.composeapp.generated.resources.hero_mark_unwatched
 import nuvio.composeapp.generated.resources.hero_mark_watched
 import nuvio.composeapp.generated.resources.hero_remove_from_library
+import nuvio.composeapp.generated.resources.library_title
 import nuvio.composeapp.generated.resources.playback_unavailable
 import nuvio.composeapp.generated.resources.random_episode_title
 import nuvio.composeapp.generated.resources.shuffle_stop
@@ -444,7 +445,7 @@ private fun detailActionSet(
         onClick = onWatchedClick,
     )
     val saveAction = DetailSecondaryAction(
-        label = stringResource(if (isSaved) Res.string.sidebar_library else Res.string.hero_add_to_library),
+        label = stringResource(if (isSaved) Res.string.library_title else Res.string.hero_add_to_library),
         icon = Icons.Default.Add,
         drawable = Res.drawable.sidebar_library.takeIf { isSaved },
         isActive = isSaved,
