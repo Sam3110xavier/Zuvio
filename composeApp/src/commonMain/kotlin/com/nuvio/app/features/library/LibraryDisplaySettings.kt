@@ -230,15 +230,6 @@ internal fun matchesLibraryWatchedFilter(
         }
     }
 
-    // Native special-status and in-progress titles have their own shelves.
-    if (
-        item.nativeStatus == NativeLibraryStatus.DROPPED ||
-        item.nativeStatus == NativeLibraryStatus.ON_HOLD ||
-        isWatching(item)
-    ) {
-        return false
-    }
-
     return when (watchedFilter) {
         LibraryWatchedFilter.ALL -> true
         LibraryWatchedFilter.WATCHED -> isWatched(item)
