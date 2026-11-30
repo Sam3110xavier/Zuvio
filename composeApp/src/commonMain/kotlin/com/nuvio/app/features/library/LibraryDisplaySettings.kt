@@ -221,12 +221,30 @@ internal fun matchesLibraryWatchedFilter(
     watchedFilter: LibraryWatchedFilter,
     isWatched: (LibraryItem) -> Boolean,
     isWatching: (LibraryItem) -> Boolean = { false },
-): Boolean = when (watchedFilter) {
-    LibraryWatchedFilter.ALL -> true
-    LibraryWatchedFilter.WATCHED -> isWatched(item)
-    LibraryWatchedFilter.UNWATCHED -> !isWatched(item) &&
-        !isWatching(item) &&
-        (sourceMode != LibrarySourceMode.LOCAL || item.nativeStatus == NativeLibraryStatus.PLAN_TO_WATCH)
+): Boolean {
+    if (sourceMode != LibrarySourceMode.LOCAL) {
+        return when (watchedFilter) {
+            LibraryWatchedFilter.ALL -> true
+            LibraryWatchedFilter.WATCHED -> isWatched(item)
+            LibraryWatchedFilter.UNWATCHED -> !isWatched(item)
+        }
+    }
+
+    // Native special-status and in-progress titles have their own shelves.
+    if (
+        item.nativeStatus == NativeLibraryStatus.DROPPED ||
+        item.nativeStatus == NativeLibraryStatus.ON_HOLD ||
+        isWatching(item)
+    ) {
+        return false
+    }
+
+    return when (watchedFilter) {
+        LibraryWatchedFilter.ALL -> true
+        LibraryWatchedFilter.WATCHED -> isWatched(item)
+        LibraryWatchedFilter.UNWATCHED ->
+            !isWatched(item) && item.nativeStatus == NativeLibraryStatus.PLAN_TO_WATCH
+    }
 }
 
 internal fun filterLibrarySectionsByWatchedFilter(

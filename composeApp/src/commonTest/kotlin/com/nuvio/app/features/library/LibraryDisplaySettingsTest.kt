@@ -254,7 +254,7 @@ class LibraryDisplaySettingsTest {
             isWatching = { it.id in watchingIds },
         ).entries.map { it.item.id }
 
-        assertEquals(listOf("completed", "dropped", "hold", "plan", "watching"), projectionFor(LibraryWatchedFilter.ALL))
+        assertEquals(listOf("completed", "plan"), projectionFor(LibraryWatchedFilter.ALL))
         assertEquals(listOf("completed"), projectionFor(LibraryWatchedFilter.WATCHED))
         assertEquals(listOf("plan"), projectionFor(LibraryWatchedFilter.UNWATCHED))
     }
@@ -285,7 +285,15 @@ class LibraryDisplaySettingsTest {
             isWatched = { false },
         )
 
+        val localAll = filterLibrarySectionsByWatchedFilter(
+            sections = listOf(section),
+            sourceMode = LibrarySourceMode.LOCAL,
+            watchedFilter = LibraryWatchedFilter.ALL,
+            isWatched = { false },
+            isWatching = { it.id == "watching" },
+        )
         assertEquals(listOf("plan"), local.single().items.map { it.id })
+        assertEquals(listOf("plan"), localAll.single().items.map { it.id })
         assertEquals(listOf("plan", "dropped", "hold", "watching"), remote.single().items.map { it.id })
     }
 
