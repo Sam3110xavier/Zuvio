@@ -234,7 +234,9 @@ internal fun matchesLibraryWatchedFilter(
         LibraryWatchedFilter.ALL -> true
         LibraryWatchedFilter.WATCHED -> isWatched(item)
         LibraryWatchedFilter.UNWATCHED ->
-            !isWatched(item) && item.nativeStatus == NativeLibraryStatus.PLAN_TO_WATCH
+            !isWatched(item) &&
+                !isWatching(item) &&
+                item.nativeStatus == NativeLibraryStatus.PLAN_TO_WATCH
     }
 }
 
