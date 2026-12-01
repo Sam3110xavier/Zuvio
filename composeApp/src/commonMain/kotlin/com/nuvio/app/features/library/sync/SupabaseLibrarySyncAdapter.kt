@@ -97,7 +97,10 @@ object SupabaseLibrarySyncAdapter : LibrarySyncAdapter {
         profileId: Int,
         items: Collection<LibraryItem>,
     ) {
+        if (items.isEmpty()) return
+        val account = requireSyncAccount()
         forEachMutationBatch(items, libraryMutationBatchSize) { batch ->
+            check(AuthRepository.state.value == account) { "Library sync account changed" }
             val params = buildJsonObject {
                 put("p_profile_id", profileId)
                 put("p_items", json.encodeToJsonElement(batch.map(LibraryItem::toSyncItem)))
@@ -105,9 +108,21 @@ object SupabaseLibrarySyncAdapter : LibrarySyncAdapter {
             }
             SupabaseProvider.client.postgrest.rpc("sync_push_library_items", params)
         }
+        check(AuthRepository.state.value == account) { "Library sync account changed" }
         val explicit = items.filter { it.nativeStatus != null }
         if (explicit.isEmpty()) return
-        val raw = pullRawSnapshot(profileId, librarySnapshotPageSize).associateBy { it.toLibrarySyncKey() }
+        val remaining = explicit.mapTo(mutableSetOf(), LibraryItem::toLibrarySyncKey)
+        val raw = collectOffsetPages(
+            pageSize = librarySnapshotPageSize,
+            stopAfterPage = { page: List<LibraryItem> ->
+                page.forEach { remaining.remove(it.toLibrarySyncKey()) }
+                remaining.isEmpty()
+            },
+        ) { limit, offset ->
+            check(AuthRepository.state.value == account) { "Library sync account changed" }
+            pullSnapshotPage(profileId, limit, offset)
+        }.associateBy(LibraryItem::toLibrarySyncKey)
+        check(AuthRepository.state.value == account) { "Library sync account changed" }
         val missing = explicit.mapNotNull { item ->
             val remote = checkNotNull(raw[item.toLibrarySyncKey()]) { "Library membership not confirmed" }
             if (remote.nativeStatus == item.nativeStatus) return@mapNotNull null
@@ -115,14 +130,17 @@ object SupabaseLibrarySyncAdapter : LibrarySyncAdapter {
             check(remote.savedAtEpochMs == item.savedAtEpochMs) { "Remote library membership changed" }
             CompatibilityStatus(item.toLibrarySyncKey(), item.savedAtEpochMs, checkNotNull(item.nativeStatus))
         }
-        if (missing.isNotEmpty()) updateCompatibility(profileId, missing, emptySet())
+        if (missing.isNotEmpty()) updateCompatibility(account, profileId, missing, emptySet())
     }
 
     override suspend fun deleteItems(
         profileId: Int,
         keys: Collection<LibrarySyncKey>,
     ) {
+        if (keys.isEmpty()) return
+        val account = requireSyncAccount()
         forEachMutationBatch(keys, libraryMutationBatchSize) { batch ->
+            check(AuthRepository.state.value == account) { "Library sync account changed" }
             val params = buildJsonObject {
                 put("p_profile_id", profileId)
                 put("p_keys", json.encodeToJsonElement(batch))
@@ -130,7 +148,7 @@ object SupabaseLibrarySyncAdapter : LibrarySyncAdapter {
             }
             SupabaseProvider.client.postgrest.rpc("sync_delete_library_items", params)
         }
-        if (keys.isNotEmpty()) updateCompatibility(profileId, emptyList(), keys.toSet())
+        updateCompatibility(account, profileId, emptyList(), keys.toSet())
     }
 
     private suspend fun readCompatibility(profileId: Int): CompatibilitySnapshot? {
@@ -145,15 +163,20 @@ object SupabaseLibrarySyncAdapter : LibrarySyncAdapter {
         return CompatibilitySnapshot(row.updatedAt, payload.statuses)
     }
 
+    private fun requireSyncAccount(): AuthState.Authenticated =
+        (AuthRepository.state.value as? AuthState.Authenticated)
+            ?.takeUnless { it.isAnonymous }
+            ?: error("Library status sync requires authentication")
+
     private suspend fun updateCompatibility(
+        account: AuthState.Authenticated,
         profileId: Int,
         updates: List<CompatibilityStatus>,
         deletes: Set<LibrarySyncKey>,
     ) {
-        val account = AuthRepository.state.value as? AuthState.Authenticated
-            ?: error("Library status sync requires authentication")
-        check(!account.isAnonymous)
+        check(AuthRepository.state.value == account) { "Library sync account changed" }
         val previous = readCompatibility(profileId)
+        check(AuthRepository.state.value == account) { "Library sync account changed" }
         if (previous == null && updates.isEmpty()) return
         val next = previous?.statuses.orEmpty().associateBy { it.key }.toMutableMap()
         deletes.forEach { next.remove(it) }

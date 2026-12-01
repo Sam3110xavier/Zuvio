@@ -720,11 +720,8 @@ object LibraryRepository {
         attempt("upsert") {
             val (localOnly, remote) = upserts.partition { (_, item) -> item.isServerItem }
             confirmedUpserts += localOnly.map { it.first }
-            val (statusUpdates, otherUpdates) = remote.partition { it.second.nativeStatus != null }
-            confirmedUpserts += otherUpdates.map { it.first }
             syncAdapter.pushItems(profileId, remote.map { it.second })
-            // pushItems returns only after status persistence is confirmed by the adapter.
-            if (isCurrent()) confirmedUpserts += statusUpdates.map { it.first }
+            if (isCurrent()) confirmedUpserts += remote.map { it.first }
         }
         if (isCurrent()) attempt("delete") {
             syncAdapter.deleteItems(profileId, deleteKeys.filterNot { ServerItemRef.isServerId(it.contentId) })
