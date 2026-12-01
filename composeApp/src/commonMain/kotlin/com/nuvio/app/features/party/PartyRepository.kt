@@ -365,10 +365,15 @@ object PartyRepository {
             }
             "stream" -> {
                 if (party.isHost || payload.string("member_id") != party.hostMemberId) return
-                _sharedStream.value = payload["stream"]
-                    ?.takeIf { it !is JsonNull }
-                    ?.let { decode(it, PartyStream.serializer()) }
-                    ?.takeIf { it.mediaKey == party.media.key && isShareableStreamUrl(it.url) }
+                val value = payload["stream"] ?: return
+                if (value is JsonNull) {
+                    _sharedStream.value = null
+                    return
+                }
+                val stream = decode(value, PartyStream.serializer()) ?: return
+                if (stream.mediaKey == party.media.key && isShareableStreamUrl(stream.url)) {
+                    _sharedStream.value = stream
+                }
             }
             "chat" -> PartyChat.receive(payload)
         }
@@ -470,6 +475,15 @@ object PartyRepository {
             ignoredWaiting.clear()
             waitStartedAt = null
             _events.tryEmit(PartyEvent.MediaChanged(media))
+            if (!party.isHost && _sharedStream.value == null) {
+                // The host's stream may have arrived before the media update.
+                sessionScope?.launch {
+                    val current = _state.value.party ?: return@launch
+                    if (current.id == party.id && !current.isHost && current.media.key == media.key && _sharedStream.value == null) {
+                        requestState(current)
+                    }
+                }
+            }
         } else {
             playback?.let(::accept)
         }
