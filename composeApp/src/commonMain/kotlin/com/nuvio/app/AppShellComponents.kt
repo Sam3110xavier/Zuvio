@@ -245,7 +245,6 @@ internal fun AppTabHost(
                     onDownloadsClick = actions.onDownloadsClick,
                     onOpenDownload = actions.onOpenDownload,
                     onContinueWatchingClick = actions.onContinueWatchingClick,
-                    onContinueWatchingLongPress = actions.onContinueWatchingLongPress,
                     disintegrationRequest = state.libraryDisintegrationRequest,
                 )
             }

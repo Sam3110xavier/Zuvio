@@ -37,6 +37,7 @@ internal fun NativeLibraryStatus.tab(): NativeLibraryTab = when (this) {
 }
 
 internal fun nativeMoveDestinations(tab: NativeLibraryTab, status: NativeLibraryStatus?): List<NativeLibraryStatus> {
+    if (tab == NativeLibraryTab.WATCHING) return NativeLibraryStatus.entries
     val current = status ?: NativeLibraryStatus.PLAN_TO_WATCH
     return if (current.tab() == tab) NativeLibraryStatus.entries.filter { it != current } else emptyList()
 }
