@@ -43,6 +43,29 @@ internal fun nativeMoveDestinations(tab: NativeLibraryTab, status: NativeLibrary
 
 internal fun ContinueWatchingItem.libraryKey(): String = libraryDisplayItemKey(parentMetaType, parentMetaId)
 
+private fun resolveNativeLibraryTab(
+    item: LibraryItem,
+    continueWatching: Map<String, ContinueWatchingItem>,
+    latestActivity: Map<String, Long>,
+    isWatched: (LibraryItem) -> Boolean,
+): NativeLibraryTab {
+    if (isWatched(item)) return NativeLibraryTab.COMPLETED
+
+    val key = libraryDisplayItemKey(item)
+    val explicitTab = item.nativeStatus?.tab()
+    if (explicitTab == NativeLibraryTab.ON_HOLD || explicitTab == NativeLibraryTab.DROPPED) {
+        return explicitTab
+    }
+
+    val explicitlyPlanned = item.nativeStatus == NativeLibraryStatus.PLAN_TO_WATCH &&
+        item.savedAtEpochMs > (latestActivity[key] ?: 0L)
+    return if (explicitlyPlanned || key !in continueWatching) {
+        NativeLibraryTab.PLANNED
+    } else {
+        NativeLibraryTab.WATCHING
+    }
+}
+
 internal fun buildNativeLibrarySections(
     sections: List<LibrarySection>,
     tab: NativeLibraryTab,
@@ -50,20 +73,11 @@ internal fun buildNativeLibrarySections(
     latestActivity: Map<String, Long> = emptyMap(),
     isWatched: (LibraryItem) -> Boolean,
 ): List<LibrarySection> {
-    fun explicitlyPlanned(item: LibraryItem): Boolean =
-        item.nativeStatus == NativeLibraryStatus.PLAN_TO_WATCH &&
-            item.savedAtEpochMs > (latestActivity[libraryDisplayItemKey(item)] ?: 0L)
-
     if (tab == NativeLibraryTab.WATCHING) {
         val savedItems = sections.flatMap(LibrarySection::items).associateBy(::libraryDisplayItemKey)
         return continueWatching.values.mapIndexedNotNull { index, progress ->
-            val saved = savedItems[progress.libraryKey()]
-            if (saved?.nativeStatus == NativeLibraryStatus.ON_HOLD || saved?.nativeStatus == NativeLibraryStatus.DROPPED) {
-                return@mapIndexedNotNull null
-            }
-            if (saved != null && explicitlyPlanned(saved)) return@mapIndexedNotNull null
             val sortTimestamp = continueWatching.size.toLong() - index
-            val item = saved ?: LibraryItem(
+            val item = savedItems[progress.libraryKey()] ?: LibraryItem(
                 id = progress.parentMetaId,
                 type = progress.parentMetaType,
                 name = progress.title,
@@ -72,7 +86,11 @@ internal fun buildNativeLibrarySections(
                 logo = progress.logo,
                 savedAtEpochMs = sortTimestamp,
             )
-            if (isWatched(item)) null else item.copy(savedAtEpochMs = sortTimestamp)
+            if (resolveNativeLibraryTab(item, continueWatching, latestActivity, isWatched) != tab) {
+                null
+            } else {
+                item.copy(savedAtEpochMs = sortTimestamp)
+            }
         }.groupBy(LibraryItem::type).map { (type, items) ->
             LibrarySection(type, type.toLibraryDisplayTitle(), items)
         }
@@ -80,25 +98,11 @@ internal fun buildNativeLibrarySections(
 
     return sections.mapNotNull { section ->
         val items = section.items.filter { item ->
-            // Completion is derived from synced watch history and takes precedence
-            // over manual placement. Keep the manual status for marking unwatched.
-            if (isWatched(item)) {
-                tab == NativeLibraryTab.COMPLETED
-            } else {
-                val explicitTab = item.nativeStatus?.tab()
-                when (tab) {
-                    NativeLibraryTab.PLANNED ->
-                        (explicitTab == null || explicitTab == tab) &&
-                            (explicitlyPlanned(item) || libraryDisplayItemKey(item) !in continueWatching)
-                    NativeLibraryTab.COMPLETED -> false
-                    else -> explicitTab == tab
-                }
-            }
+            resolveNativeLibraryTab(item, continueWatching, latestActivity, isWatched) == tab
         }
         section.copy(items = items).takeIf { items.isNotEmpty() }
     }
 }
-
 
 @Composable
 internal fun rememberNativeLibraryActivity(
