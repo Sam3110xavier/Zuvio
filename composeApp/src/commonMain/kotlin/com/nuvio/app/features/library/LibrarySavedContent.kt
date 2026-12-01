@@ -174,7 +174,7 @@ internal fun LibrarySavedControls(
         Column(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (singleRow) {
+            if (singleRow || nativeTab != null) {
                 LibraryFilterRow(modifier = Modifier.widthIn(max = CompactFilterRowMaxWidth), shrinkToFit = true) {
                     leadingChips(true)
                     facetChips(true)
@@ -188,7 +188,7 @@ internal fun LibrarySavedControls(
                 }
             }
 
-            if (!singleRow && chipCount > leadingChipCount) {
+            if (nativeTab == null && !singleRow && chipCount > leadingChipCount) {
                 LibraryFilterRow {
                     facetChips(true)
                 }
