@@ -146,7 +146,6 @@ import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
-import com.nuvio.app.features.home.rememberLibraryContinueWatchingItems
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import com.nuvio.app.features.servers.ServerRepository
 import com.nuvio.app.features.home.components.HomePosterCard
@@ -308,20 +307,7 @@ fun LibraryScreen(
     )
     val isNativeLibrary = sourceMode == LibraryViewMode.Saved && !isRemoteSource
     val nativeTab = displaySettings.nativeTab.takeIf { isNativeLibrary }
-    val continuingItems = if (nativeTab == NativeLibraryTab.WATCHING || nativeTab == NativeLibraryTab.PLANNED) {
-        rememberLibraryContinueWatchingItems()
-    } else {
-        emptyList()
-    }
-    val continuingByKey = remember(continuingItems) {
-        buildMap {
-            continuingItems.forEach { item ->
-                val key = item.libraryKey()
-                if (key !in this) put(key, item)
-            }
-        }
-    }
-    val latestActivity = rememberNativeLibraryActivity(nativeTab, uiState.items, watchedUiState.items)
+    val (continuingByKey, latestActivity) = rememberNativeLibraryPlayback(nativeTab, uiState.items, watchedUiState)
     val currentModeSections = remember(
         sourceMode, uiState.sections, uiState.items, downloadsUiState.items,
         nativeTab, continuingByKey, latestActivity, watchedUiState.watchedKeys, fullyWatchedSeriesKeys,

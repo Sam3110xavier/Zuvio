@@ -124,11 +124,10 @@ import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun rememberLibraryContinueWatchingItems(): List<ContinueWatchingItem> {
+internal fun rememberLibraryContinueWatchingItems(watched: WatchedUiState): Pair<List<ContinueWatchingItem>, WatchProgressUiState> {
     LaunchedEffect(Unit) {
         AddonRepository.initialize()
         ContinueWatchingPreferencesRepository.ensureLoaded()
-        WatchProgressRepository.ensureLoaded()
         val authState = AuthRepository.state.value
         if (authState !is AuthState.Authenticated || authState.isAnonymous) {
             WatchProgressSourceCoordinator.ensureStarted()
@@ -138,15 +137,17 @@ internal fun rememberLibraryContinueWatchingItems(): List<ContinueWatchingItem> 
         state.addons.enabledAddons().toHomeAddonSignals()
     }
     val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
-    val progress by WatchProgressRepository.uiState.collectAsStateWithLifecycle()
-    val watched by WatchedRepository.uiState.collectAsStateWithLifecycle()
+    val progress by remember {
+        WatchProgressRepository.ensureLoaded()
+        WatchProgressRepository.uiState
+    }.collectAsStateWithLifecycle()
     val preferences by ContinueWatchingPreferencesRepository.uiState.collectAsStateWithLifecycle()
     val trackingSettings by remember {
         TrackingSettingsRepository.ensureLoaded()
         TrackingSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
     val network by NetworkStatusRepository.uiState.collectAsStateWithLifecycle()
-    return rememberContinueWatchingItems(
+    val continuing = rememberContinueWatchingItems(
         activeProfileId = profileState.activeProfile?.profileIndex ?: 1,
         watchProgressUiState = progress,
         watchedUiState = watched,
@@ -156,6 +157,7 @@ internal fun rememberLibraryContinueWatchingItems(): List<ContinueWatchingItem> 
         metaProviderKey = addons.metaProviderKey,
         metaProviderReadinessKey = addons.metaProviderReadinessKey,
     ).first
+    return continuing to progress
 }
 
 @Composable

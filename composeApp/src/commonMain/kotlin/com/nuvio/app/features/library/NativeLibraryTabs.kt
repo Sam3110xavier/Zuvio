@@ -1,11 +1,9 @@
 package com.nuvio.app.features.library
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.features.watched.WatchedItem
-import com.nuvio.app.features.watchprogress.WatchProgressRepository
+import com.nuvio.app.features.home.rememberLibraryContinueWatchingItems
+import com.nuvio.app.features.watched.WatchedUiState
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.library_status_completed
@@ -105,27 +103,33 @@ internal fun buildNativeLibrarySections(
 }
 
 @Composable
-internal fun rememberNativeLibraryActivity(
+internal fun rememberNativeLibraryPlayback(
     tab: NativeLibraryTab?,
     items: List<LibraryItem>,
-    watched: List<WatchedItem>,
-): Map<String, Long> {
-    if ((tab != NativeLibraryTab.PLANNED && tab != NativeLibraryTab.WATCHING) ||
-        items.none { it.nativeStatus == NativeLibraryStatus.PLAN_TO_WATCH }
-    ) return emptyMap()
+    watched: WatchedUiState,
+): Pair<Map<String, ContinueWatchingItem>, Map<String, Long>> {
+    if (tab != NativeLibraryTab.PLANNED && tab != NativeLibraryTab.WATCHING) return emptyMap<String, ContinueWatchingItem>() to emptyMap()
 
-    val progress by remember {
-        WatchProgressRepository.ensureLoaded()
-        WatchProgressRepository.uiState
-    }.collectAsStateWithLifecycle()
-    return remember(progress.entries, watched) {
-        buildMap<String, Long> {
-            fun record(type: String, id: String, time: Long) {
-                val key = libraryDisplayItemKey(type, id)
-                put(key, maxOf(get(key) ?: 0L, time))
+    val (continuing, progress) = rememberLibraryContinueWatchingItems(watched)
+    val continuingByKey = remember(continuing) {
+        buildMap {
+            continuing.forEach { item ->
+                val key = item.libraryKey()
+                if (key !in this) put(key, item)
             }
-            progress.entries.forEach { record(it.parentMetaType, it.parentMetaId, it.lastUpdatedEpochMs) }
-            watched.forEach { record(it.type, it.id, it.markedAtEpochMs) }
         }
     }
+    val latestActivity = if (items.any { it.nativeStatus == NativeLibraryStatus.PLAN_TO_WATCH }) {
+        remember(progress.entries, watched.items) {
+            buildMap<String, Long> {
+                fun record(type: String, id: String, time: Long) {
+                    val key = libraryDisplayItemKey(type, id)
+                    put(key, maxOf(get(key) ?: 0L, time))
+                }
+                progress.entries.forEach { record(it.parentMetaType, it.parentMetaId, it.lastUpdatedEpochMs) }
+                watched.items.forEach { record(it.type, it.id, it.markedAtEpochMs) }
+            }
+        }
+    } else emptyMap()
+    return continuingByKey to latestActivity
 }

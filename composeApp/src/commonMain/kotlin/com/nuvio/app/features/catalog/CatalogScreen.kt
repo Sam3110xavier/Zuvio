@@ -68,13 +68,10 @@ import com.nuvio.app.features.home.stableKey
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.library.LibrarySourceMode
-import com.nuvio.app.features.library.NativeLibraryTab
 import com.nuvio.app.features.library.buildNativeLibrarySections
 import com.nuvio.app.features.library.buildLibraryVerticalProjection
-import com.nuvio.app.features.library.rememberNativeLibraryActivity
-import com.nuvio.app.features.library.libraryKey
+import com.nuvio.app.features.library.rememberNativeLibraryPlayback
 import com.nuvio.app.features.library.toMetaPreview
-import com.nuvio.app.features.home.rememberLibraryContinueWatchingItems
 import com.nuvio.app.features.watching.application.WatchingState
 import com.nuvio.app.navigation.LocalUseNativeNavigation
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -105,18 +102,13 @@ fun CatalogScreen(
     val nativeView = (target as? CatalogTarget.Library)?.nativeView
     val uiState = if (target is CatalogTarget.Library && nativeView != null) {
         val library by LibraryRepository.uiState.collectAsStateWithLifecycle()
-        val continuing = if (nativeView.tab == NativeLibraryTab.PLANNED) {
-            rememberLibraryContinueWatchingItems()
-        } else {
-            emptyList()
-        }
-        val latestActivity = rememberNativeLibraryActivity(nativeView.tab, library.items, watchedUiState.items)
-        remember(library, continuing, latestActivity, nativeView, watchedUiState.watchedKeys, fullyWatchedSeriesKeys, target) {
+        val (continuingByKey, latestActivity) = rememberNativeLibraryPlayback(nativeView.tab, library.items, watchedUiState)
+        remember(library, continuingByKey, latestActivity, nativeView, watchedUiState.watchedKeys, fullyWatchedSeriesKeys, target) {
             val sections = if (library.sourceMode == LibrarySourceMode.LOCAL) {
                 buildNativeLibrarySections(
                     sections = library.sections.filter { it.type == target.sectionType },
                     tab = nativeView.tab,
-                    continueWatching = continuing.associateBy { it.libraryKey() },
+                    continueWatching = continuingByKey,
                     latestActivity = latestActivity,
                     isWatched = { item ->
                         WatchingState.isPosterWatched(watchedUiState.watchedKeys, item.toMetaPreview(), fullyWatchedSeriesKeys)
