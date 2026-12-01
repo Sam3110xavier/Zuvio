@@ -134,6 +134,7 @@ import com.nuvio.app.features.library.LibrarySortOption
 import com.nuvio.app.features.library.LibrarySourceMode
 import com.nuvio.app.features.library.LibraryDisplaySettingsRepository
 import com.nuvio.app.features.library.NativeLibraryStatus
+import com.nuvio.app.features.library.NativeLibraryTab
 import com.nuvio.app.features.library.nativeMoveDestinations
 import com.nuvio.app.features.library.isServerItem
 import com.nuvio.app.features.library.tab
@@ -2132,13 +2133,15 @@ internal fun MainAppContent(
                         (posterActionTarget.libraryItem != null || !isRemoteLibrarySource)
                     val moveActions = buildList {
                         val target = posterActionTarget.libraryItem ?: return@buildList
-                        if (isRemoteLibrarySource || target.isServerItem) return@buildList
+                        if (isRemoteLibrarySource || target.isServerItem || isWatched) return@buildList
                         val saved = libraryItems.firstOrNull {
                             it.id == target.id && it.type.equals(target.type, ignoreCase = true)
-                        } ?: return@buildList
+                        }
                         val tab = LibraryDisplaySettingsRepository.uiState.value.nativeTab
+                        if (saved == null && tab != NativeLibraryTab.WATCHING) return@buildList
                         val profileId = ProfileRepository.activeProfileId
-                        for (destination in nativeMoveDestinations(tab, saved.nativeStatus)) {
+                        val account = AuthRepository.state.value
+                        for (destination in nativeMoveDestinations(tab, saved?.nativeStatus)) {
                             add(PosterZoomOverlayAction(
                                 icon = when (destination) {
                                     NativeLibraryStatus.PLAN_TO_WATCH -> Icons.Default.BookmarkBorder
@@ -2146,7 +2149,15 @@ internal fun MainAppContent(
                                     NativeLibraryStatus.DROPPED -> Icons.Default.Block
                                 },
                                 label = stringResource(Res.string.native_library_move_to, stringResource(destination.tab().label)),
-                                onSelected = { LibraryRepository.moveNativeItem(profileId, saved, destination) },
+                                onSelected = {
+                                    if (AuthRepository.state.value == account && ProfileRepository.activeProfileId == profileId) {
+                                        if (saved != null) {
+                                            LibraryRepository.moveNativeItem(profileId, saved, destination)
+                                        } else if (!LibraryRepository.isSaved(target.id, target.type)) {
+                                            LibraryRepository.setNativeStatus(target, destination)
+                                        }
+                                    }
+                                },
                             ))
                         }
                     }
@@ -2249,7 +2260,11 @@ internal fun MainAppContent(
                                             if (removesFromLibrary) {
                                                 animationKey?.let(libraryDisintegrationRequests::arm)
                                             }
-                                            LibraryRepository.remove(libraryItem.id)
+                                            if (isSaved) {
+                                                LibraryRepository.remove(libraryItem.id)
+                                            } else {
+                                                LibraryRepository.toggleLocalSaved(libraryItem)
+                                            }
                                         }
                                     } else {
                                         if (!isRemoteLibrarySource) {

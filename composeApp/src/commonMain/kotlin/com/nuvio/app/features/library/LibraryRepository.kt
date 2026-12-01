@@ -379,6 +379,7 @@ object LibraryRepository {
 
     fun setNativeStatus(item: LibraryItem, status: NativeLibraryStatus) {
         ensureLoaded()
+        if (effectiveLibrarySourceMode() != LibrarySourceMode.LOCAL) return
         require(!item.isServerItem) { "Server titles cannot be added to the native library" }
         withAddonLibraryEvent(item.id, item.type) {
             save(item.copy(nativeStatus = status))

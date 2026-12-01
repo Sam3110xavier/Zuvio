@@ -72,6 +72,12 @@ class NativeLibraryTabsTest {
     }
 
     @Test
+    fun `watching offers all manual destinations for saved and unsaved titles`() {
+        assertEquals(NativeLibraryStatus.entries, nativeMoveDestinations(NativeLibraryTab.WATCHING, null))
+        assertEquals(NativeLibraryStatus.entries, nativeMoveDestinations(NativeLibraryTab.WATCHING, NativeLibraryStatus.PLAN_TO_WATCH))
+    }
+
+    @Test
     fun `moving back to planned supersedes older playback until playback resumes`() {
         val saved = title("rewatch", NativeLibraryStatus.PLAN_TO_WATCH).copy(savedAtEpochMs = 10L)
         val progress = progress(saved.id)

@@ -210,7 +210,6 @@ fun LibraryScreen(
     onDownloadsClick: (() -> Unit)? = null,
     onOpenDownload: ((DownloadItem) -> Unit)? = null,
     onContinueWatchingClick: ((ContinueWatchingItem) -> Unit)? = null,
-    onContinueWatchingLongPress: ((ContinueWatchingItem) -> Unit)? = null,
 ) {
     val uiState by remember {
         LibraryRepository.ensureLoaded()
@@ -672,13 +671,7 @@ fun LibraryScreen(
                 onPosterClick
             }
 
-            val effectivePosterLongClick: ((LibraryItem, LibrarySection) -> Unit)? = if (
-                nativeTab == NativeLibraryTab.WATCHING
-            ) {
-                onContinueWatchingLongPress?.let { onLongPress ->
-                    { item, _ -> continuingByKey[libraryDisplayItemKey(item)]?.let(onLongPress) }
-                }
-            } else if (sourceMode == LibraryViewMode.Downloaded) {
+            val effectivePosterLongClick: ((LibraryItem, LibrarySection) -> Unit)? = if (sourceMode == LibraryViewMode.Downloaded) {
                 { item, _ ->
                     val matchingDownloads = downloadsUiState.items.filter {
                         it.contentId == item.id
