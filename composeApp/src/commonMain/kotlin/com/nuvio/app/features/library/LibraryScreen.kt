@@ -778,6 +778,41 @@ fun LibraryScreen(
                     onRetry = { serverShelvesRequest++ },
                 )
             } else {
+                val loadingSaved = sourceMode == LibraryViewMode.Saved && (!uiState.isLoaded || (uiState.isLoading && uiState.sections.isEmpty()))
+                val failedSaved = sourceMode == LibraryViewMode.Saved && !uiState.errorMessage.isNullOrBlank() && uiState.sections.isEmpty()
+                val emptyNonNative = currentModeSections.isEmpty() && !isNativeLibrary
+                if (!loadingSaved && !failedSaved && !emptyNonNative) {
+                    stickyHeader(
+                        key = "library-saved-controls:${sourceMode}:${uiState.sourceMode}:" +
+                            "${displaySettings.layoutMode}:$effectiveSortOption",
+                    ) {
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .appBackgroundCover(MaterialTheme.colorScheme.background)
+                                    .nuvioConsumePointerEvents(),
+                            )
+                            LibrarySavedControls(
+                                layoutMode = displaySettings.layoutMode,
+                                sourceMode = uiState.sourceMode,
+                                sortOption = effectiveSortOption,
+                                verticalProjection = verticalProjection,
+                                watchedFilter = libraryWatchedFilter,
+                                nativeTab = nativeTab,
+                                onSectionSelected = LibraryDisplaySettingsRepository::setSelectedSection,
+                                onTypeSelected = LibraryDisplaySettingsRepository::setSelectedType,
+                                onGenreSelected = { genre -> libraryGenre = genre },
+                                onYearSelected = { year -> libraryYear = year },
+                                onWatchedFilterSelected = { filter -> libraryWatchedFilterName = filter.name },
+                                onSortSelected = LibraryDisplaySettingsRepository::setSortOption,
+                                modifier = libraryContentTransitionModifier()
+                                    .padding(horizontal = 16.dp)
+                                    .padding(top = 8.dp, bottom = 14.dp),
+                            )
+                        }
+                    }
+                }
                 if (nativeTab != null) {
                     item(key = "native-library-tabs") {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -792,7 +827,7 @@ fun LibraryScreen(
                     }
                 }
                 when {
-                    sourceMode == LibraryViewMode.Saved && (!uiState.isLoaded || (uiState.isLoading && uiState.sections.isEmpty())) -> {
+                    loadingSaved -> {
                         if (displaySettings.layoutMode == LibraryLayoutMode.VERTICAL) {
                             libraryVerticalSkeletonItems(gridColumns)
                         } else {
@@ -804,7 +839,7 @@ fun LibraryScreen(
                         }
                     }
 
-                    sourceMode == LibraryViewMode.Saved && !uiState.errorMessage.isNullOrBlank() && uiState.sections.isEmpty() -> {
+                    failedSaved -> {
                         item {
                             if (networkStatusUiState.isOfflineLike) {
                                 NuvioNetworkOfflineCard(
@@ -832,7 +867,7 @@ fun LibraryScreen(
                         }
                     }
 
-                    currentModeSections.isEmpty() && !isNativeLibrary -> {
+                    emptyNonNative -> {
                         item {
                             HomeEmptyStateCard(
                                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -851,36 +886,6 @@ fun LibraryScreen(
                     }
 
                     else -> {
-                        stickyHeader(
-                            key = "library-saved-controls:${sourceMode}:${uiState.sourceMode}:" +
-                                "${displaySettings.layoutMode}:$effectiveSortOption",
-                        ) {
-                            Box(modifier = Modifier.fillMaxWidth()) {
-                                Box(
-                                    modifier = Modifier
-                                        .matchParentSize()
-                                        .appBackgroundCover(MaterialTheme.colorScheme.background)
-                                        .nuvioConsumePointerEvents(),
-                                )
-                                LibrarySavedControls(
-                                    layoutMode = displaySettings.layoutMode,
-                                    sourceMode = uiState.sourceMode,
-                                    sortOption = effectiveSortOption,
-                                    verticalProjection = verticalProjection,
-                                    watchedFilter = libraryWatchedFilter,
-                                    nativeTab = nativeTab,
-                                    onSectionSelected = LibraryDisplaySettingsRepository::setSelectedSection,
-                                    onTypeSelected = LibraryDisplaySettingsRepository::setSelectedType,
-                                    onGenreSelected = { genre -> libraryGenre = genre },
-                                    onYearSelected = { year -> libraryYear = year },
-                                    onWatchedFilterSelected = { filter -> libraryWatchedFilterName = filter.name },
-                                    onSortSelected = LibraryDisplaySettingsRepository::setSortOption,
-                                    modifier = libraryContentTransitionModifier()
-                                        .padding(horizontal = 16.dp)
-                                        .padding(top = 8.dp, bottom = 14.dp),
-                                )
-                            }
-                        }
                         if (nativeTab != null && currentModeSections.isEmpty()) {
                             item {
                                 HomeEmptyStateCard(
