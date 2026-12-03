@@ -17,4 +17,17 @@
     <string name="settings_backup_import_partial">Settings imported, but some sections couldn\'t be applied</string>
     <string name="settings_backup_import_failed">Couldn\'t import settings</string>
     <string name="settings_backup_import_invalid">This file isn\'t a Nuvio settings export</string>
+    <string name="drive_sync_title">Google Drive sync</string>
+    <string name="drive_sync_consent">Connect to automatically sync this profile while Zuvio is open. Your private Drive backup includes add-on URLs, Live TV credentials, library, watch history, playback positions and settings.</string>
+    <string name="drive_sync_ready">Automatic sync is on. Tap to sync now.</string>
+    <string name="drive_sync_busy">Syncing this profile…</string>
+    <string name="drive_sync_done">Up to date at the last check. Tap to sync again.</string>
+    <string name="drive_sync_conflict">This profile has different settings on Drive and this device. Choose which copy to use for the differing sections.</string>
+    <string name="drive_sync_missing">The linked backup is missing. Choose the device copy to create it again.</string>
+    <string name="drive_sync_reconnect">Google authorization is required. Tap to connect with the same Google account.</string>
+    <string name="drive_sync_failed">Sync failed. Check your network and Drive configuration, then tap to retry.</string>
+    <string name="drive_sync_partial">Some sections could not be restored. Tap to retry.</string>
+    <string name="drive_sync_use_cloud">Use the Drive copy</string>
+    <string name="drive_sync_use_device">Use the device copy</string>
+    <string name="drive_sync_disconnect">Turn off sync on this device</string>
 </resources>

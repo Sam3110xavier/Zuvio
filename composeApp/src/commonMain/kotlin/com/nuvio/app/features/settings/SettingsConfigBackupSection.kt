@@ -65,6 +65,7 @@ internal fun SettingsConfigBackupSection(isTablet: Boolean) {
         isTablet = isTablet,
     ) {
         SettingsGroup(isTablet = isTablet) {
+            GoogleDriveSettings(isTablet)
             SettingsSwitchRow(
                 title = stringResource(Res.string.settings_backup_include_sensitive),
                 description = stringResource(Res.string.settings_backup_include_sensitive_description),

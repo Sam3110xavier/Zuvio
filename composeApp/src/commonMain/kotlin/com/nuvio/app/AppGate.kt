@@ -46,6 +46,8 @@ import com.nuvio.app.features.profiles.ProfileBiometricAuth
 import com.nuvio.app.features.profiles.ProfileBiometricResult
 import com.nuvio.app.features.profiles.NuvioProfile
 import com.nuvio.app.features.profiles.ProfileEditScreen
+import com.nuvio.app.features.settings.DriveProfile
+import com.nuvio.app.features.settings.DriveSyncEffect
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.profiles.ProfileSelectionScreen
 import com.nuvio.app.features.profiles.profileAvatarImageUrl
@@ -167,6 +169,11 @@ internal fun AppGate(
 
     val gateScope = rememberCoroutineScope()
     var gateScreen by rememberSaveable { mutableStateOf(AppGateScreen.Loading.name) }
+    if (ownsAppRuntime && gateScreen == AppGateScreen.Main.name) {
+        remember(authState, profileState.activeProfile) {
+            DriveProfile.from(authState, profileState.activeProfile)
+        }?.let { DriveSyncEffect(it) }
+    }
     var introHoldElapsed by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         kotlinx.coroutines.delay(AppIntroMinDurationMs)
