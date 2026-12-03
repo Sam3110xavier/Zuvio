@@ -1,5 +1,6 @@
 package com.nuvio.app.features.watchprogress
 
+import com.nuvio.app.features.watched.watchedItemTypeAliases
 import com.nuvio.app.features.watching.sync.isNuvioSyncEligible
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
@@ -1256,13 +1257,15 @@ object WatchProgressRepository {
         contentId: String,
         seasonNumber: Int? = null,
         episodeNumber: Int? = null,
+        contentType: String? = null,
     ) {
         ensureLoaded()
         val normalizedContentId = contentId.trim()
         if (normalizedContentId.isBlank()) return
 
+        val types = contentType?.let(::watchedItemTypeAliases)
         val entriesToRemove = currentEntries().filter { entry ->
-            if (entry.parentMetaId != normalizedContentId) {
+            if (entry.parentMetaId != normalizedContentId || (types != null && entry.parentMetaType.trim().lowercase() !in types)) {
                 false
             } else if (seasonNumber != null && episodeNumber != null) {
                 entry.seasonNumber == seasonNumber && entry.episodeNumber == episodeNumber

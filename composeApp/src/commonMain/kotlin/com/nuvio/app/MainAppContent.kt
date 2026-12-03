@@ -2185,7 +2185,9 @@ internal fun MainAppContent(
                                 if (item.canMarkWatched()) {
                                     add(PosterZoomOverlayAction(
                                         icon = Icons.Default.CheckCircleOutline,
-                                        label = stringResource(Res.string.hero_mark_watched),
+                                        label = if (item.seasonNumber != null && item.episodeNumber != null) {
+                                            stringResource(Res.string.episode_mark_season_watched, "S${item.seasonNumber}E${item.episodeNumber}")
+                                        } else stringResource(Res.string.hero_mark_watched),
                                         onSelected = { onContinueWatchingMarkWatched(item) },
                                     ))
                                 }
@@ -2279,7 +2281,7 @@ internal fun MainAppContent(
                                                 animationKey?.let(libraryDisintegrationRequests::arm)
                                             }
                                             if (isSaved) {
-                                                LibraryRepository.remove(libraryItem.id)
+                                                LibraryRepository.removeLocalSaved(libraryItem)
                                             } else {
                                                 LibraryRepository.toggleLocalSaved(libraryItem)
                                             }

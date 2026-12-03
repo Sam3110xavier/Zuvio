@@ -394,22 +394,8 @@ object LibraryRepository {
         pushToServer(snapshot)
     }
 
-    fun remove(id: String) {
-        ensureLoaded()
-        val removedType = if (AddonEventDispatcher.hasEnabledAddonFor(ADDON_LIBRARY_RESOURCE)) savedItem(id)?.type else null
-        val result = localState.removeById(id)
-        if (result.affectedCount > 0) {
-            removedType?.let { type ->
-                AddonEventDispatcher.library(type = type, id = id, action = AddonLibraryAction.LIBRARY_REMOVE)
-            }
-            log.i {
-                "Removing local library item id=$id profile=${result.snapshot.token.profileId} " +
-                    "removed=${result.affectedCount}"
-            }
-            persist(result.snapshot)
-            publish()
-            pushToServer(result.snapshot)
-        }
+    fun removeLocalSaved(item: LibraryItem) = withAddonLibraryEvent(item.id, item.type) {
+        remove(item.id, item.type)
     }
 
     private fun remove(id: String, type: String) {

@@ -27,7 +27,13 @@ object WatchingActions {
 
     suspend fun togglePosterWatched(preview: MetaPreview) {
         if (!preview.type.isSeriesLikeType()) {
-            WatchedRepository.toggleWatched(preview.toWatchedItem(markedAtEpochMs = 0L))
+            val item = preview.toWatchedItem(markedAtEpochMs = 0L)
+            if (WatchedRepository.isWatched(item.id, item.type)) {
+                WatchedRepository.unmarkWatched(item)
+            } else {
+                WatchedRepository.markWatched(item)
+                WatchProgressRepository.removeProgress(contentId = item.id, contentType = item.type)
+            }
             return
         }
 
@@ -243,4 +249,4 @@ internal fun ContinueWatchingItem.toWatchedItem(markedAtEpochMs: Long = 0L): Wat
     )
 
 private fun String.isSeriesLikeType(): Boolean =
-    trim().lowercase() in setOf("series", "show", "tv", "tvshow")
+    trim().lowercase() in setOf("series", "show", "tv", "tvshow", "anime")
