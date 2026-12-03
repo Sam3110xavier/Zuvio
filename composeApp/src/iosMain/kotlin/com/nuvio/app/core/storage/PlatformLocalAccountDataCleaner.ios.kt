@@ -24,6 +24,17 @@ internal actual object PlatformLocalAccountDataCleaner {
         "watch_progress_payload_",
     )
     private val profileScopedBaseKeys = listOf(
+        "playlist_url",
+        "playlists_blob",
+        "favorite_channel_ids_blob",
+        "last_watched_channel_id",
+        "recent_channel_ids",
+        "channel_view_mode",
+        "navigation_enabled",
+        "stalker_settings",
+        "xtream_settings",
+        "epg_sources_blob",
+        "epg_auto_detect_enabled",
         "episode_shuffle",
         "catalog_settings_payload",
         "discover_catalog_key",
@@ -95,6 +106,7 @@ internal actual object PlatformLocalAccountDataCleaner {
         for (key in defaults.dictionaryRepresentation().keys) {
             val keyString = key as? String ?: continue
             if (
+                keyString.startsWith("drive-sync-") ||
                 keyString.startsWith("stream_link_") ||
                 keyString.startsWith("cw_enrichment_cache_")
             ) {

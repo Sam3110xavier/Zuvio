@@ -12,6 +12,7 @@ internal data class DriveCheckpoint(
     val file: DriveFile? = null,
     val local: Map<String, String> = emptyMap(),
     val remote: Map<String, String> = emptyMap(),
+    val localPreferenceKeys: Map<String, Set<String>> = emptyMap(),
 )
 
 internal data class DrivePlan(val merged: JsonObject, val restore: JsonObject, val conflicts: Set<String>)
@@ -19,6 +20,12 @@ internal data class DrivePlan(val merged: JsonObject, val restore: JsonObject, v
 internal fun JsonObject.fingerprints(): Map<String, String> = mapValues { (_, value) ->
     ProfilePinCrypto.sha256Hex(value.canonical().toString())
 }
+
+// These exporters omit unset and unsupported preference keys on each platform.
+private val sparsePreferenceSections = setOf("general", "player", "theme")
+
+internal fun JsonObject.localPreferenceKeys(): Map<String, Set<String>> =
+    sparsePreferenceSections.mapNotNull { key -> (get(key) as? JsonObject)?.let { key to it.keys } }.toMap()
 
 private fun JsonElement.canonical(): JsonElement = when (this) {
     is JsonObject -> JsonObject(keys.sorted().associateWith { getValue(it).canonical() })
@@ -48,7 +55,11 @@ internal fun planDriveSync(
         val remoteChanged = remoteHashes[key] != base.remote[key]
         when {
             localChanged && remoteChanged && choice == null -> conflicts += key
-            localChanged && (!remoteChanged || choice == DriveChoice.Device) -> merged[key] = value
+            localChanged && (!remoteChanged || choice == DriveChoice.Device) -> {
+                merged[key] = if (key in sparsePreferenceSections && other is JsonObject && value is JsonObject) {
+                    JsonObject((other - base.localPreferenceKeys[key].orEmpty()) + value)
+                } else value
+            }
             remoteChanged -> restore[key] = other
         }
     }

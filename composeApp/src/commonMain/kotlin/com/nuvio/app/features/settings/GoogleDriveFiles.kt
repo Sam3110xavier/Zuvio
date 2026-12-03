@@ -31,26 +31,33 @@ internal class GoogleDriveFiles(private val http: HttpClient = createApiHttpClie
     }
 
     suspend fun find(token: String, profile: String): DriveFile? {
-        val result = http.get("$api/files") {
-            bearerAuth(token)
-            parameter("spaces", "appDataFolder")
-            parameter("q", "title = 'zuvio-$profile.json' and trashed = false")
-            parameter("fields", "items(id,etag),nextPageToken")
-            // Concurrent first uploads converge on the oldest file. The other device
-            // will see a new file identity and resolve its copy before writing again.
-            parameter("orderBy", "createdDate")
-            parameter("maxResults", 1)
-        }.readJson()
-        return result.getValue("items").jsonArray.firstOrNull()?.let { json.decodeFromJsonElement<DriveFile>(it) }
+        val visited = mutableSetOf<String>()
+        var page: String? = null
+        do {
+            val result = http.get("$api/files") {
+                bearerAuth(token)
+                parameter("spaces", "appDataFolder")
+                parameter("q", "title = 'zuvio-$profile.json' and trashed = false")
+                parameter("fields", "items(id,etag),nextPageToken,incompleteSearch")
+                // Use the oldest file if two devices created a backup at the same time.
+                parameter("orderBy", "createdDate")
+                parameter("maxResults", 1)
+                page?.let { parameter("pageToken", it) }
+            }.readJson()
+            check(result["incompleteSearch"]?.jsonPrimitive?.booleanOrNull != true)
+            result["items"]?.jsonArray?.firstOrNull()?.let { return json.decodeFromJsonElement<DriveFile>(it) }
+            page = result["nextPageToken"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotEmpty() }
+            check(page == null || visited.add(page))
+        } while (page != null)
+        return null
     }
 
     suspend fun read(token: String, file: DriveFile, profile: String): JsonObject {
-        val response = http.get("$api/files/${file.id}") {
+        val backup = http.prepareGet("$api/files/${file.id}") {
             bearerAuth(token)
             header(HttpHeaders.IfMatch, file.etag)
             parameter("alt", "media")
-        }
-        val backup = json.decodeFromJsonElement<DriveBackup>(response.readJson())
+        }.execute { json.decodeFromJsonElement<DriveBackup>(it.readJson()) }
         require(backup.version == 1 && backup.profile == profile)
         require(listOf("home", "native_library", "watched_history", "watch_progress", "live_tv_profile").all(backup.settings::containsKey))
         return backup.settings

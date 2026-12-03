@@ -49,7 +49,7 @@ internal actual fun rememberDrivePlatform(): DrivePlatform {
                     client.authorize(request)
                         .addOnSuccessListener { continuation.resume(it) }
                         .addOnFailureListener { continuation.resumeWithException(it) }
-                        .addOnCanceledListener { continuation.cancel() }
+                        .addOnCanceledListener { continuation.resumeWithException(DriveAuthorizationRequired()) }
                 }
                 result.accessToken?.let { return it }
                 val resolution = result.pendingIntent ?: throw DriveAuthorizationRequired()

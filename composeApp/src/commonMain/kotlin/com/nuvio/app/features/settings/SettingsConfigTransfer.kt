@@ -110,6 +110,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.settings_backup_import_done
@@ -237,13 +238,13 @@ internal object SettingsConfigTransfer {
         check(!_isImporting.value)
         _isImporting.value = true
         return try {
-            importAll(settings, checkProfile)
+            importAll(settings, fromDrive = true, checkProfile = checkProfile)
         } finally {
             _isImporting.value = false
         }
     }
 
-    private suspend fun importAll(settings: JsonObject, checkProfile: () -> Unit = {}): Int {
+    private suspend fun importAll(settings: JsonObject, fromDrive: Boolean = false, checkProfile: () -> Unit = {}): Int {
         ensureRepositoriesLoaded()
         var failures = 0
         suspend fun section(key: String, block: suspend (JsonElement) -> Unit) {
@@ -259,16 +260,17 @@ internal object SettingsConfigTransfer {
         }
 
         section("theme") { value ->
+            if (fromDrive) ThemeSettingsStorage.replaceFromSyncPayload(value.jsonObject)
             importThemeSettings(value.jsonObject)
             ThemeSettingsRepository.onProfileChanged()
         }
         section("poster_card_style") { value ->
-            value.payloadOrNull()?.let(PosterCardStyleStorage::savePayload)
+            value.jsonPrimitive.contentOrNull?.let(PosterCardStyleStorage::savePayload)
             PosterCardStyleRepository.onProfileChanged()
         }
         section("custom_poster") { value -> importCustomPosterSettings(value.jsonObject) }
         section("card_depth_style") { value ->
-            value.payloadOrNull()?.let(CardDepthStyleStorage::savePayload)
+            value.jsonPrimitive.contentOrNull?.let(CardDepthStyleStorage::savePayload)
             CardDepthStyleRepository.onProfileChanged()
         }
         section("player") { value ->
@@ -296,7 +298,7 @@ internal object SettingsConfigTransfer {
         }
         section("omdb") { value -> importOmdbSettings(value.jsonObject) }
         section("meta_screen") { value ->
-            value.payloadOrNull()?.let(MetaScreenSettingsStorage::savePayload)
+            value.jsonPrimitive.contentOrNull?.let(MetaScreenSettingsStorage::savePayload)
             MetaScreenSettingsRepository.onProfileChanged()
         }
         section("details") { value -> importDetailsSettings(value.jsonObject) }
@@ -326,7 +328,7 @@ internal object SettingsConfigTransfer {
         section("live_tv") { value -> importLiveTvSettings(value.jsonObject) }
         section("addons") { value -> importAddons(value as JsonArray) }
         if (AppFeaturePolicy.pluginsEnabled && ProfileRepository.state.value.activeProfile?.let { it.profileIndex == 1 || !it.usesPrimaryPlugins } != false) {
-            section("plugins") { value -> importPlugins(value.jsonObject, checkProfile) }
+            section("plugins") { value -> importPlugins(value.jsonObject, fromDrive, checkProfile) }
         }
         section("home") { value -> importHomeSettings(value.jsonObject) }
         HomeRepository.applyCurrentSettings()
@@ -700,12 +702,17 @@ internal object SettingsConfigTransfer {
         }
     }
 
-    private suspend fun importPlugins(payload: JsonObject, checkProfile: () -> Unit) {
-        payload.strings("repositories").map(String::trim).filter(String::isNotEmpty).distinct().forEach { url ->
+    private suspend fun importPlugins(payload: JsonObject, replaceRepositories: Boolean, checkProfile: () -> Unit) {
+        val repositories = payload.strings("repositories").map(String::trim).filter(String::isNotEmpty).distinct()
+        repositories.forEach { url ->
             if (PluginRepository.uiState.value.repositories.none { it.manifestUrl == url }) {
                 check(PluginRepository.addRepository(url) is com.nuvio.app.features.plugins.AddPluginRepositoryResult.Success)
                 checkProfile()
             }
+        }
+        if (replaceRepositories && payload["repositories"] is JsonArray) {
+            PluginRepository.uiState.value.repositories.map { it.manifestUrl }
+                .filterNot(repositories::contains).forEach(PluginRepository::removeRepository)
         }
         (payload["scrapers"] as? JsonObject)?.forEach { (id, value) ->
             val enabled = (value as? JsonPrimitive)?.booleanOrNull ?: return@forEach

@@ -8,7 +8,7 @@ import kotlin.coroutines.resumeWithException
 
 /** Implemented by the Swift host, which owns the Google Sign-In session and presentation. */
 fun interface DriveTokenCallback {
-    fun complete(token: String?)
+    fun complete(token: String?, retryable: Boolean)
 }
 
 interface GoogleDriveAuthorization {
@@ -23,8 +23,9 @@ private object IosDrivePlatform : DrivePlatform {
     override suspend fun accessToken(interactive: Boolean): String {
         val provider = GoogleDriveSignInBridge.authorization ?: throw DriveAuthorizationRequired()
         return suspendCancellableCoroutine { continuation ->
-            provider.requestToken(interactive) { token ->
-                if (token == null) continuation.resumeWithException(DriveAuthorizationRequired())
+            provider.requestToken(interactive) { token, retryable ->
+                if (retryable) continuation.resumeWithException(IllegalStateException("Google authorization unavailable"))
+                else if (token == null) continuation.resumeWithException(DriveAuthorizationRequired())
                 else continuation.resume(token)
             }
         }

@@ -38,6 +38,8 @@ import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.profiles.MAX_PROFILES
 import com.nuvio.app.features.search.SearchRepository
 import com.nuvio.app.features.servers.ServerRepository
+import com.nuvio.app.features.livetv.LiveTvRepository
+import com.nuvio.app.features.settings.driveProfileSync
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import com.nuvio.app.features.streams.StreamContextStore
 import com.nuvio.app.features.streams.StreamBadgeSettingsRepository
@@ -99,6 +101,8 @@ internal object LocalAccountDataCleaner {
             wipePlatformStorage()
         }
 
+        driveProfileSync.clearAccountState()
+        LiveTvRepository.onProfileChanged()
         ProfileRepository.clearInMemory()
         MemberAccessRepository.clearLocalState()
         AddonRepository.clearLocalState()

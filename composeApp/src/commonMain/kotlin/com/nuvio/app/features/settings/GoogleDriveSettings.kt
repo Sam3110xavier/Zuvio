@@ -16,13 +16,13 @@ import org.jetbrains.compose.resources.stringResource
 internal fun DriveSyncEffect(profile: DriveProfile) {
     val platform = rememberDrivePlatform()
     val started = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value.isAtLeast(Lifecycle.State.STARTED)
-    val enabled = DriveProfileSync.status(profile, platform) != DriveStatus.Off && platform.read(profile.localKey) != null
+    val enabled = driveProfileSync.status(profile, platform) != DriveStatus.Off && platform.read(profile.localKey) != null
     LaunchedEffect(profile, enabled, started) {
         if (!enabled || !started) return@LaunchedEffect
         while (true) {
-            when (DriveProfileSync.status(profile, platform)) {
+            when (driveProfileSync.status(profile, platform)) {
                 DriveStatus.Ready, DriveStatus.Synced, DriveStatus.Failed, DriveStatus.Partial ->
-                    DriveProfileSync.run(profile, platform)
+                    driveProfileSync.run(profile, platform)
                 else -> Unit
             }
             delay(60_000)
@@ -36,7 +36,7 @@ internal fun GoogleDriveSettings(isTablet: Boolean) {
     val profiles by ProfileRepository.state.collectAsStateWithLifecycle()
     val profile = remember(auth, profiles.activeProfile) { DriveProfile.from(auth, profiles.activeProfile) } ?: return
     val platform = rememberDrivePlatform()
-    val state = DriveProfileSync.status(profile, platform)
+    val state = driveProfileSync.status(profile, platform)
     val connected = platform.read(profile.localKey) != null
     val scope = rememberCoroutineScope()
     val description = when (state) {
@@ -55,23 +55,23 @@ internal fun GoogleDriveSettings(isTablet: Boolean) {
         description = stringResource(description),
         enabled = state != DriveStatus.Syncing && state != DriveStatus.Choose && state != DriveStatus.Missing,
         isTablet = isTablet,
-        onClick = { scope.launch { DriveProfileSync.run(profile, platform, interactive = !connected || state == DriveStatus.Reconnect) } },
+        onClick = { scope.launch { driveProfileSync.run(profile, platform, interactive = !connected || state == DriveStatus.Reconnect) } },
     )
     if (state == DriveStatus.Choose || state == DriveStatus.Missing) {
         if (state == DriveStatus.Choose) {
             SettingsNavigationRow(title = stringResource(Res.string.drive_sync_use_cloud), description = null, isTablet = isTablet) {
-                scope.launch { DriveProfileSync.run(profile, platform, choice = DriveChoice.Drive) }
+                scope.launch { driveProfileSync.run(profile, platform, choice = DriveChoice.Drive) }
             }
         }
         SettingsNavigationRow(title = stringResource(Res.string.drive_sync_use_device), description = null, isTablet = isTablet) {
-            scope.launch { DriveProfileSync.run(profile, platform, choice = DriveChoice.Device) }
+            scope.launch { driveProfileSync.run(profile, platform, choice = DriveChoice.Device) }
         }
     }
     if (connected) {
         SettingsNavigationRow(
             title = stringResource(Res.string.drive_sync_disconnect), description = null, isTablet = isTablet,
             enabled = state != DriveStatus.Syncing,
-        ) { DriveProfileSync.disconnect(profile, platform) }
+        ) { driveProfileSync.disconnect(profile, platform) }
     }
     SettingsGroupDivider(isTablet = isTablet)
 }

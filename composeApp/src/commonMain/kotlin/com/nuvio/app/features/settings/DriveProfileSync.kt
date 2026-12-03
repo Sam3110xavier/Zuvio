@@ -36,16 +36,32 @@ internal data class DriveProfile(val localKey: String, val cloudKey: String) {
     }
 
     fun ensureActive() {
-        check(from(AuthRepository.state.value, ProfileRepository.state.value.activeProfile) == this)
+        val profile = ProfileRepository.state.value.activeProfile
+        check(profile?.profileIndex == ProfileRepository.activeProfileId && from(AuthRepository.state.value, profile) == this)
     }
 }
 
 internal enum class DriveStatus { Off, Ready, Syncing, Synced, Choose, Reconnect, Failed, Partial, Missing }
 internal class DriveAuthorizationRequired : Exception()
 
-internal object DriveProfileSync {
+internal val driveProfileSync by lazy {
+    DriveSyncCoordinator(
+        GoogleDriveFiles(),
+        { SettingsConfigTransfer.snapshot(includeCredentials = false, includeProfileData = true) },
+        SettingsConfigTransfer::importFromDrive,
+        { SettingsConfigTransfer.isImporting.value },
+        DriveProfile::ensureActive,
+    )
+}
+
+internal class DriveSyncCoordinator(
+    private val files: GoogleDriveFiles,
+    private val snapshot: () -> JsonObject,
+    private val restore: suspend (JsonObject, () -> Unit) -> Int,
+    private val importing: () -> Boolean,
+    private val ensureActive: (DriveProfile) -> Unit,
+) {
     private val mutex = Mutex()
-    private val files by lazy { GoogleDriveFiles() }
     private val states = mutableStateMapOf<DriveProfile, DriveStatus>()
     private val conflicts = mutableMapOf<DriveProfile, DriveFile?>()
     private val json = Json { ignoreUnknownKeys = true }
@@ -66,21 +82,26 @@ internal object DriveProfileSync {
         choice: DriveChoice? = null,
     ) {
         if (!mutex.tryLock()) return
-        val stored = platform.read(profile.localKey)
-        if (stored == null && !interactive) {
-            mutex.unlock()
-            return
-        }
-        states[profile] = DriveStatus.Syncing
         try {
-            profile.ensureActive()
+            var link = platform.read(profile.localKey)
+            if (link == null && !interactive) return
+            states[profile] = DriveStatus.Syncing
+            fun checkOwner() {
+                ensureActive(profile)
+                check(platform.read(profile.localKey) == link)
+            }
+            checkOwner()
             val token = platform.accessToken(interactive)
             val account = files.account(token)
-            profile.ensureActive()
-            var base = stored?.let { json.decodeFromString<DriveCheckpoint>(it) } ?: DriveCheckpoint(account)
+            checkOwner()
+            var base = link?.let { json.decodeFromString<DriveCheckpoint>(it) } ?: DriveCheckpoint(account)
             if (base.account != account) throw DriveAuthorizationRequired()
-            if (stored == null) platform.write(profile.localKey, json.encodeToString(base))
+            if (link == null) {
+                link = json.encodeToString(base)
+                platform.write(profile.localKey, link)
+            }
             val file = files.find(token, profile.cloudKey)
+            checkOwner()
             val explicitChoice = choice.takeIf { conflicts.containsKey(profile) && conflicts[profile] == file }
             if (file == null && base.file != null && explicitChoice != DriveChoice.Device) {
                 conflicts[profile] = null
@@ -88,14 +109,14 @@ internal object DriveProfileSync {
                 return
             }
             if (file?.id != base.file?.id) base = DriveCheckpoint(account)
-            profile.ensureActive()
-            if (SettingsConfigTransfer.isImporting.value) {
+            if (importing()) {
                 states[profile] = DriveStatus.Ready
                 return
             }
 
             val local = snapshot()
             val hashes = withContext(Dispatchers.Default) { local.fingerprints() }
+            checkOwner()
             if (file != null && file == base.file && hashes == base.local) {
                 states[profile] = DriveStatus.Synced
                 return
@@ -103,36 +124,42 @@ internal object DriveProfileSync {
             val remote = file?.let { files.read(token, it, profile.cloudKey) } ?: JsonObject(emptyMap())
             val remoteHashes = withContext(Dispatchers.Default) { remote.fingerprints() }
             val plan = planDriveSync(local, remote, base, hashes, remoteHashes, explicitChoice)
+            checkOwner()
             if (plan.conflicts.isNotEmpty()) {
                 conflicts[profile] = file
                 states[profile] = DriveStatus.Choose
                 return
             }
 
-            profile.ensureActive()
-            // Settings and playback can change while Drive is responding. Re-plan next pass.
-            if (SettingsConfigTransfer.isImporting.value || snapshot() != local) {
+            // A playback tick must not starve an unrelated restore. Its captured hash
+            // stays in the checkpoint so the next pass still sees the newer position.
+            val current = if (plan.restore.isEmpty()) local else snapshot()
+            if (importing() || plan.restore.keys.any { current[it] != local[it] }) {
                 states[profile] = DriveStatus.Ready
                 return
             }
+            var preferenceKeys = local.localPreferenceKeys()
             val localHashes = if (plan.restore.isEmpty()) hashes else {
-                val failures = SettingsConfigTransfer.importFromDrive(plan.restore, profile::ensureActive)
+                val failures = restore(plan.restore, ::checkOwner)
                 if (failures != 0) {
                     states[profile] = DriveStatus.Partial
                     return
                 }
-                profile.ensureActive()
+                checkOwner()
                 val restored = snapshot()
+                preferenceKeys += restored.localPreferenceKeys().filterKeys(plan.restore::containsKey)
                 hashes + withContext(Dispatchers.Default) {
                     JsonObject(restored.filterKeys(plan.restore::containsKey)).fingerprints()
                 }
             }
-            profile.ensureActive()
+            checkOwner()
             val savedFile = if (file == null || plan.merged != remote) {
                 files.write(token, file, profile.cloudKey, plan.merged)
             } else file
             val savedHashes = withContext(Dispatchers.Default) { plan.merged.fingerprints() }
-            platform.write(profile.localKey, json.encodeToString(DriveCheckpoint(account, savedFile, localHashes, savedHashes)))
+            checkOwner()
+            val checkpoint = DriveCheckpoint(account, savedFile, localHashes, savedHashes, preferenceKeys)
+            platform.write(profile.localKey, json.encodeToString(checkpoint))
             conflicts.remove(profile)
             states[profile] = DriveStatus.Synced
         } catch (cancelled: CancellationException) {
@@ -153,5 +180,8 @@ internal object DriveProfileSync {
         }
     }
 
-    private fun snapshot() = SettingsConfigTransfer.snapshot(includeCredentials = false, includeProfileData = true)
+    fun clearAccountState() {
+        conflicts.clear()
+        states.clear()
+    }
 }

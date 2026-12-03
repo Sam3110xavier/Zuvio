@@ -5,6 +5,8 @@ import android.content.Context
 internal actual object PlatformLocalAccountDataCleaner {
     private val preferenceNames = listOf(
         "episode_shuffle",
+        "zuvio_drive_sync",
+        "nuvio_live_tv",
         "nuvio_addons",
         "nuvio_library",
         "nuvio_library_display_settings",

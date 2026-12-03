@@ -46,6 +46,17 @@ class DriveSyncTest {
     }
 
     @Test
+    fun editingSharedPreferencesKeepsOtherPlatformKeysAndPropagatesKnownResets() {
+        val local = Json.parseToJsonElement("""{"general":{"downloads":true,"channel":"beta"}}""").jsonObject
+        val remote = Json.parseToJsonElement("""{"general":{"downloads":true,"channel":"beta","dns":"custom"}}""").jsonObject
+        val base = DriveCheckpoint("user", local = local.fingerprints(), remote = remote.fingerprints(),
+            localPreferenceKeys = local.localPreferenceKeys())
+        val edit = Json.parseToJsonElement("""{"general":{"downloads":false}}""").jsonObject
+        val expected = Json.parseToJsonElement("""{"general":{"downloads":false,"dns":"custom"}}""").jsonObject
+        assertEquals(expected, plan(edit, remote, base).merged)
+    }
+
+    @Test
     fun rowOrderIsSignificantAndObjectFieldOrderIsNot() {
         val left = Json.parseToJsonElement("""{"home":{"rows":[1,2],"grid":true}}""").jsonObject
         val same = Json.parseToJsonElement("""{"home":{"grid":true,"rows":[1,2]}}""").jsonObject
@@ -115,6 +126,34 @@ class DriveSyncTest {
             Unit
         } finally {
             http.close()
+        }
+    }
+
+    @Test
+    fun findsBackupBeyondAnEmptyPage() = runBlocking {
+        val http = HttpClient(MockEngine { request ->
+            when (request.url.parameters["pageToken"]) {
+                null -> respond("""{"nextPageToken":"next"}""")
+                "next" -> respond("""{"items":[{"id":"existing","etag":"rev"}]}""")
+                else -> error("Unexpected page")
+            }
+        })
+        try {
+            assertEquals(DriveFile("existing", "rev"), GoogleDriveFiles(http).find("token", "profile"))
+        } finally {
+            http.close()
+        }
+    }
+
+    @Test
+    fun anIncompleteOrRepeatingListingIsNeverTreatedAsAMissingBackup() = runBlocking {
+        for (body in listOf("""{"incompleteSearch":true}""", """{"nextPageToken":"repeated"}""")) {
+            val http = HttpClient(MockEngine { respond(body) })
+            try {
+                assertFailsWith<IllegalStateException> { GoogleDriveFiles(http).find("token", "profile") }
+            } finally {
+                http.close()
+            }
         }
     }
 }
