@@ -1,6 +1,9 @@
 package com.nuvio.app.features.library
 
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
+import com.nuvio.app.features.watched.WatchedItem
+import com.nuvio.app.features.watched.WatchedUiState
+import com.nuvio.app.features.watched.watchedItemKey
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -139,6 +142,45 @@ class NativeLibraryTabsTest {
             poster = "provider-poster", releaseInfo = "2020", genres = listOf("Animation"), description = "Summary",
         )
         assertEquals(saved.copy(genres = parent.genres, description = parent.description), saved.withMissingMetadata(parent))
+    }
+
+    @Test
+    fun `Completed deduplicates saved aliases and includes unsaved title markers only`() {
+        val saved = title("tmdb:42").copy(type = "series", imdbId = "tt1234567")
+        val marker = WatchedItem("tt1234567", "tv", "Series", markedAtEpochMs = 80L)
+        val movie = marker.copy(type = "movie", name = "Film")
+        val episode = marker.copy(id = "other", season = 1, episode = 2)
+        val watched = WatchedUiState(items = listOf(marker, movie, episode))
+        val history = watched.titleHistory()
+        val sections = listOf(LibrarySection("series", "Series", listOf(saved))).withCompletedHistory(history)
+        assertEquals(listOf(saved.id, movie.id), sections.flatMap { it.items }.map { it.id })
+        assertEquals(marker, saved.watchedRecord(history))
+        assertEquals(true, watchedItemKey("series", saved.id) in watched.nativeWatchedKeys(listOf(saved), history))
+        assertEquals(movie.markedAtEpochMs, sections.last().items.single().savedAtEpochMs)
+    }
+
+    @Test
+    fun `Watching order preserves the real saved date and reverses for oldest first`() {
+        val saved = title("saved").copy(savedAtEpochMs = 9000L)
+        val watching = listOf(progress("unsaved"), progress("saved")).associateBy(ContinueWatchingItem::libraryKey)
+        val sections = buildNativeLibrarySections(listOf(LibrarySection("movie", "Movies", listOf(saved))),
+            NativeLibraryTab.WATCHING, watching) { false }
+        val items = sections.single().items
+        assertEquals(listOf(0L, 9000L), items.map { it.savedAtEpochMs })
+        assertEquals(listOf("saved", "unsaved"),
+            sortLibraryItems(items, LibrarySortOption.ADDED_ASC, LibrarySourceMode.LOCAL).map { it.id })
+    }
+
+    @Test
+    fun `selected facets stay visible while metadata is missing`() {
+        val view = buildLibraryVerticalProjection(
+            listOf(LibrarySection("movie", "Movies", listOf(title("film")))),
+            LibrarySourceMode.LOCAL, null, null, LibrarySortOption.ADDED_DESC,
+            selectedGenre = "Drama", selectedYear = "2020", keepUnavailableFilters = true,
+        )
+        assertEquals(emptyList(), view.entries)
+        assertEquals(listOf(LibraryFilterOption("Drama", 0)), view.availableGenres)
+        assertEquals(listOf(LibraryFilterOption("2020", 0)), view.availableYears)
     }
 
     private fun title(id: String, status: NativeLibraryStatus? = null) =

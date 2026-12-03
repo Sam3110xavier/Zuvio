@@ -347,7 +347,7 @@ object LibraryRepository {
 
     private fun toggleLocalSavedInternal(item: LibraryItem): TrackingMembershipApplyResult {
         val result = localState.toggle(
-            item.copy(savedAtEpochMs = LibraryClock.nowEpochMs()),
+            item.copy(savedAtEpochMs = LibraryClock.nowEpochMs(), playbackOrder = null),
         )
         if (result.isSaved) {
             log.i {
@@ -368,7 +368,7 @@ object LibraryRepository {
 
     fun save(item: LibraryItem) {
         ensureLoaded()
-        val snapshot = localState.upsert(item.copy(savedAtEpochMs = LibraryClock.nowEpochMs()))
+        val snapshot = localState.upsert(item.copy(savedAtEpochMs = LibraryClock.nowEpochMs(), playbackOrder = null))
         log.i {
             "Saving local library item item=${item.id} type=${item.type} profile=${snapshot.token.profileId}"
         }

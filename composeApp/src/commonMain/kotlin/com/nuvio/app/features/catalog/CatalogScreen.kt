@@ -69,7 +69,10 @@ import com.nuvio.app.features.home.stableKey
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.library.NativeLibraryTab
-import com.nuvio.app.features.library.libraryDisplayItemKey
+import com.nuvio.app.features.library.nativeLibraryKey
+import com.nuvio.app.features.library.withCompletedHistory
+import com.nuvio.app.features.library.titleHistory
+import com.nuvio.app.features.library.nativeWatchedKeys
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import com.nuvio.app.features.library.LibrarySourceMode
 import com.nuvio.app.features.library.buildNativeLibrarySections
@@ -108,22 +111,27 @@ fun CatalogScreen(
     val fullyWatchedSeriesKeys by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()
     val nativeView = (target as? CatalogTarget.Library)?.nativeView
     var watchingItems = emptyMap<String, ContinueWatchingItem>()
+    var watchedKeys = watchedUiState.watchedKeys
     val uiState = if (target is CatalogTarget.Library && nativeView != null) {
         val library by LibraryRepository.uiState.collectAsStateWithLifecycle()
         val (continuingByKey, latestActivity) = rememberNativeLibraryPlayback(nativeView.tab, library.items, watchedUiState)
         if (nativeView.tab == NativeLibraryTab.WATCHING) watchingItems = continuingByKey
+        val history = remember(watchedUiState.items) { watchedUiState.titleHistory() }
+        watchedKeys = remember(history, library.items, watchedUiState.watchedKeys) {
+            watchedUiState.nativeWatchedKeys(library.items, history)
+        }
         val sourceSections = remember(
             library.sections, library.sourceMode, continuingByKey, latestActivity, nativeView.tab,
-            watchedUiState.watchedKeys, fullyWatchedSeriesKeys,
+            history, watchedKeys, fullyWatchedSeriesKeys,
         ) {
             if (library.sourceMode == LibrarySourceMode.LOCAL) {
                 buildNativeLibrarySections(
-                    sections = library.sections,
+                    sections = if (nativeView.tab == NativeLibraryTab.COMPLETED) library.sections.withCompletedHistory(history) else library.sections,
                     tab = nativeView.tab,
                     continueWatching = continuingByKey,
                     latestActivity = latestActivity,
                     isWatched = { item ->
-                        WatchingState.isPosterWatched(watchedUiState.watchedKeys, item.toMetaPreview(), fullyWatchedSeriesKeys)
+                        WatchingState.isPosterWatched(watchedKeys, item.toMetaPreview(), fullyWatchedSeriesKeys)
                     },
                 )
             } else {
@@ -275,13 +283,13 @@ fun CatalogScreen(
                             cornerRadiusDp = posterCardStyle.cornerRadiusDp,
                             hideLabels = posterCardStyle.hideLabelsEnabled,
                             isWatched = WatchingState.isPosterWatched(
-                                watchedKeys = watchedUiState.watchedKeys,
+                                watchedKeys = watchedKeys,
                                 item = item,
                                 fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                             ),
                             onClick = onPosterClick?.let { { it(item) } },
                             onLongClick = onPosterLongClick?.let { open ->
-                                { open(item, watchingItems[libraryDisplayItemKey(item.type, item.id)]) }
+                                { open(item, watchingItems[nativeLibraryKey(item.type, item.id)]) }
                             },
                         )
                     }

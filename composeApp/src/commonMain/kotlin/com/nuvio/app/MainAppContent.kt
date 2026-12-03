@@ -135,6 +135,8 @@ import com.nuvio.app.features.library.LibrarySourceMode
 import com.nuvio.app.features.library.LibraryDisplaySettingsRepository
 import com.nuvio.app.features.library.NativeLibraryStatus
 import com.nuvio.app.features.library.NativeLibraryTab
+import com.nuvio.app.features.library.titleHistory
+import com.nuvio.app.features.library.watchedRecord
 import com.nuvio.app.features.library.nativeMoveDestinations
 import com.nuvio.app.features.library.isServerItem
 import com.nuvio.app.features.library.tab
@@ -2125,9 +2127,15 @@ internal fun MainAppContent(
                 key(posterActionTarget) {
                     val preview = posterActionTarget.preview
                     val isSaved = LibraryRepository.isSaved(preview.id, preview.type)
+                    val watchedPreview = remember(preview, posterActionTarget.libraryItem, libraryItems, watchedUiState.items, isRemoteLibrarySource) {
+                        val target = posterActionTarget.libraryItem
+                        val saved = libraryItems.firstOrNull { it.id == preview.id && it.type == preview.type }
+                        val record = if (isRemoteLibrarySource || target == null) null else (saved ?: target).watchedRecord(watchedUiState.titleHistory())
+                        if (record == null) preview else preview.copy(id = record.id, type = record.type)
+                    }
                     val isWatched = WatchingState.isPosterWatched(
                         watchedKeys = watchedUiState.watchedKeys,
-                        item = preview,
+                        item = watchedPreview,
                         fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                     )
                     val removesFromLibrary = isSaved &&
@@ -2323,7 +2331,7 @@ internal fun MainAppContent(
                                 },
                                 onSelected = {
                                     coroutineScope.launch {
-                                        WatchingActions.togglePosterWatched(preview)
+                                        WatchingActions.togglePosterWatched(watchedPreview)
                                     }
                                 },
                             ),

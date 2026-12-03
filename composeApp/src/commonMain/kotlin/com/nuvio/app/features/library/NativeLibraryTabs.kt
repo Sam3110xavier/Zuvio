@@ -3,6 +3,13 @@ package com.nuvio.app.features.library
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import com.nuvio.app.features.home.rememberLibraryContinueWatchingItems
+import com.nuvio.app.features.tracking.TrackingMediaKind
+import com.nuvio.app.features.tracking.parseTrackingExternalIds
+import com.nuvio.app.features.tracking.trackingMediaKind
+import com.nuvio.app.features.watched.WatchedItem
+import com.nuvio.app.features.watched.watchedItemKey
+import com.nuvio.app.features.watched.watchedItemTypeAliases
+import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.features.watched.WatchedUiState
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import nuvio.composeapp.generated.resources.Res
@@ -46,7 +53,77 @@ internal fun nativeMoveDestinations(tab: NativeLibraryTab, status: NativeLibrary
     return if (current.tab() == tab) NativeLibraryStatus.entries.filter { it != current } else emptyList()
 }
 
-internal fun ContinueWatchingItem.libraryKey(): String = libraryDisplayItemKey(parentMetaType, parentMetaId)
+internal fun nativeLibraryKey(type: String, id: String): String {
+    val canonicalType = watchedItemTypeAliases(type).first()
+    val contentId = id.trim()
+    val canonicalId = if (canonicalType == "series") WatchProgressRepository.nextUpSeedContentId(contentId) else contentId
+    return libraryDisplayItemKey(canonicalType, canonicalId)
+}
+
+internal fun ContinueWatchingItem.libraryKey(): String = nativeLibraryKey(parentMetaType, parentMetaId)
+
+private fun ContinueWatchingItem.toLibraryItem(): LibraryItem {
+    val ids = parseTrackingExternalIds(parentMetaId)
+    return LibraryItem(
+        id = parentMetaId,
+        type = parentMetaType,
+        name = title,
+        poster = rawPosterUrl ?: poster,
+        banner = rawBackgroundUrl ?: background,
+        logo = logo,
+        rawPosterUrl = rawPosterUrl,
+        imdbId = ids.imdb,
+        tmdbId = ids.tmdb?.toInt(),
+        mediaCategory = if (trackingMediaKind(parentMetaType, ids) == TrackingMediaKind.ANIME) "anime" else null,
+        savedAtEpochMs = 0L,
+    )
+}
+
+private fun LibraryItem.nativeKey() = nativeLibraryKey(type, id)
+
+private fun LibraryItem.identityKeys() = listOfNotNull(
+    nativeKey(),
+    imdbId?.let { nativeLibraryKey(type, it) },
+    tmdbId?.let { nativeLibraryKey(type, "tmdb:$it") },
+)
+
+internal fun WatchedUiState.titleHistory() = items.asSequence()
+    .filter { it.season == null && it.episode == null }
+    .associateBy { nativeLibraryKey(it.type, it.id) }
+
+internal fun LibraryItem.watchedRecord(history: Map<String, WatchedItem>) =
+    identityKeys().firstNotNullOfOrNull(history::get)
+
+internal fun WatchedUiState.nativeWatchedKeys(saved: List<LibraryItem>, history: Map<String, WatchedItem>): Set<String> =
+    watchedKeys + saved.mapNotNull { item ->
+        item.watchedRecord(history)?.let { watchedItemKey(item.type, item.id) }
+    }
+
+internal fun List<LibrarySection>.withCompletedHistory(history: Map<String, WatchedItem>): List<LibrarySection> {
+    val known = flatMap { it.items }.flatMap { it.identityKeys() }.toMutableSet()
+    val additional = history.values.filter { known.add(nativeLibraryKey(it.type, it.id)) }
+        .groupBy(WatchedItem::type)
+    if (additional.isEmpty()) return this
+    val sections = associateByTo(linkedMapOf(), LibrarySection::type)
+    for ((type, records) in additional) {
+        val items = records.map { record ->
+            LibraryItem(
+                id = record.id,
+                type = type,
+                name = record.name,
+                poster = record.poster,
+                releaseInfo = record.releaseInfo,
+                trackingProviderId = record.trackingProviderId,
+                trackingProviderItemId = record.trackingProviderItemId,
+                trackingSourceUrl = record.trackingSourceUrl,
+                savedAtEpochMs = record.markedAtEpochMs,
+            )
+        }
+        val existing = sections[type]
+        sections[type] = existing?.copy(items = existing.items + items) ?: LibrarySection(type, type.toLibraryDisplayTitle(), items)
+    }
+    return sections.values.toList()
+}
 
 private fun resolveNativeLibraryTab(
     item: LibraryItem,
@@ -56,7 +133,7 @@ private fun resolveNativeLibraryTab(
 ): NativeLibraryTab {
     if (isWatched(item)) return NativeLibraryTab.COMPLETED
 
-    val key = libraryDisplayItemKey(item)
+    val key = item.nativeKey()
     val explicitTab = item.nativeStatus?.tab()
     if (explicitTab == NativeLibraryTab.ON_HOLD || explicitTab == NativeLibraryTab.DROPPED) {
         return explicitTab
@@ -97,22 +174,13 @@ internal fun buildNativeLibrarySections(
     isWatched: (LibraryItem) -> Boolean,
 ): List<LibrarySection> {
     if (tab == NativeLibraryTab.WATCHING) {
-        val savedItems = sections.flatMap(LibrarySection::items).associateBy(::libraryDisplayItemKey)
-        return continueWatching.values.mapIndexedNotNull { index, progress ->
-            val sortTimestamp = continueWatching.size.toLong() - index
-            val item = savedItems[progress.libraryKey()] ?: LibraryItem(
-                id = progress.parentMetaId,
-                type = progress.parentMetaType,
-                name = progress.title,
-                poster = progress.rawPosterUrl ?: progress.poster,
-                banner = progress.rawBackgroundUrl ?: progress.background,
-                logo = progress.logo,
-                savedAtEpochMs = sortTimestamp,
-            )
+        val savedItems = sections.flatMap(LibrarySection::items).associateBy { it.nativeKey() }
+        return continueWatching.entries.mapIndexedNotNull { index, (key, progress) ->
+            val item = savedItems[key] ?: progress.toLibraryItem()
             if (resolveNativeLibraryTab(item, continueWatching, latestActivity, isWatched) != tab) {
                 null
             } else {
-                item.copy(savedAtEpochMs = sortTimestamp)
+                item.copy(playbackOrder = index)
             }
         }.groupBy(LibraryItem::type).map { (type, items) ->
             LibrarySection(type, type.toLibraryDisplayTitle(), items)
@@ -136,19 +204,25 @@ internal fun rememberNativeLibraryPlayback(
     if (tab != NativeLibraryTab.PLANNED && tab != NativeLibraryTab.WATCHING) return emptyMap<String, ContinueWatchingItem>() to emptyMap()
 
     val (continuing, progress) = rememberLibraryContinueWatchingItems(watched)
-    val continuingByKey = remember(continuing) {
+    val savedKeys = remember(items, progress.entries) {
+        buildMap {
+            items.forEach { item -> item.identityKeys().forEach { put(it, item.nativeKey()) } }
+        }
+    }
+    val continuingByKey = remember(continuing, savedKeys) {
         buildMap {
             continuing.forEach { item ->
-                val key = item.libraryKey()
+                val key = savedKeys[item.libraryKey()] ?: item.libraryKey()
                 if (key !in this) put(key, item)
             }
         }
     }
     val latestActivity = if (items.any { it.nativeStatus == NativeLibraryStatus.PLAN_TO_WATCH }) {
-        remember(progress.entries, watched.items) {
+        remember(progress.entries, watched.items, savedKeys) {
             buildMap<String, Long> {
                 fun record(type: String, id: String, time: Long) {
-                    val key = libraryDisplayItemKey(type, id)
+                    val activityKey = nativeLibraryKey(type, id)
+                    val key = savedKeys[activityKey] ?: activityKey
                     put(key, maxOf(get(key) ?: 0L, time))
                 }
                 progress.entries.forEach { record(it.parentMetaType, it.parentMetaId, it.lastUpdatedEpochMs) }
