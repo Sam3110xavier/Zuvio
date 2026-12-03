@@ -15,6 +15,7 @@
 		00D03D91225651D5731ABC43 /* sherpa-onnx in Frameworks */ = {isa = PBXBuildFile; productRef = E603BFE30915ECF4124745D6 /* sherpa-onnx */; };
 		C775C0E7A7F486CE63FEB866 /* SubtitlePlaybackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C2673A436033CC351728D43 /* SubtitlePlaybackTests.swift */; };
 		E13BB6F776079BECB1C385AE /* styled.ass in Resources */ = {isa = PBXBuildFile; fileRef = 392AF87E6B301A2EF4CDCAC6 /* styled.ass */; };
+		8ADD00000000000000000001 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = 8ADD00000000000000000002 /* GoogleSignIn */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -112,6 +113,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				8ADD00000000000000000001 /* GoogleSignIn in Frameworks */,
 				7397CF462F80FE3A00AC0F84 /* MPVKit in Frameworks */,
 				00D03D91225651D5731ABC43 /* sherpa-onnx in Frameworks */,
 			);
@@ -250,6 +252,7 @@
 			);
 			name = iosApp;
 			packageProductDependencies = (
+				8ADD00000000000000000002 /* GoogleSignIn */,
 				A1B2C3D4E5F6A7B8C9D0E1F2 /* MPVKit */,
 				E603BFE30915ECF4124745D6 /* sherpa-onnx */,
 			);
@@ -286,6 +289,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				F1E2D3C4B5A6F7E8D9C0B1A2 /* XCLocalSwiftPackageReference "../MPVKit" */,
+				8ADD00000000000000000003 /* GoogleSignIn-iOS */,
 				75DBC0B8F3AD53303D6E38D2 /* XCRemoteSwiftPackageReference "sherpa-onnx" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -766,6 +770,11 @@
 				version = 1.13.8;
 			};
 		};
+		8ADD00000000000000000003 /* GoogleSignIn-iOS */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google/GoogleSignIn-iOS.git";
+			requirement = { kind = exactVersion; version = 9.2.0; };
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -778,6 +787,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 75DBC0B8F3AD53303D6E38D2 /* XCRemoteSwiftPackageReference "sherpa-onnx" */;
 			productName = "sherpa-onnx";
+		};
+		8ADD00000000000000000002 /* GoogleSignIn */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8ADD00000000000000000003 /* GoogleSignIn-iOS */;
+			productName = GoogleSignIn;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

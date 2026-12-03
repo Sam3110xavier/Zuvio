@@ -37,6 +37,8 @@
 		<string>zh</string>
 		<string>zh-Hant</string>
 	</array>
+	<key>GIDClientID</key>
+	<string>$(GOOGLE_DRIVE_IOS_CLIENT_PREFIX).apps.googleusercontent.com</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -46,6 +48,7 @@
 			<string>com.nuvio.app.auth</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
+				<string>com.googleusercontent.apps.$(GOOGLE_DRIVE_IOS_CLIENT_PREFIX)</string>
 				<string>nuvio</string>
 				<string>stremio</string>
 			</array>

@@ -38,6 +38,14 @@ build_environment=(
 if [[ -n "${NUVIO_KOTLIN_NATIVE_JVMARGS:-}" ]]; then
     build_environment+=("ORG_GRADLE_PROJECT_kotlin.native.jvmArgs=${NUVIO_KOTLIN_NATIVE_JVMARGS}")
 fi
+drive_xcode_settings=()
+drive_client_prefix="${GOOGLE_DRIVE_IOS_CLIENT_PREFIX:-}"
+if [[ -z "$drive_client_prefix" && -f local.properties ]]; then
+    drive_client_prefix="$(sed -n 's/^GOOGLE_DRIVE_IOS_CLIENT_PREFIX=//p' local.properties | head -n 1 | tr -d '\r')"
+fi
+if [[ -n "$drive_client_prefix" ]]; then
+    drive_xcode_settings+=("GOOGLE_DRIVE_IOS_CLIENT_PREFIX=$drive_client_prefix")
+fi
 "${build_environment[@]}" \
     xcodebuild \
     -project iosApp/iosApp.xcodeproj \
@@ -46,6 +54,7 @@ fi
     -sdk iphoneos \
     -destination 'generic/platform=iOS' \
     -derivedDataPath "${derived_data}" \
+    ${drive_xcode_settings[@]+"${drive_xcode_settings[@]}"} \
     CODE_SIGNING_ALLOWED=NO \
     CODE_SIGNING_REQUIRED=NO \
     CODE_SIGN_IDENTITY= \

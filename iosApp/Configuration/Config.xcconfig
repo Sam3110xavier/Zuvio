@@ -4,3 +4,6 @@ TEAM_ID=
 
 PRODUCT_NAME=Nuvio Enhanced
 PRODUCT_BUNDLE_IDENTIFIER=com.nuvio.app.Nuvio$(TEAM_ID)
+
+GOOGLE_DRIVE_IOS_CLIENT_PREFIX = unconfigured
+#include? "GoogleDrive.xcconfig"
