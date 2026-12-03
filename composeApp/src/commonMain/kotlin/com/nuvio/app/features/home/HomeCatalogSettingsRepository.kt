@@ -772,7 +772,7 @@ object HomeCatalogSettingsRepository {
         )
     }
 
-    fun applyFromRemote(payload: SyncHomeCatalogPayload) {
+    fun applyFromRemote(payload: SyncHomeCatalogPayload, rowPlacements: Map<String, String> = emptyMap()) {
         ensureLoaded()
         showCatalogType = payload.showCatalogType
         hideUnreleasedContent = payload.hideUnreleasedContent
@@ -787,8 +787,8 @@ object HomeCatalogSettingsRepository {
                     enabled = item.enabled,
                     heroSourceEnabled = existingHeroState[key] ?: !hasHeroChoice,
                     order = item.order,
-                    rowPlacement = preferences[key]?.rowPlacement
-                        ?: HomeCatalogRowPlacement.NORMAL.storageValue,
+                    rowPlacement = rowPlacements[key]?.let { HomeCatalogRowPlacement.fromStorage(it).storageValue }
+                        ?: preferences[key]?.rowPlacement ?: HomeCatalogRowPlacement.NORMAL.storageValue,
                 )
             }
             val remoteKeys = remotePreferences.keys

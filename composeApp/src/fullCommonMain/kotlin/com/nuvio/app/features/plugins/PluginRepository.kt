@@ -1,6 +1,7 @@
 package com.nuvio.app.features.plugins
 
 import co.touchlab.kermit.Logger
+import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.features.addons.httpGetText
 import com.nuvio.app.features.profiles.NuvioProfile
@@ -201,12 +202,15 @@ actual object PluginRepository {
             return AddPluginRepositoryResult.Error(getString(Res.string.plugins_repository_already_installed))
         }
 
+        val owner = AuthRepository.state.value
+        val requestedProfile = currentProfileId
         return try {
             val previousById = _uiState.value.scrapers.associateBy { it.id }
             val (repo, scrapers) = fetchRepositoryData(
                 manifestUrl = manifestUrl,
                 previousScrapers = previousById,
             )
+            check(AuthRepository.state.value == owner && currentProfileId == requestedProfile)
             _uiState.update { state ->
                 state.copy(
                     repositories = state.repositories + repo,

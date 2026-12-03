@@ -3,6 +3,9 @@ package com.nuvio.app.features.watched
 import kotlinx.serialization.Serializable
 
 @Serializable
+internal data class NativeWatchedHistory(val items: List<WatchedItem>, val fullyWatchedSeriesKeys: List<String>)
+
+@Serializable
 internal data class StoredWatchedItemEntry(
     val season: Int? = null,
     val episode: Int? = null,

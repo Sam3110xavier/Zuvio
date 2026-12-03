@@ -753,6 +753,33 @@ object WatchedRepository {
                 ?: nuvioItems.size
         }
 
+    internal fun backupHistory(): NativeWatchedHistory {
+        ensureLoaded()
+        return itemsStore.read { native, _, _, _ ->
+            NativeWatchedHistory(native.entries.sortedBy { it.key }.map { it.value }, nuvioFullyWatchedSeriesKeys.sorted())
+        }
+    }
+
+    internal fun restoreHistory(history: NativeWatchedHistory) {
+        ensureLoaded()
+        val restored = history.items.associateBy { watchedItemKey(it.type, it.id, it.season, it.episode) }
+        val (added, removed) = itemsStore.update { native, _, dirty, _ ->
+            val added = restored.filter { (key, value) -> native[key] != value }
+            val removed = native.filterKeys { it !in restored }.values.toList()
+            native.clear()
+            native.putAll(restored)
+            dirty.retainAll(restored.keys)
+            dirty.addAll(added.keys)
+            added.values.toList() to removed
+        }
+        nuvioFullyWatchedSeriesKeys = history.fullyWatchedSeriesKeys.toSet()
+        expandedSiblingKeys = emptySet()
+        publish()
+        persist()
+        if (added.isNotEmpty()) pushMarksToServer(added, WatchedTrackerHistorySync.Skip, WatchProgressSource.NUVIO_SYNC)
+        if (removed.isNotEmpty()) pushDeleteToServer(removed, WatchProgressSource.NUVIO_SYNC)
+    }
+
     fun toggleWatched(item: WatchedItem) {
         ensureLoaded()
         val isMarked = isWatched(

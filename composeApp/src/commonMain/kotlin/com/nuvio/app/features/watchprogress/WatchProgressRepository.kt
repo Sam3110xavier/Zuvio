@@ -1196,6 +1196,37 @@ object WatchProgressRepository {
         upsert(session = session, snapshot = snapshot, persist = true, syncRemote = syncRemote)
     }
 
+    internal fun backupEntries(): List<WatchProgressEntry> {
+        ensureLoaded()
+        return localEntriesSnapshot().sortedBy { it.resolvedProgressKey() }
+    }
+
+    internal fun restoreEntries(entries: List<WatchProgressEntry>) {
+        ensureLoaded()
+        val restored = entries.filterNot { it.isLiveTvEntry() }.newestByProgressKey()
+        val (added, removed) = synchronized(entriesLock) {
+            val added = restored.filter { (key, value) -> entriesByProgressKey[key] != value }
+            val removed = entriesByProgressKey.filterKeys { it !in restored }.values.toList()
+            entriesByProgressKey = restored.toMutableMap()
+            dirtyProgressKeys.retainAll(restored.keys)
+            dirtyProgressKeys.addAll(added.keys)
+            added.values.filter { it.isNuvioSyncEligible() && !ServerItemRef.isServerId(it.parentMetaId) } to removed
+        }
+        publish()
+        persist()
+        if (removed.isNotEmpty()) pushDeleteToServer(removed)
+        if (added.isNotEmpty()) {
+            val profileId = currentProfileId
+            val generation = profileGeneration
+            accountScopeSnapshot().launch {
+                runCatching {
+                    syncAdapter.push(profileId = profileId, entries = added)
+                    recordSuccessfulPush(profileId, generation, added)
+                }.onFailure { log.e(it) { "Failed to push restored watch progress" } }
+            }
+        }
+    }
+
     fun applyExternalProgress(entries: List<WatchProgressEntry>) {
         ensureLoaded()
         var changed = false

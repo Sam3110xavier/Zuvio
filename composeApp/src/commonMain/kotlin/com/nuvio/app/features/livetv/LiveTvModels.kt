@@ -1,6 +1,7 @@
 package com.nuvio.app.features.livetv
 
 import com.nuvio.app.features.player.PlaybackDrm
+import kotlinx.serialization.Serializable
 
 data class LiveTvChannel(
     val id: String,
@@ -33,6 +34,7 @@ data class LiveTvEpgProgram(
     }
 }
 
+@Serializable
 data class LiveTvEpgSource(
     val id: String,
     val name: String,
@@ -40,6 +42,7 @@ data class LiveTvEpgSource(
     val isEnabled: Boolean = true,
 )
 
+@Serializable
 data class LiveTvStalkerSettings(
     val portalUrl: String = "",
     val macAddress: String = "",
@@ -50,6 +53,7 @@ data class LiveTvStalkerSettings(
     val isConfigured: Boolean get() = portalUrl.isNotBlank() && macAddress.isNotBlank()
 }
 
+@Serializable
 data class LiveTvXtreamSettings(
     val serverUrl: String = "",
     val username: String = "",
@@ -64,12 +68,27 @@ enum class LiveTvPlaylistType {
     LocalFile,
 }
 
+@Serializable
 data class LiveTvPlaylist(
     val id: String,
     val name: String,
     val type: LiveTvPlaylistType,
     val source: String,
     val isEnabled: Boolean = true,
+)
+
+@Serializable
+internal data class LiveTvBackup(
+    val playlists: List<LiveTvPlaylist>,
+    val epgSources: List<LiveTvEpgSource>,
+    val stalker: LiveTvStalkerSettings,
+    val xtream: LiveTvXtreamSettings,
+    val favorites: List<String>,
+    val recent: List<String>,
+    val lastChannel: String?,
+    val grid: Boolean,
+    val navigation: Boolean,
+    val detectEpg: Boolean,
 )
 
 data class LiveTvUiState(

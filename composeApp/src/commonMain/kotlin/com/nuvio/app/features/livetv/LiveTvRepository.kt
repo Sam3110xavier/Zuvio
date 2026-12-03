@@ -60,6 +60,43 @@ object LiveTvRepository {
         publishNavigationVisibility()
     }
 
+    internal fun backup(): LiveTvBackup {
+        ensureLoaded()
+        return with(_uiState.value) {
+            LiveTvBackup(playlists, epgSources, stalkerSettings, xtreamSettings, favoriteChannelIds.sorted(),
+                recentChannelIds, lastWatchedChannelId?.ifBlank { null }, isChannelGridEnabled,
+                isNavigationEnabled, isEpgAutoDetectEnabled)
+        }
+    }
+
+    internal fun restore(backup: LiveTvBackup) {
+        persistPlaylists(backup.playlists)
+        LiveTvStorage.saveEpgSourcesBlob(encodeEpgSources(backup.epgSources))
+        LiveTvStorage.saveStalkerSettings(backup.stalker)
+        LiveTvStorage.saveXtreamSettings(backup.xtream)
+        persistFavoriteChannelIds(backup.favorites.toSet())
+        LiveTvStorage.saveRecentChannelIdsBlob(backup.recent.joinToString("\n"))
+        LiveTvStorage.saveLastWatchedChannelId(backup.lastChannel.orEmpty())
+        LiveTvStorage.saveChannelViewMode(if (backup.grid) "grid" else "list")
+        LiveTvStorage.saveNavigationEnabled(backup.navigation)
+        LiveTvStorage.saveEpgAutoDetectEnabled(backup.detectEpg)
+        val reloadChannels = channelsRequested
+        onProfileChanged()
+        if (reloadChannels) ensureChannelsLoaded()
+    }
+
+    internal fun onProfileChanged() {
+        refreshJob?.cancel()
+        epgJob?.cancel()
+        epgGuideCache.clear()
+        restoredEpg = null
+        channelsSignature = null
+        detectedEpgUrls = emptyList()
+        channelsRequested = false
+        hasLoaded = false
+        ensureLoaded()
+    }
+
     fun ensureChannelsLoaded() {
         ensureLoaded()
         if (channelsRequested) return

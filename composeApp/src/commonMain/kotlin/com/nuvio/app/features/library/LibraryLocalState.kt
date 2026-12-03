@@ -253,6 +253,25 @@ internal class LibraryLocalState {
         snapshotLocked()
     }
 
+    fun restoreItems(profileId: Int, items: List<LibraryItem>): LibraryLocalSnapshot = synchronized(lock) {
+        check(hasLoaded && currentProfileId == profileId)
+        val restored = items.associateByTo(mutableMapOf()) { libraryItemKey(it.id, it.type) }
+        for ((key, item) in itemsById) {
+            if (key !in restored) {
+                pendingUpsertKeysByKey.remove(key)
+                pendingDeleteKeysByKey[key] = item.toLibrarySyncKey()
+            }
+        }
+        for ((key, item) in restored) {
+            if (itemsById[key] != item) pendingUpsertKeysByKey[key] = item.toLibrarySyncKey()
+            pendingDeleteKeysByKey.remove(key)
+        }
+        itemsById = restored
+        revision++
+        contentRevision++
+        snapshotLocked()
+    }
+
     fun upsert(item: LibraryItem): LibraryLocalSnapshot = synchronized(lock) {
         val key = libraryItemKey(item.id, item.type)
         itemsById[key] = item

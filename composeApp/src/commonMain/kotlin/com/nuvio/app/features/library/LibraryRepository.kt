@@ -131,6 +131,20 @@ object LibraryRepository {
         activeLibraryProvider()?.let(::refreshLibraryProviderAsync)
     }
 
+    internal fun backupItems(): List<LibraryItem> {
+        check(loadFromDisk(ProfileRepository.activeProfileId))
+        return localState.snapshot().items.sortedWith(compareBy(LibraryItem::type, LibraryItem::id))
+    }
+
+    internal fun restoreItems(items: List<LibraryItem>) {
+        val profileId = ProfileRepository.activeProfileId
+        check(loadFromDisk(profileId))
+        val snapshot = localState.restoreItems(profileId, items)
+        persist(snapshot)
+        publish()
+        pushToServer(snapshot)
+    }
+
     fun onProfileChanged(profileId: Int) {
         val current = localState.snapshot()
         if (profileId == current.token.profileId && current.hasLoaded) return

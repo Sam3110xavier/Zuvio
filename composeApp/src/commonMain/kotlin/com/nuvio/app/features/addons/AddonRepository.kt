@@ -334,6 +334,21 @@ object AddonRepository {
         return AddAddonResult.Success(manifest)
     }
 
+    internal fun restoreInstalled(entries: List<Pair<String, Boolean>>) {
+        if (isUsingPrimaryAddonsFromSecondaryProfile()) return
+        initialize()
+        val existing = _uiState.value.addons.associateBy(ManagedAddon::manifestUrl)
+        val restored = entries.distinctBy { it.first }.map { (rawUrl, enabled) ->
+            val url = normalizeManifestUrl(rawUrl)
+            existing[url].toPendingAddon(url, enabled = enabled)
+        }
+        cancelActiveRefreshes()
+        _uiState.value = AddonsUiState(addons = restored)
+        persist()
+        pushToServer()
+        restored.filter { it.enabled && it.manifest == null }.forEach { refreshAddon(it.manifestUrl) }
+    }
+
     fun removeAddon(manifestUrl: String) {
         if (isUsingPrimaryAddonsFromSecondaryProfile()) {
             InAppLogger.warn("Addons/Repository", "removeAddon blocked because active profile uses primary addons")

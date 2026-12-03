@@ -43,6 +43,16 @@ import com.nuvio.app.features.home.HomeCatalogSettingsSyncService
 import com.nuvio.app.features.home.HomeHeroStyle
 import com.nuvio.app.features.home.HomeRepository
 import com.nuvio.app.features.home.SyncHomeCatalogPayload
+import com.nuvio.app.features.library.encodeLibraryDisplaySettings
+import com.nuvio.app.features.library.LibraryRepository
+import com.nuvio.app.features.library.LibraryItem
+import com.nuvio.app.features.livetv.LiveTvBackup
+import com.nuvio.app.features.watched.NativeWatchedHistory
+import com.nuvio.app.features.watched.WatchedRepository
+import com.nuvio.app.features.watchprogress.WatchProgressEntry
+import com.nuvio.app.features.watchprogress.WatchProgressRepository
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.decodeFromJsonElement
 import com.nuvio.app.features.library.LibraryDisplaySettingsRepository
 import com.nuvio.app.features.library.LibraryDisplaySettingsStorage
 import com.nuvio.app.features.livetv.LiveTvEpgSource
@@ -111,7 +121,7 @@ import kotlin.time.Clock
 internal object SettingsConfigTransfer {
     private const val PREFERRED_DOWNLOAD_RESOLUTION_KEY = "preferred_download_resolution"
     private const val FORMAT = "nuvio_settings_config"
-    private const val VERSION = 1
+    private const val VERSION = 2
     private const val KEY_SETTINGS = "settings"
     private const val COLLECTION_KEY_PREFIX = "collection_"
     private const val DISMISSED_NEXT_UP_KEYS = "dismissedNextUpKeys"
@@ -134,46 +144,55 @@ internal object SettingsConfigTransfer {
     }
 
     fun export(includeCredentials: Boolean): String {
-        ensureRepositoriesLoaded()
         val root = buildJsonObject {
             put("format", FORMAT)
             put("version", VERSION)
             put("app_version", AppVersionConfig.VERSION_NAME)
             put("exported_at", Clock.System.now().toString())
             put(KEY_INCLUDES_SENSITIVE_DATA, includeCredentials)
-            put(
-                KEY_SETTINGS,
-                buildJsonObject {
-                    put("theme", exportThemeSettings())
-                    put("poster_card_style", exportPayload(PosterCardStyleStorage.loadPayload()))
-                    put("custom_poster", exportCustomPosterSettings())
-                    put("card_depth_style", exportPayload(CardDepthStyleStorage.loadPayload()))
-                    put("player", exportPlayerSettings(includeCredentials))
-                    put("subtitle_auto_sync", exportAutoSyncSettings())
-                    put("stream_badges", exportStreamBadgeSettings())
-                    put("debrid", exportDebridSettings(includeCredentials))
-                    put("tmdb", exportTmdbSettings(includeCredentials))
-                    put("mdblist", exportMdbListSettings(includeCredentials))
-                    put("omdb", exportOmdbSettings(includeCredentials))
-                    put("meta_screen", exportPayload(MetaScreenSettingsStorage.loadPayload()))
-                    put("details", exportDetailsSettings())
-                    put("continue_watching", exportContinueWatchingSettings())
-                    put("library_display", exportPayload(LibraryDisplaySettingsStorage.loadPayload()))
-                    put("home", exportHomeSettings())
-                    put("general", exportGeneralSettings())
-                    put("p2p", exportP2pSettings())
-                    put("discord_rpc", exportDiscordSettings(includeCredentials))
-                    if (includeCredentials) {
-                        put("live_tv", exportLiveTvSettings())
-                        put("addons", exportAddons())
-                    }
-                    if (AppFeaturePolicy.pluginsEnabled) {
-                        put("plugins", exportPlugins())
-                    }
-                },
-            )
+            put(KEY_SETTINGS, snapshot(includeCredentials, includeProfileData = includeCredentials))
         }
         return json.encodeToString(JsonObject.serializer(), root)
+    }
+
+    fun snapshot(includeCredentials: Boolean, includeProfileData: Boolean): JsonObject {
+        ensureRepositoriesLoaded()
+        val profile = ProfileRepository.state.value.activeProfile
+        return buildJsonObject {
+            put("theme", exportThemeSettings())
+            put("poster_card_style", exportPayload(PosterCardStyleStorage.loadPayload()))
+            put("custom_poster", exportCustomPosterSettings())
+            put("card_depth_style", exportPayload(CardDepthStyleStorage.loadPayload()))
+            put("player", exportPlayerSettings(includeCredentials))
+            put("subtitle_auto_sync", exportAutoSyncSettings())
+            put("stream_badges", exportStreamBadgeSettings())
+            put("debrid", exportDebridSettings(includeCredentials))
+            put("tmdb", exportTmdbSettings(includeCredentials))
+            put("mdblist", exportMdbListSettings(includeCredentials))
+            put("omdb", exportOmdbSettings(includeCredentials))
+            put("meta_screen", exportPayload(MetaScreenSettingsStorage.loadPayload()))
+            put("details", exportDetailsSettings())
+            if (includeProfileData) {
+                put("continue_watching_profile", exportPayload(ContinueWatchingPreferencesStorage.loadPayload()))
+            } else {
+                put("continue_watching", exportContinueWatchingSettings())
+            }
+            put("library_display", encodeLibraryDisplaySettings(LibraryDisplaySettingsRepository.uiState.value))
+            put("home", exportHomeSettings(includeCollectionRows = includeProfileData))
+            put("general", exportGeneralSettings())
+            put("p2p", exportP2pSettings())
+            put("discord_rpc", exportDiscordSettings(includeCredentials))
+            if (includeProfileData) {
+                put("live_tv_profile", json.encodeToJsonElement(LiveTvRepository.backup()))
+                if (profile?.usesPrimaryAddons != true || profile.profileIndex == 1) put("installed_addons", exportAddons())
+                put("native_library", json.encodeToJsonElement(LibraryRepository.backupItems()))
+                put("watch_progress", json.encodeToJsonElement(WatchProgressRepository.backupEntries()))
+                put("watched_history", json.encodeToJsonElement(WatchedRepository.backupHistory()))
+            }
+            if (AppFeaturePolicy.pluginsEnabled && (profile?.usesPrimaryPlugins != true || profile.profileIndex == 1)) {
+                put("plugins", exportPlugins())
+            }
+        }
     }
 
     fun parse(content: String): SettingsConfigImport? {
@@ -214,10 +233,21 @@ internal object SettingsConfigTransfer {
         }
     }
 
-    private suspend fun importAll(settings: JsonObject): Int {
+    suspend fun importFromDrive(settings: JsonObject, checkProfile: () -> Unit): Int {
+        check(!_isImporting.value)
+        _isImporting.value = true
+        return try {
+            importAll(settings, checkProfile)
+        } finally {
+            _isImporting.value = false
+        }
+    }
+
+    private suspend fun importAll(settings: JsonObject, checkProfile: () -> Unit = {}): Int {
         ensureRepositoriesLoaded()
         var failures = 0
         suspend fun section(key: String, block: suspend (JsonElement) -> Unit) {
+            checkProfile()
             val value = settings[key] ?: return
             try {
                 block(value)
@@ -270,6 +300,10 @@ internal object SettingsConfigTransfer {
             MetaScreenSettingsRepository.onProfileChanged()
         }
         section("details") { value -> importDetailsSettings(value.jsonObject) }
+        section("continue_watching_profile") { value ->
+            ContinueWatchingPreferencesStorage.savePayload(value.payloadOrNull().orEmpty())
+            ContinueWatchingPreferencesRepository.onProfileChanged()
+        }
         section("continue_watching") { value -> importContinueWatchingSettings(value) }
         section("library_display") { value ->
             value.payloadOrNull()?.let(LibraryDisplaySettingsStorage::savePayload)
@@ -278,10 +312,21 @@ internal object SettingsConfigTransfer {
         section("general") { value -> importGeneralSettings(value.jsonObject) }
         section("p2p") { value -> importP2pSettings(value.jsonObject) }
         section("discord_rpc") { value -> importDiscordSettings(value.jsonObject) }
+        section("native_library") { LibraryRepository.restoreItems(json.decodeFromJsonElement<List<LibraryItem>>(it)) }
+        section("watched_history") { WatchedRepository.restoreHistory(json.decodeFromJsonElement<NativeWatchedHistory>(it)) }
+        section("watch_progress") { WatchProgressRepository.restoreEntries(json.decodeFromJsonElement<List<WatchProgressEntry>>(it)) }
+        section("live_tv_profile") { LiveTvRepository.restore(json.decodeFromJsonElement<LiveTvBackup>(it)) }
+        section("installed_addons") { value ->
+            val entries = (value as JsonArray).map {
+                val row = it.jsonObject
+                requireNotNull(row.string("url")) to (row.boolean("enabled") ?: true)
+            }
+            AddonRepository.restoreInstalled(entries)
+        }
         section("live_tv") { value -> importLiveTvSettings(value.jsonObject) }
         section("addons") { value -> importAddons(value as JsonArray) }
-        if (AppFeaturePolicy.pluginsEnabled) {
-            section("plugins") { value -> importPlugins(value.jsonObject) }
+        if (AppFeaturePolicy.pluginsEnabled && ProfileRepository.state.value.activeProfile?.let { it.profileIndex == 1 || !it.usesPrimaryPlugins } != false) {
+            section("plugins") { value -> importPlugins(value.jsonObject, checkProfile) }
         }
         section("home") { value -> importHomeSettings(value.jsonObject) }
         HomeRepository.applyCurrentSettings()
@@ -289,6 +334,8 @@ internal object SettingsConfigTransfer {
     }
 
     private fun ensureRepositoriesLoaded() {
+        AddonRepository.initialize()
+        if (AppFeaturePolicy.pluginsEnabled) PluginRepository.initialize()
         ThemeSettingsRepository.ensureLoaded()
         PosterCardStyleRepository.ensureLoaded()
         CustomPosterUrlRepository.ensureLoaded()
@@ -407,13 +454,14 @@ internal object SettingsConfigTransfer {
         ContinueWatchingPreferencesRepository.onProfileChanged()
     }
 
-    private fun exportHomeSettings(): JsonObject {
-        val state = HomeCatalogSettingsRepository.uiState.value
+    private fun exportHomeSettings(includeCollectionRows: Boolean): JsonObject {
         val snapshot = HomeCatalogSettingsRepository.snapshot()
+        val state = HomeCatalogSettingsRepository.uiState.value
         val catalogs = HomeCatalogSettingsRepository.exportToSyncPayload().let { payload ->
-            payload.copy(items = payload.items.filterNot { it.isCollection || it.key.startsWith(COLLECTION_KEY_PREFIX) })
+            if (includeCollectionRows) payload else payload.copy(items = payload.items.filterNot { it.isCollection || it.key.startsWith(COLLECTION_KEY_PREFIX) })
         }
         return buildJsonObject {
+            put("include_collection_rows", includeCollectionRows)
             put("hero_enabled", snapshot.heroEnabled)
             put("hero_style", snapshot.heroStyle.storageValue)
             put("hero_trailer_playback_enabled", state.heroTrailerPlaybackEnabled)
@@ -423,12 +471,17 @@ internal object SettingsConfigTransfer {
                 "hero_sources",
                 buildJsonArray {
                     snapshot.preferences
-                        .filter { (key, preference) -> preference.heroSourceEnabled && !key.startsWith(COLLECTION_KEY_PREFIX) }
+                        .filter { (key, preference) -> preference.heroSourceEnabled && (includeCollectionRows || !key.startsWith(COLLECTION_KEY_PREFIX)) }
                         .keys
                         .sorted()
                         .forEach { add(JsonPrimitive(it)) }
                 },
             )
+            put("row_placements", buildJsonObject {
+                catalogs.items.forEach { item ->
+                    snapshot.preferences[item.key]?.let { put(item.key, it.rowPlacement.storageValue) }
+                }
+            })
             put("catalogs", json.encodeToJsonElement(SyncHomeCatalogPayload.serializer(), catalogs))
         }
     }
@@ -437,7 +490,9 @@ internal object SettingsConfigTransfer {
         (payload["catalogs"] as? JsonObject)?.let { catalogsJson ->
             val catalogs = json.decodeFromJsonElement(SyncHomeCatalogPayload.serializer(), catalogsJson)
             HomeCatalogSettingsRepository.applyFromRemote(
-                catalogs.copy(items = catalogs.items.filterNot { it.isCollection || it.key.startsWith(COLLECTION_KEY_PREFIX) }),
+                if (payload.boolean("include_collection_rows") == true) catalogs else catalogs.copy(items = catalogs.items.filterNot { it.isCollection || it.key.startsWith(COLLECTION_KEY_PREFIX) }),
+                rowPlacements = (payload["row_placements"] as? JsonObject).orEmpty()
+                    .mapValues { (_, value) -> (value as? JsonPrimitive)?.contentOrNull.orEmpty() },
             )
         }
         payload.boolean("hero_enabled")?.let(HomeCatalogSettingsRepository::setHeroEnabled)
@@ -534,66 +589,6 @@ internal object SettingsConfigTransfer {
             DiscordRpcRepository.setApplicationId(settings.applicationId)
         }
         DiscordRpcRepository.setEnabled(settings.enabled)
-    }
-
-    private fun exportLiveTvSettings(): JsonObject {
-        val state = LiveTvRepository.uiState.value
-        return buildJsonObject {
-            put("navigation_enabled", state.isNavigationEnabled)
-            put("epg_auto_detect_enabled", state.isEpgAutoDetectEnabled)
-            put(
-                "playlists",
-                buildJsonArray {
-                    state.playlists.forEach { playlist ->
-                        add(
-                            buildJsonObject {
-                                put("name", playlist.name)
-                                put("type", playlist.type.name)
-                                put("source", playlist.source)
-                                put("enabled", playlist.isEnabled)
-                            },
-                        )
-                    }
-                },
-            )
-            put(
-                "epg_sources",
-                buildJsonArray {
-                    state.epgSources.forEach { source ->
-                        add(
-                            buildJsonObject {
-                                put("name", source.name)
-                                put("url", source.url)
-                                put("enabled", source.isEnabled)
-                            },
-                        )
-                    }
-                },
-            )
-            state.stalkerSettings.takeIf { it.isConfigured }?.let { stalker ->
-                put(
-                    "stalker",
-                    buildJsonObject {
-                        put("portal_url", stalker.portalUrl)
-                        put("mac_address", stalker.macAddress)
-                        put("username", stalker.username)
-                        put("password", stalker.password)
-                        put("enabled", stalker.isEnabled)
-                    },
-                )
-            }
-            state.xtreamSettings.takeIf { it.isConfigured }?.let { xtream ->
-                put(
-                    "xtream",
-                    buildJsonObject {
-                        put("server_url", xtream.serverUrl)
-                        put("username", xtream.username)
-                        put("password", xtream.password)
-                        put("enabled", xtream.isEnabled)
-                    },
-                )
-            }
-        }
     }
 
     private fun importLiveTvSettings(payload: JsonObject) {
@@ -705,10 +700,11 @@ internal object SettingsConfigTransfer {
         }
     }
 
-    private suspend fun importPlugins(payload: JsonObject) {
+    private suspend fun importPlugins(payload: JsonObject, checkProfile: () -> Unit) {
         payload.strings("repositories").map(String::trim).filter(String::isNotEmpty).distinct().forEach { url ->
             if (PluginRepository.uiState.value.repositories.none { it.manifestUrl == url }) {
-                PluginRepository.addRepository(url)
+                check(PluginRepository.addRepository(url) is com.nuvio.app.features.plugins.AddPluginRepositoryResult.Success)
+                checkProfile()
             }
         }
         (payload["scrapers"] as? JsonObject)?.forEach { (id, value) ->
