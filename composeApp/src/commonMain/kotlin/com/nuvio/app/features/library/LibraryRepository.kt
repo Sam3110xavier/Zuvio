@@ -32,6 +32,10 @@ import com.nuvio.app.features.tracking.effectiveLibrarySourceMode as resolveEffe
 import com.nuvio.app.features.tracking.providerId
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
+import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.tmdb.TmdbService
+import com.nuvio.app.features.tracking.parseTrackingExternalIds
+import com.nuvio.app.features.watched.watchedItemTypeAliases
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -421,6 +425,53 @@ object LibraryRepository {
         } else {
             localState.containsId(id)
         }
+    }
+
+    /** Upgrade restored rows using verified provider mappings; never recreate a removed row. */
+    internal suspend fun fillMissingNativeIds(profileId: Int) {
+        val token = localState.currentTokenIfLoaded(profileId) ?: return
+        val account = AuthRepository.state.value
+        val candidates = localState.snapshot().items.filter { item ->
+            (item.id.startsWith("tmdb:") && item.imdbId.isNullOrBlank()) ||
+                (item.id.startsWith("tt") && item.tmdbId == null)
+        }
+        for (batch in candidates.chunked(16)) {
+            val updates = mutableListOf<LibraryItem>()
+            for (item in batch) {
+                if (AuthRepository.state.value != account || !isActiveOperation(token)) return
+                val type = watchedItemTypeAliases(item.type).first()
+                if (type != "series" && type != "movie") continue
+                val ids = parseTrackingExternalIds(item.id)
+                val cached = MetaDetailsRepository.peek(item.type, item.id)?.toLibraryItem(0L)
+                try {
+                    val imdb = item.imdbId ?: ids.imdb ?: cached?.imdbId ?: ids.tmdb?.let {
+                        TmdbService.tmdbToImdb(it.toInt(), type)
+                    }
+                    val tmdb = item.tmdbId ?: ids.tmdb?.toInt() ?: cached?.tmdbId ?: imdb?.let {
+                        TmdbService.ensureTmdbId(it, type)?.toIntOrNull()
+                    }
+                    if (!imdb.isNullOrBlank() && tmdb != null) {
+                        updates += item.copy(imdbId = imdb, tmdbId = tmdb, mediaCategory = item.mediaCategory ?: cached?.mediaCategory)
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    // Retry on a later online visit.
+                }
+            }
+            if (AuthRepository.state.value != account || !isActiveOperation(token)) return
+            val snapshot = localState.mergeNativeIds(token, updates) ?: continue
+            persist(snapshot)
+            publish()
+            pushToServer(snapshot)
+        }
+    }
+
+    internal fun movieIdentityIds(seed: LibraryItem): Set<String> {
+        ensureLoaded()
+        val rows = localState.snapshot().items
+        val group = rows.matchingNativeRows(seed) + seed
+        return group.flatMap { it.identityKeys() }.mapTo(mutableSetOf()) { it.substringAfter(':') }
     }
 
     fun savedItem(id: String): LibraryItem? {

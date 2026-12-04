@@ -67,8 +67,11 @@ import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import com.nuvio.app.features.home.stableKey
 import com.nuvio.app.features.watched.WatchedRepository
+import com.nuvio.app.features.library.LibraryItem
 import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.library.NativeLibraryTab
+import com.nuvio.app.features.library.RepairRestoredLibraryIds
+import com.nuvio.app.features.library.nativeTitleProjection
 import com.nuvio.app.features.library.nativeLibraryKey
 import com.nuvio.app.features.library.withCompletedHistory
 import com.nuvio.app.features.library.titleHistory
@@ -97,7 +100,7 @@ fun CatalogScreen(
     target: CatalogTarget,
     onBack: () -> Unit,
     onPosterClick: ((MetaPreview) -> Unit)? = null,
-    onPosterLongClick: ((MetaPreview, ContinueWatchingItem?) -> Unit)? = null,
+    onPosterLongClick: ((MetaPreview, ContinueWatchingItem?, LibraryItem?) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val catalogState by CatalogRepository.uiState.collectAsStateWithLifecycle()
@@ -111,9 +114,12 @@ fun CatalogScreen(
     val fullyWatchedSeriesKeys by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()
     val nativeView = (target as? CatalogTarget.Library)?.nativeView
     var watchingItems = emptyMap<String, ContinueWatchingItem>()
+    var nativeItemFor: ((MetaPreview) -> LibraryItem?)? = null
     var watchedKeys = watchedUiState.watchedKeys
     val uiState = if (target is CatalogTarget.Library && nativeView != null) {
-        val library by LibraryRepository.uiState.collectAsStateWithLifecycle()
+        val stored by LibraryRepository.uiState.collectAsStateWithLifecycle()
+        if (stored.sourceMode == LibrarySourceMode.LOCAL) RepairRestoredLibraryIds(stored, networkStatusUiState.isOfflineLike)
+        val library = remember(stored) { if (stored.sourceMode == LibrarySourceMode.LOCAL) stored.nativeTitleProjection() else stored }
         val (continuingByKey, latestActivity) = rememberNativeLibraryPlayback(nativeView.tab, library.items, watchedUiState)
         if (nativeView.tab == NativeLibraryTab.WATCHING) watchingItems = continuingByKey
         val history = remember(watchedUiState.items) { watchedUiState.titleHistory() }
@@ -139,10 +145,14 @@ fun CatalogScreen(
             }
         }
         val metadata = rememberLibraryMetadata(sourceSections, nativeView.tab == NativeLibraryTab.WATCHING)
+        val hydrated = remember(sourceSections, metadata) { sourceSections.withLibraryMetadata(metadata) }
+        nativeItemFor = { preview ->
+            hydrated.asSequence().flatMap { it.items.asSequence() }.firstOrNull { it.type == preview.type && it.id == preview.id }
+        }
         val posterPattern = rememberLibraryPosterPattern()
         remember(sourceSections, metadata, nativeView, target, posterPattern, library.isLoaded, library.isLoading, library.errorMessage) {
             val projection = buildLibraryVerticalProjection(
-                sections = sourceSections.withLibraryMetadata(metadata),
+                sections = hydrated,
                 sourceMode = LibrarySourceMode.LOCAL,
                 selectedSectionKey = null,
                 selectedType = nativeView.type,
@@ -289,7 +299,7 @@ fun CatalogScreen(
                             ),
                             onClick = onPosterClick?.let { { it(item) } },
                             onLongClick = onPosterLongClick?.let { open ->
-                                { open(item, watchingItems[nativeLibraryKey(item.type, item.id)]) }
+                                { open(item, watchingItems[nativeLibraryKey(item.type, item.id)], nativeItemFor?.invoke(item)) }
                             },
                         )
                     }

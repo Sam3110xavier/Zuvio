@@ -210,7 +210,7 @@ fun LibraryScreen(
     onDownloadsClick: (() -> Unit)? = null,
     onOpenDownload: ((DownloadItem) -> Unit)? = null,
 ) {
-    val uiState by remember {
+    val storedLibrary by remember {
         LibraryRepository.ensureLoaded()
         LibraryRepository.uiState
     }.collectAsStateWithLifecycle()
@@ -246,6 +246,11 @@ fun LibraryScreen(
     val sourceMode = displaySettings.viewMode
         .takeUnless { it == LibraryViewMode.Servers && !hasServers }
         ?: LibraryViewMode.Saved
+    val uiState = remember(storedLibrary, sourceMode) {
+        if (storedLibrary.sourceMode == LibrarySourceMode.LOCAL && sourceMode == LibraryViewMode.Saved) {
+            storedLibrary.nativeTitleProjection()
+        } else storedLibrary
+    }
     var showReleaseCalendar by rememberSaveable { mutableStateOf(false) }
     val releaseCalendarCacheState by LibraryReleaseCalendarCache.state.collectAsStateWithLifecycle()
     val releaseCalendarCacheKey = remember(uiState.items) {
@@ -296,6 +301,7 @@ fun LibraryScreen(
         sourceMode = uiState.sourceMode,
     )
     val isNativeLibrary = sourceMode == LibraryViewMode.Saved && !isRemoteSource
+    if (isNativeLibrary) RepairRestoredLibraryIds(storedLibrary, networkStatusUiState.isOfflineLike)
     val nativeTab = displaySettings.nativeTab.takeIf { isNativeLibrary }
     val nativeRows = isNativeLibrary && displaySettings.layoutMode == LibraryLayoutMode.HORIZONTAL
     val playbackTab = if (nativeRows) NativeLibraryTab.WATCHING else nativeTab
@@ -2271,6 +2277,17 @@ internal fun rememberLibraryPosterPattern(): String {
     }.collectAsStateWithLifecycle()
     val libraryPosterScreens by CustomPosterUrlRepository.enabledScreens.collectAsStateWithLifecycle()
     return if (CustomPosterScreen.LIBRARY in libraryPosterScreens) libraryPosterPattern else ""
+}
+
+@Composable
+internal fun RepairRestoredLibraryIds(library: LibraryUiState, offline: Boolean) {
+    val profile by ProfileRepository.state.collectAsStateWithLifecycle()
+    val membership = remember(library.items) { library.items.mapTo(mutableSetOf()) { it.type to it.id } }
+    LaunchedEffect(profile.activeProfile, library.isLoaded, membership, offline) {
+        if (library.isLoaded && !offline && membership.isNotEmpty()) {
+            LibraryRepository.fillMissingNativeIds(ProfileRepository.activeProfileId)
+        }
+    }
 }
 
 @Composable

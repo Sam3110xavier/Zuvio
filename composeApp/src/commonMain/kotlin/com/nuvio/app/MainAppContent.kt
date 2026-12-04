@@ -136,6 +136,7 @@ import com.nuvio.app.features.library.LibraryDisplaySettingsRepository
 import com.nuvio.app.features.library.NativeLibraryStatus
 import com.nuvio.app.features.library.NativeLibraryTab
 import com.nuvio.app.features.library.titleHistory
+import com.nuvio.app.features.library.matchingNativeRows
 import com.nuvio.app.features.library.watchedRecord
 import com.nuvio.app.features.library.nativeMoveDestinations
 import com.nuvio.app.features.library.isServerItem
@@ -2129,8 +2130,11 @@ internal fun MainAppContent(
                     val isSaved = LibraryRepository.isSaved(preview.id, preview.type)
                     val watchedPreview = remember(preview, posterActionTarget.libraryItem, libraryItems, watchedUiState.items, isRemoteLibrarySource) {
                         val target = posterActionTarget.libraryItem
-                        val saved = libraryItems.firstOrNull { it.id == preview.id && it.type == preview.type }
-                        val record = if (isRemoteLibrarySource || target == null) null else (saved ?: target).watchedRecord(watchedUiState.titleHistory())
+                        val seed = target ?: preview.toLibraryItem(0L)
+                        val record = if (isRemoteLibrarySource) null else {
+                            val history = watchedUiState.titleHistory()
+                            (libraryItems.matchingNativeRows(seed) + seed).firstNotNullOfOrNull { it.watchedRecord(history) }
+                        }
                         if (record == null) preview else preview.copy(id = record.id, type = record.type)
                     }
                     val isWatched = WatchingState.isPosterWatched(
@@ -2331,7 +2335,10 @@ internal fun MainAppContent(
                                 },
                                 onSelected = {
                                     coroutineScope.launch {
-                                        WatchingActions.togglePosterWatched(watchedPreview)
+                                        WatchingActions.togglePosterWatched(
+                                            watchedPreview,
+                                            posterActionTarget.libraryItem ?: watchedPreview.toLibraryItem(0L),
+                                        )
                                     }
                                 },
                             ),

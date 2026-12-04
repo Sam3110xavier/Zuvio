@@ -41,6 +41,7 @@ data class LibraryItem(
     val savedAtEpochMs: Long,
     val nativeStatus: NativeLibraryStatus? = null,
     @Transient val playbackOrder: Int? = null,
+    @Transient val nativeAliases: Set<String> = emptySet(),
 ) : TrackingAttributedItem {
     override val trackingContentId: String
         get() = id

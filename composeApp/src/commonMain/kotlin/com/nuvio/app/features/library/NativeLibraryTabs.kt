@@ -81,11 +81,58 @@ private fun ContinueWatchingItem.toLibraryItem(): LibraryItem {
 
 private fun LibraryItem.nativeKey() = nativeLibraryKey(type, id)
 
-private fun LibraryItem.identityKeys() = listOfNotNull(
+internal fun LibraryItem.identityKeys() = nativeAliases + listOfNotNull(
     nativeKey(),
     imdbId?.let { nativeLibraryKey(type, it) },
     tmdbId?.let { nativeLibraryKey(type, "tmdb:$it") },
 )
+
+/** Connected components of verified, type-qualified identifiers. Storage rows retain their own keys. */
+internal fun Collection<LibraryItem>.nativeTitleGroups(): List<List<LibraryItem>> {
+    val rows = toList()
+    val parents = IntArray(rows.size) { it }
+    fun root(index: Int): Int {
+        var current = index
+        while (parents[current] != current) {
+            parents[current] = parents[parents[current]]
+            current = parents[current]
+        }
+        return current
+    }
+    val owner = mutableMapOf<String, Int>()
+    rows.forEachIndexed { index, item ->
+        for (key in item.identityKeys()) {
+            val previous = owner[key]
+            if (previous == null) owner[key] = index else parents[root(index)] = root(previous)
+        }
+    }
+    return rows.indices.groupBy(::root).values.map { indices -> indices.map(rows::get) }
+}
+
+internal fun Collection<LibraryItem>.matchingNativeRows(seed: LibraryItem): List<LibraryItem> =
+    (this + seed).nativeTitleGroups().first { members -> members.any { it === seed } }.dropLast(1)
+
+internal val nativeRepresentativeOrder = compareByDescending<LibraryItem> {
+    it.nativeStatus == NativeLibraryStatus.ON_HOLD || it.nativeStatus == NativeLibraryStatus.DROPPED
+}.thenByDescending { it.nativeStatus != null }
+    .thenByDescending { it.savedAtEpochMs }
+    .thenBy { it.type }
+    .thenBy { it.id }
+
+internal fun LibraryUiState.nativeTitleProjection(): LibraryUiState {
+    val groups = items.nativeTitleGroups()
+    if (groups.size == items.size) return this
+    val titles = groups.map { group ->
+        if (group.size == 1) group.single() else {
+            val ordered = group.sortedWith(nativeRepresentativeOrder)
+            ordered.reduce(LibraryItem::withMissingMetadata)
+                .copy(nativeAliases = group.flatMap { it.identityKeys() }.toSet())
+        }
+    }
+    return copy(items = titles, sections = titles.groupBy(LibraryItem::type).map { (type, entries) ->
+        LibrarySection(type, type.toLibraryDisplayTitle(), entries)
+    })
+}
 
 internal fun WatchedUiState.titleHistory() = items.asSequence()
     .filter { it.season == null && it.episode == null }

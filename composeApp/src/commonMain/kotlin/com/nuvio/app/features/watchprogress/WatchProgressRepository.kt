@@ -1273,6 +1273,19 @@ object WatchProgressRepository {
                 true
             }
         }
+        removeProgressEntries(entriesToRemove)
+    }
+
+    internal fun removeMovieProgress(ids: Set<String>, type: String) {
+        ensureLoaded()
+        val types = watchedItemTypeAliases(type)
+        val matches = currentEntries().filter { entry ->
+            matchesMovieProgress(entry.parentMetaId, entry.parentMetaType, ids, types)
+        }
+        removeProgressEntries(matches)
+    }
+
+    private fun removeProgressEntries(entriesToRemove: List<WatchProgressEntry>) {
         if (entriesToRemove.isEmpty()) return
 
         activeProgressProvider()?.let { provider ->
@@ -1685,6 +1698,7 @@ object WatchProgressRepository {
                 .filterValues { localEntry ->
                     localEntry.resolvedProgressKey() in targetKeys || entries.any { target ->
                         localEntry.parentMetaId == target.parentMetaId &&
+                            localEntry.parentMetaType.trim().lowercase() in watchedItemTypeAliases(target.parentMetaType) &&
                             localEntry.seasonNumber == target.seasonNumber &&
                             localEntry.episodeNumber == target.episodeNumber
                     }
@@ -1907,3 +1921,7 @@ private fun WatchProgressEntry.isLiveTvEntry(): Boolean =
         providerName?.equals("Live TV", ignoreCase = true) == true ||
         providerAddonId?.equals("live-tv", ignoreCase = true) == true
 
+
+
+internal fun matchesMovieProgress(parentId: String, parentType: String, ids: Set<String>, types: Set<String>): Boolean =
+    parentId.trim() in ids && parentType.trim().lowercase() in types

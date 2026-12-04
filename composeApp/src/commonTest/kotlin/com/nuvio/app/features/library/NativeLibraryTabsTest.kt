@@ -4,6 +4,7 @@ import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import com.nuvio.app.features.watched.WatchedItem
 import com.nuvio.app.features.watched.WatchedUiState
 import com.nuvio.app.features.watched.watchedItemKey
+import com.nuvio.app.features.watchprogress.matchesMovieProgress
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -181,6 +182,32 @@ class NativeLibraryTabsTest {
         assertEquals(emptyList(), view.entries)
         assertEquals(listOf(LibraryFilterOption("Drama", 0)), view.availableGenres)
         assertEquals(listOf(LibraryFilterOption("2020", 0)), view.availableYears)
+    }
+
+    @Test
+    fun `saved aliases keep one status through restore watch and unwatch`() {
+        val held = title("tmdb:42", NativeLibraryStatus.ON_HOLD).copy(imdbId = "tt123")
+        val other = title("tt123")
+        val differentType = other.copy(type = "series")
+        val saved = listOf(held, other, differentType)
+        for (order in listOf(saved, saved.reversed())) {
+            val view = LibraryUiState(items = order).nativeTitleProjection()
+            val movie = view.items.single { it.type == "movie" }
+            assertEquals(held.id, movie.id)
+            assertEquals(2, view.items.size)
+            val continuing = mapOf(nativeLibraryKey(movie.type, movie.id) to progress(other.id))
+            fun rows(watched: Boolean) = buildNativeLibraryRows(view.sections, continuing, emptyMap()) {
+                watched && it.type == "movie"
+            }.associate { it.type to it.items.map(LibraryItem::id) }
+            assertEquals(listOf(held.id), rows(false)[NativeLibraryTab.ON_HOLD.rowKey])
+            assertEquals(null, rows(false)[NativeLibraryTab.WATCHING.rowKey])
+            assertEquals(listOf(held.id), rows(true)[NativeLibraryTab.COMPLETED.rowKey])
+            assertEquals(null, rows(true)[NativeLibraryTab.ON_HOLD.rowKey])
+            val ids = movie.identityKeys().map { it.substringAfter(':') }.toSet()
+            assertEquals(true, matchesMovieProgress("tt123", "film", ids, setOf("movie", "film")))
+            assertEquals(false, matchesMovieProgress("tt123", "series", ids, setOf("movie", "film")))
+            assertEquals(false, matchesMovieProgress("tt999", "movie", ids, setOf("movie", "film")))
+        }
     }
 
     private fun title(id: String, status: NativeLibraryStatus? = null) =
