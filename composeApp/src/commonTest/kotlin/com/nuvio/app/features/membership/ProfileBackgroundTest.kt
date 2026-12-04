@@ -6,24 +6,74 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class ProfileBackgroundTest {
-    @Test
-    fun backgroundDoesNotRenderWithoutEntitlement() {
-        val profile = NuvioProfile(profileBackgroundId = "aurora")
+    private val noEntitlements = CosmeticEntitlements.None
+    private val backgroundEntitlements = CosmeticEntitlements(
+        setOf(CosmeticEntitlement.PROFILE_BACKGROUNDS),
+    )
 
-        assertNull(resolveProfileBackground(profile, CosmeticEntitlements.None))
+    @Test
+    fun customBackgroundResolvesWithoutSupporterEntitlement() {
+        val profile = NuvioProfile(
+            profileBackgroundUrl = "https://example.com/background.png",
+        )
+        assertEquals(
+            ProfileBackgroundSelection.Custom("https://example.com/background.png"),
+            resolveProfileBackground(profile, noEntitlements),
+        )
     }
 
     @Test
-    fun customBackgroundTakesPriorityWhenEntitled() {
+    fun catalogBackgroundDoesNotResolveWithoutSupporterEntitlement() {
+        val profile = NuvioProfile(profileBackgroundId = "aurora")
+        assertNull(resolveProfileBackground(profile, noEntitlements))
+    }
+
+    @Test
+    fun catalogBackgroundResolvesWithSupporterEntitlement() {
+        val profile = NuvioProfile(profileBackgroundId = "aurora")
+        assertEquals(
+            ProfileBackgroundSelection.Catalog("aurora"),
+            resolveProfileBackground(profile, backgroundEntitlements),
+        )
+    }
+
+    @Test
+    fun customBackgroundTakesPriorityOverCatalogBackground() {
         val profile = NuvioProfile(
             profileBackgroundId = "aurora",
             profileBackgroundUrl = "https://example.com/background.png",
         )
-        val entitlements = CosmeticEntitlements(setOf(CosmeticEntitlement.PROFILE_BACKGROUNDS))
-
         assertEquals(
             ProfileBackgroundSelection.Custom("https://example.com/background.png"),
-            resolveProfileBackground(profile, entitlements),
+            resolveProfileBackground(profile, noEntitlements),
         )
+    }
+
+    @Test
+    fun blankCustomBackgroundFallsBackToEntitledCatalogBackground() {
+        val profile = NuvioProfile(
+            profileBackgroundId = "aurora",
+            profileBackgroundUrl = "  ",
+        )
+        assertEquals(
+            ProfileBackgroundSelection.Catalog("aurora"),
+            resolveProfileBackground(profile, backgroundEntitlements),
+        )
+    }
+
+    @Test
+    fun customBackgroundUrlIsTrimmed() {
+        val profile = NuvioProfile(
+            profileBackgroundUrl = "  https://example.com/background.png  ",
+        )
+        assertEquals(
+            ProfileBackgroundSelection.Custom("https://example.com/background.png"),
+            resolveProfileBackground(profile, noEntitlements),
+        )
+    }
+
+    @Test
+    fun noBackgroundSelectionReturnsNull() {
+        assertNull(resolveProfileBackground(NuvioProfile(), noEntitlements))
     }
 }

@@ -1,25 +1,8 @@
 package com.nuvio.app.features.membership
 
-import co.touchlab.kermit.Logger
-import com.nuvio.app.core.auth.AuthRepository
-import com.nuvio.app.core.auth.AuthState
-import com.nuvio.app.core.time.EpisodeReleaseDatePlatform
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
-
-private const val VerificationIntervalMs = 15L * 60L * 1_000L
-private val RetryDelaysMs = listOf(1_000L, 2_000L, 4_000L)
 
 object MemberAccessRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -33,35 +16,15 @@ object MemberAccessRepository {
     private var started = false
     private var verifiedUserId: String? = null
     private var verifiedAtMs = 0L
+    val access: StateFlow<MemberAccess> = MutableStateFlow(MemberAccess.ZuvioSupporter).asStateFlow()
 
     fun ensureStarted() {
-        if (started) return
-        started = true
-        hydrateCachedAccess()
-        scope.launch {
-            combine(AuthRepository.state, refreshGeneration) { auth, _ -> auth }
-                .collectLatest(::loadAccess)
-        }
-        scope.launch {
-            while (true) {
-                delay(VerificationIntervalMs)
-                refreshIfStale()
-            }
-        }
+        ProfileBackgroundRepository.ensureLoaded()
     }
 
-    fun refresh() {
-        ensureStarted()
-        refreshGeneration.value += 1L
-    }
+    fun refresh() = ensureStarted()
 
-    fun refreshIfStale() {
-        ensureStarted()
-        val auth = AuthRepository.state.value as? AuthState.Authenticated ?: return
-        if (auth.isAnonymous) return
-        val now = EpisodeReleaseDatePlatform.nowEpochMs()
-        if (verifiedUserId != auth.userId || now - verifiedAtMs >= VerificationIntervalMs) refresh()
-    }
+    fun refreshIfStale() = ensureStarted()
 
     fun clearLocalState() {
         _access.value = MemberAccess.None
@@ -163,11 +126,7 @@ object MemberAccessRepository {
         )
         return remote
     }
+        MemberAssetStorage.clearAccess()
+        ProfileBackgroundRepository.invalidate()
+    }
 }
-
-@Serializable
-private data class StoredMemberAccess(
-    val userId: String,
-    val tier: String? = null,
-    val entitlements: Set<String> = emptySet(),
-)
