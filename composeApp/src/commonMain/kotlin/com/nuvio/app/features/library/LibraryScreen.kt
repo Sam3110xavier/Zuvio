@@ -2303,7 +2303,7 @@ internal fun rememberLibraryMetadata(
         metadata = metadata.filterKeys { it in requests }
         val missing = requests.filter { (key, needsGenres) ->
             val known = metadata[key]
-            known == null || (needsGenres && known.genres.isEmpty())
+            known == null || known.releaseInfo.isNullOrBlank() || (needsGenres && known.genres.isEmpty())
         }
         missing.entries.chunked(4).forEach { chunk ->
             val resolved = coroutineScope {
@@ -2326,8 +2326,13 @@ private suspend fun loadLibraryMetadata(type: String, id: String, needsGenres: B
         if (cached != null && !cached.releaseInfo.isNullOrBlank() && (!needsGenres || cached.genres.isNotEmpty())) {
             cached
         } else {
-            val fetched = MetaDetailsRepository.fetch(type, id, useCache = cached == null)?.toLibraryItem(0L) ?: return cached
-            cached?.withMissingMetadata(fetched) ?: fetched
+            repeat(3) { attempt ->
+                if (attempt > 0) delay(1_000L * attempt)
+                val fetched = MetaDetailsRepository.fetch(type, id, useCache = cached == null && attempt == 0)?.toLibraryItem(0L)
+                if (fetched != null) cached = cached?.withMissingMetadata(fetched) ?: fetched
+                if (!cached?.releaseInfo.isNullOrBlank()) return cached
+            }
+            cached
         }
     } catch (error: CancellationException) {
         throw error
