@@ -449,6 +449,7 @@ internal fun SimklPlaybackSession.toWatchProgressEntry(
         parentMetaType = if (isMovie) "movie" else "series",
         videoId = videoId,
         title = media.title?.takeIf(String::isNotBlank) ?: parentId,
+        titleReleaseInfo = media.year?.toString(),
         poster = simklPosterUrl(media.poster),
         seasonNumber = season,
         episodeNumber = episodeNumber,

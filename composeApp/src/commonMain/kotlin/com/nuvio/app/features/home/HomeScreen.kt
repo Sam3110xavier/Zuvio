@@ -1956,6 +1956,7 @@ private fun saveContinueWatchingSnapshots(
             contentId = contentId,
             contentType = item.parentMetaType,
             name = item.title,
+            titleReleaseInfo = item.titleReleaseInfo,
             poster = item.poster,
             backdrop = item.background,
             logo = item.logo,
@@ -2009,6 +2010,7 @@ internal fun buildHomeInProgressCacheSnapshot(
             contentId = entry.parentMetaId,
             contentType = entry.contentType,
             name = item.title,
+            titleReleaseInfo = item.titleReleaseInfo,
             poster = item.poster,
             backdrop = item.background,
             logo = item.logo,
@@ -2034,6 +2036,7 @@ internal fun CompletedSeriesCandidate.toContinueWatchingSeed(meta: com.nuvio.app
         parentMetaType = content.type,
         videoId = "${content.id}:${seasonNumber}:${episodeNumber}",
         title = meta.name,
+        titleReleaseInfo = meta.releaseInfo,
         logo = meta.logo,
         poster = meta.poster,
         background = meta.background,
@@ -2068,6 +2071,7 @@ private fun CachedNextUpItem.toContinueWatchingItem(
         parentMetaType = contentType,
         videoId = videoId,
         title = name,
+        titleReleaseInfo = titleReleaseInfo,
         subtitle = buildContinueWatchingEpisodeSubtitle(
             seasonNumber = season,
             episodeNumber = episode,
@@ -2115,6 +2119,7 @@ private fun CachedInProgressItem.toContinueWatchingItem(): ContinueWatchingItem 
         parentMetaType = contentType,
         videoId = videoId,
         title = name,
+        titleReleaseInfo = titleReleaseInfo,
         subtitle = buildContinueWatchingEpisodeSubtitle(
             seasonNumber = season,
             episodeNumber = episode,
@@ -2172,6 +2177,7 @@ private fun ContinueWatchingItem.withFallbackMetadata(
         episodeThumbnail = episodeThumbnail.orNonBlank(fallback?.episodeThumbnail),
         pauseDescription = pauseDescription.orNonBlank(fallback?.pauseDescription),
         released = released.orNonBlank(fallback?.released),
+        titleReleaseInfo = titleReleaseInfo.orNonBlank(fallback?.titleReleaseInfo),
     )
 }
 

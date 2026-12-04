@@ -238,7 +238,10 @@ object MetaDetailsRepository {
         return true
     }
 
-    fun peek(type: String, id: String): MetaDetails? {
+    fun peek(type: String, id: String): MetaDetails? =
+        peekInMemory(type, id) ?: OfflineMetadataRepository.getSavedMetaDetails(id)?.withUnreleasedFilter()
+
+    internal fun peekInMemory(type: String, id: String): MetaDetails? {
         val requestKey = "$type:$id"
         val currentMeta = _uiState.value.meta?.takeIf { it.type == type && it.id == id }
         if (currentMeta != null) return currentMeta
@@ -254,7 +257,7 @@ object MetaDetailsRepository {
             return cachedMeta.withUnreleasedFilter()
         }
 
-        return OfflineMetadataRepository.getSavedMetaDetails(id)?.withUnreleasedFilter()
+        return null
     }
 
     suspend fun withPreferredMoreLikeThis(

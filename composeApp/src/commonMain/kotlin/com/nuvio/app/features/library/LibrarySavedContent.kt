@@ -231,7 +231,7 @@ private fun FacetSlot(fillWidth: Boolean, content: @Composable () -> Unit) {
 internal fun LazyListScope.libraryVerticalContent(
     projection: LibraryVerticalProjection,
     columns: Int,
-    releaseInfoFor: (LibraryItem) -> String,
+    releaseInfoFor: (LibraryItem) -> String?,
     watchedKeys: Set<String>,
     fullyWatchedSeriesKeys: Set<String>,
     posterPattern: String,
@@ -406,7 +406,7 @@ private fun List<LibraryVerticalEntry>.findEntry(preview: MetaPreview): LibraryV
 
 /** The poster preview for [this] item, with its release info and the user's custom poster pattern. */
 internal fun LibraryItem.toPosterPreview(
-    releaseInfoFor: (LibraryItem) -> String,
+    releaseInfoFor: (LibraryItem) -> String?,
     posterPattern: String,
 ): MetaPreview = toMetaPreview()
     .copy(releaseInfo = releaseInfoFor(this))

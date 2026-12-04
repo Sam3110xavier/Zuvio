@@ -147,11 +147,22 @@ internal fun WatchedUiState.nativeWatchedKeys(saved: List<LibraryItem>, history:
     }
 
 internal fun List<LibrarySection>.withCompletedHistory(history: Map<String, WatchedItem>): List<LibrarySection> {
-    val known = flatMap { it.items }.flatMap { it.identityKeys() }.toMutableSet()
+    if (history.isEmpty()) return this
+    val known = mutableSetOf<String>()
+    val savedSections = map { section ->
+        section.copy(items = section.items.map { item ->
+            val keys = item.identityKeys()
+            known.addAll(keys)
+            val release = if (item.releaseInfo.isNullOrBlank()) keys.firstNotNullOfOrNull { key ->
+                history[key]?.releaseInfo?.takeIf(String::isNotBlank)
+            } else null
+            if (release == null) item else item.copy(releaseInfo = release)
+        })
+    }
     val additional = history.values.filter { known.add(nativeLibraryKey(it.type, it.id)) }
         .groupBy(WatchedItem::type)
-    if (additional.isEmpty()) return this
-    val sections = associateByTo(linkedMapOf(), LibrarySection::type)
+    if (additional.isEmpty()) return savedSections
+    val sections = savedSections.associateByTo(linkedMapOf(), LibrarySection::type)
     for ((type, records) in additional) {
         val items = records.map { record ->
             LibraryItem(
@@ -227,7 +238,10 @@ internal fun buildNativeLibrarySections(
             if (resolveNativeLibraryTab(item, continueWatching, latestActivity, isWatched) != tab) {
                 null
             } else {
-                item.copy(playbackOrder = index)
+                item.copy(
+                    playbackOrder = index,
+                    releaseInfo = item.releaseInfo?.takeIf(String::isNotBlank) ?: progress.titleReleaseInfo,
+                )
             }
         }.groupBy(LibraryItem::type).map { (type, items) ->
             LibrarySection(type, type.toLibraryDisplayTitle(), items)

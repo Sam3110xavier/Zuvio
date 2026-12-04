@@ -148,16 +148,30 @@ class NativeLibraryTabsTest {
     @Test
     fun `Completed deduplicates saved aliases and includes unsaved title markers only`() {
         val saved = title("tmdb:42").copy(type = "series", imdbId = "tt1234567")
-        val marker = WatchedItem("tt1234567", "tv", "Series", markedAtEpochMs = 80L)
+        val marker = WatchedItem("tt1234567", "tv", "Series", releaseInfo = "2014", markedAtEpochMs = 80L)
         val movie = marker.copy(type = "movie", name = "Film")
         val episode = marker.copy(id = "other", season = 1, episode = 2)
         val watched = WatchedUiState(items = listOf(marker, movie, episode))
         val history = watched.titleHistory()
         val sections = listOf(LibrarySection("series", "Series", listOf(saved))).withCompletedHistory(history)
         assertEquals(listOf(saved.id, movie.id), sections.flatMap { it.items }.map { it.id })
+        assertEquals("2014", sections.first().items.single().releaseInfo)
         assertEquals(marker, saved.watchedRecord(history))
         assertEquals(true, watchedItemKey("series", saved.id) in watched.nativeWatchedKeys(listOf(saved), history))
         assertEquals(movie.markedAtEpochMs, sections.last().items.single().savedAtEpochMs)
+    }
+
+    @Test
+    fun `Watching uses the parent release before hydration and prefers a saved year`() {
+        val progress = progress("show").copy(parentMetaType = "series", released = "2025-06-01", titleReleaseInfo = "2016")
+        fun release(saved: List<LibraryItem>) = buildNativeLibrarySections(
+            listOf(LibrarySection("series", "Series", saved)), NativeLibraryTab.WATCHING,
+            mapOf(progress.libraryKey() to progress),
+        ) { false }.single().items.single().releaseInfo
+        val title = title("show").copy(type = "series")
+        assertEquals("2016", release(emptyList()))
+        assertEquals("2016", release(listOf(title)))
+        assertEquals("2016–2020", release(listOf(title.copy(releaseInfo = "2016–2020"))))
     }
 
     @Test

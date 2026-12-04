@@ -87,6 +87,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -413,9 +414,10 @@ fun LibraryScreen(
     }
     val hasRowFilters = verticalProjection.selectedType != null || verticalProjection.selectedGenre != null ||
         verticalProjection.selectedYear != null || (!isNativeLibrary && libraryWatchedFilter != LibraryWatchedFilter.ALL)
-    val releaseInfoFor = remember(metadata, unknownReleaseLabel) {
+    val releaseInfoFor = remember(metadata, unknownReleaseLabel, isNativeLibrary) {
         { item: LibraryItem ->
-            resolveReleaseInfoForDisplay(
+            if (isNativeLibrary) item.releaseInfo?.takeIf(String::isNotBlank)
+            else resolveReleaseInfoForDisplay(
                 stored = item.releaseInfo,
                 hydrated = metadata[item.type to item.id]?.releaseInfo,
                 fallback = unknownReleaseLabel,
@@ -2202,7 +2204,7 @@ private fun LibraryCalendarGlyph(
 
 private fun LazyListScope.librarySections(
     displaySections: List<LibraryDisplaySection>,
-    releaseInfoFor: (LibraryItem) -> String,
+    releaseInfoFor: (LibraryItem) -> String?,
     watchedKeys: Set<String>,
     fullyWatchedSeriesKeys: Set<String>,
     sortOption: LibrarySortOption,
@@ -2314,7 +2316,14 @@ internal fun rememberLibraryMetadata(
             }
         }
     }
-    var metadata by remember(profileId, addonSignature) { mutableStateOf(emptyMap<Pair<String, String>, LibraryItem>()) }
+    val cachedMetadata = remember(profileId, addonSignature, requests) {
+        buildMap {
+            for ((type, id) in requests.keys) {
+                MetaDetailsRepository.peekInMemory(type, id)?.let { put(type to id, it.toLibraryItem(0L)) }
+            }
+        }
+    }
+    val resolved = remember(profileId, addonSignature) { mutableStateMapOf<Pair<String, String>, LibraryItem>() }
     val loaded = remember(profileId, addonSignature) { mutableMapOf<Pair<String, String>, Boolean>() }
     LaunchedEffect(profileId, addonSignature, requests, network.isOfflineLike, network.isOnline) {
         val missing = requests.filter { (key, full) -> loaded[key]?.let { it || !full } != true }.toMutableMap()
@@ -2322,33 +2331,32 @@ internal fun rememberLibraryMetadata(
             if (missing.isEmpty()) return@LaunchedEffect
             if (attempt > 0) delay(1_000L * attempt)
             for (chunk in missing.toList().chunked(4)) {
-                val resolved = coroutineScope {
-                    chunk.map { (key, full) ->
-                        async {
-                            val (type, id) = key
-                            val cached = MetaDetailsRepository.peek(type, id)?.toLibraryItem(0L)
-                            val refresh = cached == null || cached.releaseInfo.isNullOrBlank() || (full && cached.needsPosterMetadata())
-                            val fetched = if (!refresh || network.isOfflineLike) null else try {
-                                MetaDetailsRepository.fetch(type, id, useCache = cached == null)?.toLibraryItem(0L)
-                            } catch (error: CancellationException) {
-                                throw error
-                            } catch (_: Exception) {
-                                null
-                            }
-                            val item = if (cached != null && fetched != null) cached.withMissingMetadata(fetched) else fetched ?: cached
-                            Triple(key, item, !refresh || (fetched != null && !item?.releaseInfo.isNullOrBlank()))
+                coroutineScope {
+                    for ((key, full) in chunk) launch {
+                        val (type, id) = key
+                        val cached = resolved[key] ?: cachedMetadata[key] ?: MetaDetailsRepository.peek(type, id)?.toLibraryItem(0L)
+                        if (cached != null) resolved[key] = cached
+                        val refresh = cached == null || cached.releaseInfo.isNullOrBlank() || (full && cached.needsPosterMetadata())
+                        val fetched = if (!refresh || network.isOfflineLike) null else try {
+                            MetaDetailsRepository.fetch(type, id, useCache = cached == null)?.toLibraryItem(0L)
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (_: Exception) {
+                            null
                         }
-                    }.awaitAll()
-                }
-                metadata += resolved.mapNotNull { (key, item, _) -> item?.let { key to it } }
-                for ((key, _, success) in resolved) {
-                    if (success) loaded[key] = missing.remove(key) == true
+                        if (fetched != null) resolved[key] = cached?.withMissingMetadata(fetched) ?: fetched
+                        if (!refresh || (fetched != null && !resolved[key]?.releaseInfo.isNullOrBlank())) {
+                            loaded[key] = full
+                            missing.remove(key)
+                        }
+                    }
                 }
             }
             if (network.isOfflineLike) return@LaunchedEffect
         }
     }
-    return metadata
+    val fetchedMetadata = resolved.toMap()
+    return remember(cachedMetadata, fetchedMetadata) { cachedMetadata + fetchedMetadata }
 }
 
 private fun LibraryItem.needsPosterMetadata(): Boolean =

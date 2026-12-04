@@ -176,6 +176,7 @@ object WatchingActions {
             id = entry.parentMetaId,
             type = entry.parentMetaType,
             name = entry.title,
+            releaseInfo = entry.titleReleaseInfo,
             poster = entry.poster,
             season = entry.seasonNumber,
             episode = entry.episodeNumber,
@@ -198,7 +199,10 @@ object WatchingActions {
 
     fun markContinueWatchingWatched(item: ContinueWatchingItem) {
         if (!item.canMarkWatched()) return
-        val watched = item.toWatchedItem()
+        val watched = item.toWatchedItem().let { marker ->
+            if (!marker.releaseInfo.isNullOrBlank()) marker
+            else marker.copy(releaseInfo = MetaDetailsRepository.peek(item.parentMetaType, item.parentMetaId)?.releaseInfo)
+        }
         if (!item.parentMetaType.isSeriesLikeType()) {
             val ids = movieIds(LibraryItem(watched.id, watched.type, watched.name, savedAtEpochMs = 0L))
             if (ids.none { WatchedRepository.isWatched(it, watched.type) }) WatchedRepository.markWatched(watched)
@@ -257,6 +261,7 @@ internal fun ContinueWatchingItem.toWatchedItem(markedAtEpochMs: Long = 0L): Wat
     WatchedItem(
         id = parentMetaId,
         type = parentMetaType,
+        releaseInfo = titleReleaseInfo,
         name = episodeTitle?.takeIf { it.isNotBlank() } ?: title,
         poster = episodeThumbnail ?: background ?: poster,
         season = seasonNumber,
