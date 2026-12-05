@@ -97,6 +97,7 @@ internal val PlayerScreenRuntime.playbackSession: WatchProgressPlaybackSession
             fallbackVideoId = activeVideoId,
         ),
         title = title,
+        titleReleaseInfo = playerMeta?.releaseInfo,
         logo = logo,
         poster = poster,
         background = background,

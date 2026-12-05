@@ -444,6 +444,7 @@ class HomeScreenTest {
             lastWatched = 30L,
             progressPercent = 50f,
             progressKey = "opaque-progress-key",
+            titleReleaseInfo = "2013",
         )
 
         val snapshot = buildHomeInProgressCacheSnapshot(
@@ -454,6 +455,7 @@ class HomeScreenTest {
         val restored = Json.decodeFromString(CachedInProgressItem.serializer(), encoded)
 
         assertEquals("Cached Show", restored.name)
+        assertEquals("2013", restored.titleReleaseInfo)
         assertEquals("https://example.test/poster.jpg", restored.poster)
         assertEquals("https://example.test/backdrop.jpg", restored.backdrop)
         assertEquals("https://example.test/logo.png", restored.logo)

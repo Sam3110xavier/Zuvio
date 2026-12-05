@@ -1256,6 +1256,7 @@ object TraktProgressRepository {
 
             entry.copy(
                 title = entry.title.takeIf { it.isNotBlank() } ?: meta.name,
+                titleReleaseInfo = entry.titleReleaseInfo ?: meta.releaseInfo,
                 logo = entry.logo?.takeIf(String::isNotBlank) ?: meta.logo,
                 poster = entry.poster?.takeIf(String::isNotBlank) ?: meta.poster,
                 background = entry.background?.takeIf(String::isNotBlank) ?: meta.background,
@@ -1283,6 +1284,7 @@ object TraktProgressRepository {
             parentMetaType = "movie",
             videoId = parentMetaId,
             title = movie.title ?: parentMetaId,
+            titleReleaseInfo = movie.year?.toString(),
             lastPositionMs = 0L,
             durationMs = 0L,
             lastUpdatedEpochMs = rankedTimestamp(item.pausedAt, fallbackIndex),
@@ -1315,6 +1317,7 @@ object TraktProgressRepository {
                 fallbackVideoId = episode.ids?.trakt?.let { "trakt:$it" },
             ),
             title = show.title ?: parentMetaId,
+            titleReleaseInfo = show.year?.toString(),
             seasonNumber = season,
             episodeNumber = number,
             episodeTitle = episode.title,
@@ -1347,6 +1350,7 @@ object TraktProgressRepository {
                 fallbackVideoId = episode.ids?.trakt?.let { "trakt:$it" },
             ),
             title = show.title ?: parentMetaId,
+            titleReleaseInfo = show.year?.toString(),
             seasonNumber = season,
             episodeNumber = number,
             episodeTitle = episode.title,
@@ -1370,6 +1374,7 @@ object TraktProgressRepository {
             parentMetaType = "movie",
             videoId = parentMetaId,
             title = movie.title ?: parentMetaId,
+            titleReleaseInfo = movie.year?.toString(),
             lastPositionMs = 1L,
             durationMs = 1L,
             lastUpdatedEpochMs = rankedTimestamp(item.watchedAt, fallbackIndex),
@@ -1434,6 +1439,7 @@ object TraktProgressRepository {
                 fallbackVideoId = null,
             ),
             title = show.title ?: parentMetaId,
+            titleReleaseInfo = show.year?.toString(),
             seasonNumber = completedEpisode.season,
             episodeNumber = completedEpisode.episode,
             episodeTitle = null,
@@ -1655,6 +1661,7 @@ private data class TraktWatchedShowEpisodeSeed(
 
 @Serializable
 private data class TraktMedia(
+    @SerialName("year") val year: Int? = null,
     @SerialName("title") val title: String? = null,
     @SerialName("ids") val ids: TraktExternalIds? = null,
 )

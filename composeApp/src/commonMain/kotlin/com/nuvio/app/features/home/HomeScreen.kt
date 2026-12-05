@@ -90,6 +90,7 @@ import com.nuvio.app.features.watchprogress.shouldUseAsCompletedSeedForContinueW
 import com.nuvio.app.features.watchprogress.WatchProgressClock
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
+import com.nuvio.app.features.watchprogress.WatchProgressUiState
 import com.nuvio.app.features.watchprogress.WatchProgressSourceCoordinator
 import com.nuvio.app.features.watchprogress.buildContinueWatchingEpisodeSubtitle
 import com.nuvio.app.features.watchprogress.continueWatchingEntries
@@ -101,6 +102,7 @@ import com.nuvio.app.features.watching.application.WatchingState
 import com.nuvio.app.features.watching.domain.WatchingContentRef
 import com.nuvio.app.features.watching.domain.isReleasedBy
 import com.nuvio.app.features.collection.CollectionRepository
+import com.nuvio.app.features.collection.MERGE_ROW_FOLDER_ID
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.home.components.HomeCollectionRowSection
 import kotlinx.coroutines.Dispatchers
@@ -124,102 +126,64 @@ import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-fun HomeScreen(
-    modifier: Modifier = Modifier,
-    animateCollectionGifs: Boolean = true,
-    scrollToTopRequests: Flow<Unit> = emptyFlow(),
-    onCatalogClick: ((HomeCatalogSection) -> Unit)? = null,
-    onPosterClick: ((MetaPreview) -> Unit)? = null,
-    onPosterLongClick: ((MetaPreview) -> Unit)? = null,
-    onContinueWatchingClick: ((ContinueWatchingItem) -> Unit)? = null,
-    onContinueWatchingLongPress: ((ContinueWatchingItem) -> Unit)? = null,
-    continueWatchingDisintegrationRequest: DisintegrationRequest<String>? = null,
-    onFolderClick: ((collectionId: String, folderId: String) -> Unit)? = null,
-    onFirstCatalogRendered: (() -> Unit)? = null,
-) {
+internal fun rememberLibraryContinueWatchingItems(watched: WatchedUiState): Pair<List<ContinueWatchingItem>, WatchProgressUiState> {
     LaunchedEffect(Unit) {
         AddonRepository.initialize()
-        CollectionRepository.initialize()
         ContinueWatchingPreferencesRepository.ensureLoaded()
-        WatchedRepository.ensureLoaded()
-        WatchProgressRepository.ensureLoaded()
         val authState = AuthRepository.state.value
         if (authState !is AuthState.Authenticated || authState.isAnonymous) {
             WatchProgressSourceCoordinator.ensureStarted()
         }
     }
-
-    val addonSignals by AddonRepository.uiState.collectMappedAsState { state ->
+    val addons by AddonRepository.uiState.collectMappedAsState { state ->
         state.addons.enabledAddons().toHomeAddonSignals()
     }
-    val homeUiState by HomeRepository.uiState.collectAsStateWithLifecycle()
-    HomeHeroMetaLoadEffect(homeUiState.heroItems)
-    val homeSettingsUiState by remember {
-        HomeCatalogSettingsRepository.snapshot()
-        HomeCatalogSettingsRepository.uiState
+    val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
+    val progress by remember {
+        WatchProgressRepository.ensureLoaded()
+        WatchProgressRepository.uiState
     }.collectAsStateWithLifecycle()
-    val homeListState = rememberLazyListState()
-    val continueWatchingListState = rememberLazyListState()
-    val upcomingListState = rememberLazyListState()
-    ScreenActivityEffect(homeListState, continueWatchingListState, upcomingListState) { active ->
-        if (!active) {
-            homeListState.stopScroll(MutatePriority.PreventUserInput)
-            continueWatchingListState.stopScroll(MutatePriority.PreventUserInput)
-            upcomingListState.stopScroll(MutatePriority.PreventUserInput)
-        }
-    }
-    val collections by CollectionRepository.collections.collectAsStateWithLifecycle()
-    val continueWatchingPreferences by ContinueWatchingPreferencesRepository.uiState.collectAsStateWithLifecycle()
-    val watchedUiState by WatchedRepository.uiState.collectAsStateWithLifecycle()
-    val fullyWatchedSeriesKeys by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()
-    val watchProgressUiState by WatchProgressRepository.uiState.collectAsStateWithLifecycle()
-    val effectiveWatchProgressSource = watchProgressUiState.source
-    val cloudLibraryUiState by CloudLibraryRepository.uiState.collectAsStateWithLifecycle()
-    val networkStatusUiState by NetworkStatusRepository.uiState.collectAsStateWithLifecycle()
-    val trackingSettingsUiState by remember {
+    val preferences by ContinueWatchingPreferencesRepository.uiState.collectAsStateWithLifecycle()
+    val trackingSettings by remember {
         TrackingSettingsRepository.ensureLoaded()
         TrackingSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
-    var observedOfflineState by remember { mutableStateOf(false) }
+    val network by NetworkStatusRepository.uiState.collectAsStateWithLifecycle()
+    val continuing = rememberContinueWatchingItems(
+        activeProfileId = profileState.activeProfile?.profileIndex ?: 1,
+        watchProgressUiState = progress,
+        watchedUiState = watched,
+        continueWatchingPreferences = preferences,
+        continueWatchingDaysCap = trackingSettings.continueWatchingDaysCap,
+        networkCondition = network.condition,
+        metaProviderKey = addons.metaProviderKey,
+        metaProviderReadinessKey = addons.metaProviderReadinessKey,
+    ).first
+    return continuing to progress
+}
 
-    ScreenActivityEffect(scrollToTopRequests) { active ->
-        if (!active) return@ScreenActivityEffect
-        scrollToTopRequests.collect {
-            homeListState.animateScrollToItem(0)
-        }
-    }
-
-    ScreenActivityEffect(networkStatusUiState.condition) { active ->
-        if (!active) return@ScreenActivityEffect
-        when (networkStatusUiState.condition) {
-            NetworkCondition.NoInternet,
-            NetworkCondition.ServersUnreachable,
-            -> {
-                observedOfflineState = true
-            }
-
-            NetworkCondition.Online -> {
-                if (observedOfflineState) {
-                    observedOfflineState = false
-                    HomeRepository.refresh(AddonRepository.uiState.value.addons.enabledAddons(), force = true)
-                }
-            }
-
-            NetworkCondition.Unknown,
-            NetworkCondition.Checking,
-            -> Unit
-        }
-    }
-
+@Composable
+private fun rememberContinueWatchingItems(
+    activeProfileId: Int,
+    watchProgressUiState: WatchProgressUiState,
+    watchedUiState: WatchedUiState,
+    continueWatchingPreferences: ContinueWatchingPreferencesUiState,
+    continueWatchingDaysCap: Int,
+    networkCondition: NetworkCondition,
+    metaProviderKey: List<String>,
+    metaProviderReadinessKey: String,
+): Pair<List<ContinueWatchingItem>, List<ContinueWatchingItem>> {
+    val effectiveWatchProgressSource = watchProgressUiState.source
+    val cloudLibraryUiState by CloudLibraryRepository.uiState.collectAsStateWithLifecycle()
     val progressProviderOwnsCompletedHistory = remember(effectiveWatchProgressSource) {
         WatchProgressRepository.activeProviderOwnsCompletedHistoryProjection()
     }
     val continueWatchingCutoffEpochMs = remember(
         effectiveWatchProgressSource,
-        trackingSettingsUiState.continueWatchingDaysCap,
+        continueWatchingDaysCap,
     ) {
         WatchProgressRepository.activeProviderContinueWatchingCutoffEpochMs(
-            daysCap = trackingSettingsUiState.continueWatchingDaysCap,
+            daysCap = continueWatchingDaysCap,
             nowEpochMs = WatchProgressClock.nowEpochMs(),
         )
     }
@@ -338,24 +302,7 @@ fun HomeScreen(
             candidate.content.id !in nextUpSuppressedSeriesIds
         }
     }
-    val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
-    val activeProfileId = profileState.activeProfile?.profileIndex ?: 1
     val cwCacheGeneration by ContinueWatchingEnrichmentCache.generation.collectAsStateWithLifecycle()
-    var hasUserScrolledContinueWatching by remember(activeProfileId) { mutableStateOf(false) }
-    var hasUserScrolledUpcoming by remember(activeProfileId) { mutableStateOf(false) }
-
-    LaunchedEffect(activeProfileId, continueWatchingListState) {
-        snapshotFlow { continueWatchingListState.isScrollInProgress }.collect { isScrolling ->
-            if (isScrolling) hasUserScrolledContinueWatching = true
-        }
-    }
-
-    LaunchedEffect(activeProfileId, upcomingListState) {
-        snapshotFlow { upcomingListState.isScrollInProgress }.collect { isScrolling ->
-            if (isScrolling) hasUserScrolledUpcoming = true
-        }
-    }
-
     var nextUpItemsBySeries by remember(activeProfileId, effectiveWatchProgressSource) {
         mutableStateOf<Map<String, Pair<Long, ContinueWatchingItem>>>(emptyMap())
     }
@@ -612,51 +559,13 @@ fun HomeScreen(
             mode = continueWatchingPreferences.sortMode,
         )
     }
-    val hasContinueWatchingRows = continueWatchingItems.isNotEmpty() || upcomingItems.isNotEmpty()
-
-    ScreenActivityEffect(activeProfileId, continueWatchingItems.isNotEmpty(), hasUserScrolledContinueWatching) { active ->
-        if (!active) return@ScreenActivityEffect
-        if (!hasUserScrolledContinueWatching && continueWatchingItems.isNotEmpty()) {
-            snapshotFlow {
-                continueWatchingListState.firstVisibleItemIndex to
-                    continueWatchingListState.firstVisibleItemScrollOffset
-            }.collect { (index, offset) ->
-                if (
-                    !hasUserScrolledContinueWatching &&
-                    !continueWatchingListState.isScrollInProgress &&
-                    (index != 0 || offset != 0)
-                ) {
-                    continueWatchingListState.scrollToItem(0)
-                }
-            }
-        }
-    }
-    ScreenActivityEffect(activeProfileId, upcomingItems.isNotEmpty(), hasUserScrolledUpcoming) { active ->
-        if (!active) return@ScreenActivityEffect
-        if (!hasUserScrolledUpcoming && upcomingItems.isNotEmpty()) {
-            snapshotFlow {
-                upcomingListState.firstVisibleItemIndex to
-                    upcomingListState.firstVisibleItemScrollOffset
-            }.collect { (index, offset) ->
-                if (
-                    !hasUserScrolledUpcoming &&
-                    !upcomingListState.isScrollInProgress &&
-                    (index != 0 || offset != 0)
-                ) {
-                    upcomingListState.scrollToItem(0)
-                }
-            }
-        }
-    }
-    val metaProviderKey = addonSignals.metaProviderKey
-    val metaProviderReadinessKey = addonSignals.metaProviderReadinessKey
     var nextUpResolutionRetryAttempt by remember(
         activeProfileId,
         effectiveWatchProgressSource,
         completedSeriesCandidates,
         metaProviderKey,
         metaProviderReadinessKey,
-        networkStatusUiState.condition,
+        networkCondition,
         continueWatchingPreferences.showUnairedNextUp,
         continueWatchingPreferences.upNextFromFurthestEpisode,
         continueWatchingPreferences.dismissedNextUpKeys,
@@ -665,18 +574,13 @@ fun HomeScreen(
         mutableStateOf(0)
     }
 
-    ScreenActivityEffect(activeProfileId, collections) { active ->
-        if (!active) return@ScreenActivityEffect
-        HomeCatalogSettingsRepository.syncCollections(collections)
-    }
-
     val preparedProjectionGeneration = cachedProjectionGeneration
     ScreenActivityEffect(
         preparedProjectionGeneration,
         completedSeriesCandidates,
         metaProviderKey,
         metaProviderReadinessKey,
-        networkStatusUiState.condition,
+        networkCondition,
         nextUpResolutionRetryAttempt,
         continueWatchingPreferences.showUnairedNextUp,
         continueWatchingPreferences.upNextFromFurthestEpisode,
@@ -916,7 +820,7 @@ fun HomeScreen(
             if (
                 transientContentIds.isNotEmpty() &&
                 nextUpResolutionRetryAttempt < MAX_NEXT_UP_RESOLUTION_RETRIES &&
-                networkStatusUiState.condition == NetworkCondition.Online
+                networkCondition == NetworkCondition.Online
             ) {
                 val retryDelayMs = NEXT_UP_RESOLUTION_RETRY_BASE_DELAY_MS *
                     (1L shl nextUpResolutionRetryAttempt)
@@ -926,6 +830,164 @@ fun HomeScreen(
                 }
             }
         }
+    }
+
+    return continueWatchingItems to upcomingItems
+}
+
+@Composable
+fun HomeScreen(
+    modifier: Modifier = Modifier,
+    animateCollectionGifs: Boolean = true,
+    scrollToTopRequests: Flow<Unit> = emptyFlow(),
+    onCatalogClick: ((HomeCatalogSection) -> Unit)? = null,
+    onPosterClick: ((MetaPreview) -> Unit)? = null,
+    onPosterLongClick: ((MetaPreview) -> Unit)? = null,
+    onContinueWatchingClick: ((ContinueWatchingItem) -> Unit)? = null,
+    onContinueWatchingLongPress: ((ContinueWatchingItem) -> Unit)? = null,
+    continueWatchingDisintegrationRequest: DisintegrationRequest<String>? = null,
+    onFolderClick: ((collectionId: String, folderId: String) -> Unit)? = null,
+    onFirstCatalogRendered: (() -> Unit)? = null,
+) {
+    LaunchedEffect(Unit) {
+        AddonRepository.initialize()
+        CollectionRepository.initialize()
+        ContinueWatchingPreferencesRepository.ensureLoaded()
+        WatchedRepository.ensureLoaded()
+        WatchProgressRepository.ensureLoaded()
+        val authState = AuthRepository.state.value
+        if (authState !is AuthState.Authenticated || authState.isAnonymous) {
+            WatchProgressSourceCoordinator.ensureStarted()
+        }
+    }
+
+    val addonSignals by AddonRepository.uiState.collectMappedAsState { state ->
+        state.addons.enabledAddons().toHomeAddonSignals()
+    }
+    val homeUiState by HomeRepository.uiState.collectAsStateWithLifecycle()
+    HomeHeroMetaLoadEffect(homeUiState.heroItems)
+    val homeSettingsUiState by remember {
+        HomeCatalogSettingsRepository.snapshot()
+        HomeCatalogSettingsRepository.uiState
+    }.collectAsStateWithLifecycle()
+    val homeListState = rememberLazyListState()
+    val continueWatchingListState = rememberLazyListState()
+    val upcomingListState = rememberLazyListState()
+    ScreenActivityEffect(homeListState, continueWatchingListState, upcomingListState) { active ->
+        if (!active) {
+            homeListState.stopScroll(MutatePriority.PreventUserInput)
+            continueWatchingListState.stopScroll(MutatePriority.PreventUserInput)
+            upcomingListState.stopScroll(MutatePriority.PreventUserInput)
+        }
+    }
+    val collections by CollectionRepository.collections.collectAsStateWithLifecycle()
+    val continueWatchingPreferences by ContinueWatchingPreferencesRepository.uiState.collectAsStateWithLifecycle()
+    val watchedUiState by WatchedRepository.uiState.collectAsStateWithLifecycle()
+    val fullyWatchedSeriesKeys by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()
+    val watchProgressUiState by WatchProgressRepository.uiState.collectAsStateWithLifecycle()
+    val effectiveWatchProgressSource = watchProgressUiState.source
+    val networkStatusUiState by NetworkStatusRepository.uiState.collectAsStateWithLifecycle()
+    val trackingSettingsUiState by remember {
+        TrackingSettingsRepository.ensureLoaded()
+        TrackingSettingsRepository.uiState
+    }.collectAsStateWithLifecycle()
+    var observedOfflineState by remember { mutableStateOf(false) }
+
+    ScreenActivityEffect(scrollToTopRequests) { active ->
+        if (!active) return@ScreenActivityEffect
+        scrollToTopRequests.collect {
+            homeListState.animateScrollToItem(0)
+        }
+    }
+
+    ScreenActivityEffect(networkStatusUiState.condition) { active ->
+        if (!active) return@ScreenActivityEffect
+        when (networkStatusUiState.condition) {
+            NetworkCondition.NoInternet,
+            NetworkCondition.ServersUnreachable,
+            -> {
+                observedOfflineState = true
+            }
+
+            NetworkCondition.Online -> {
+                if (observedOfflineState) {
+                    observedOfflineState = false
+                    HomeRepository.refresh(AddonRepository.uiState.value.addons.enabledAddons(), force = true)
+                }
+            }
+
+            NetworkCondition.Unknown,
+            NetworkCondition.Checking,
+            -> Unit
+        }
+    }
+
+    val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
+    val activeProfileId = profileState.activeProfile?.profileIndex ?: 1
+    var hasUserScrolledContinueWatching by remember(activeProfileId) { mutableStateOf(false) }
+    var hasUserScrolledUpcoming by remember(activeProfileId) { mutableStateOf(false) }
+
+    LaunchedEffect(activeProfileId, continueWatchingListState) {
+        snapshotFlow { continueWatchingListState.isScrollInProgress }.collect { isScrolling ->
+            if (isScrolling) hasUserScrolledContinueWatching = true
+        }
+    }
+
+    LaunchedEffect(activeProfileId, upcomingListState) {
+        snapshotFlow { upcomingListState.isScrollInProgress }.collect { isScrolling ->
+            if (isScrolling) hasUserScrolledUpcoming = true
+        }
+    }
+
+    val (continueWatchingItems, upcomingItems) = rememberContinueWatchingItems(
+        activeProfileId = activeProfileId,
+        watchProgressUiState = watchProgressUiState,
+        watchedUiState = watchedUiState,
+        continueWatchingPreferences = continueWatchingPreferences,
+        continueWatchingDaysCap = trackingSettingsUiState.continueWatchingDaysCap,
+        networkCondition = networkStatusUiState.condition,
+        metaProviderKey = addonSignals.metaProviderKey,
+        metaProviderReadinessKey = addonSignals.metaProviderReadinessKey,
+    )
+    val hasContinueWatchingRows = continueWatchingItems.isNotEmpty() || upcomingItems.isNotEmpty()
+
+    ScreenActivityEffect(activeProfileId, continueWatchingItems.isNotEmpty(), hasUserScrolledContinueWatching) { active ->
+        if (!active) return@ScreenActivityEffect
+        if (!hasUserScrolledContinueWatching && continueWatchingItems.isNotEmpty()) {
+            snapshotFlow {
+                continueWatchingListState.firstVisibleItemIndex to
+                    continueWatchingListState.firstVisibleItemScrollOffset
+            }.collect { (index, offset) ->
+                if (
+                    !hasUserScrolledContinueWatching &&
+                    !continueWatchingListState.isScrollInProgress &&
+                    (index != 0 || offset != 0)
+                ) {
+                    continueWatchingListState.scrollToItem(0)
+                }
+            }
+        }
+    }
+    ScreenActivityEffect(activeProfileId, upcomingItems.isNotEmpty(), hasUserScrolledUpcoming) { active ->
+        if (!active) return@ScreenActivityEffect
+        if (!hasUserScrolledUpcoming && upcomingItems.isNotEmpty()) {
+            snapshotFlow {
+                upcomingListState.firstVisibleItemIndex to
+                    upcomingListState.firstVisibleItemScrollOffset
+            }.collect { (index, offset) ->
+                if (
+                    !hasUserScrolledUpcoming &&
+                    !upcomingListState.isScrollInProgress &&
+                    (index != 0 || offset != 0)
+                ) {
+                    upcomingListState.scrollToItem(0)
+                }
+            }
+        }
+    }
+    ScreenActivityEffect(activeProfileId, collections) { active ->
+        if (!active) return@ScreenActivityEffect
+        HomeCatalogSettingsRepository.syncCollections(collections)
     }
 
     val hasActiveAddons = addonSignals.hasActiveAddons
@@ -946,7 +1008,7 @@ fun HomeScreen(
     }
 
     val visibleCollections = remember(collections) {
-        collections.filter { it.folders.isNotEmpty() }
+        collections.filter { it.isMergeRow || it.folders.isNotEmpty() }
     }
     val collectionsMap = remember(visibleCollections) {
         visibleCollections.associateBy { "collection_${it.id}" }
@@ -1239,14 +1301,50 @@ fun HomeScreen(
                             if (settingsItem.isCollection) {
                                 val collection = collectionsMap[settingsItem.key]
                                 if (collection != null) {
-                                    item(key = keyedSettingsItem.lazyKey, contentType = HOME_COLLECTION_ROW_CONTENT_TYPE) {
-                                        HomeCollectionRowSection(
-                                            collection = collection,
-                                            modifier = Modifier.padding(bottom = 12.dp),
-                                            sectionPadding = homeSectionPadding,
-                                            animateGifs = animateCollectionGifs,
-                                            onFolderClick = onFolderClick,
-                                        )
+                                    if (collection.isMergeRow) {
+                                        val mergeSections = collection.homeRowKeys.mapNotNull(sectionsMap::get)
+                                        val mergedItems = mergeSections.flatMap { it.items }
+                                            .distinctBy { item -> "${item.type}:${item.id}" }
+                                        val baseSection = mergeSections.firstOrNull()
+                                        if (baseSection != null && mergedItems.isNotEmpty()) {
+                                            val mergeSection = baseSection.copy(
+                                                key = "merge_row_${collection.id}",
+                                                title = collection.title,
+                                                subtitle = "",
+                                                addonName = "",
+                                                items = mergedItems,
+                                                availableItemCount = maxOf(
+                                                    mergedItems.size,
+                                                    mergeSections.sumOf { it.availableItemCount },
+                                                ),
+                                                hasMore = mergeSections.any { it.hasMore },
+                                            )
+                                            item(key = keyedSettingsItem.lazyKey, contentType = HOME_CATALOG_ROW_CONTENT_TYPE) {
+                                                HomeCatalogRowSection(
+                                                    section = mergeSection,
+                                                    entries = mergedItems.take(HOME_CATALOG_PREVIEW_LIMIT),
+                                                    modifier = Modifier.padding(bottom = 12.dp),
+                                                    sectionPadding = homeSectionPadding,
+                                                    onViewAllClick = onFolderClick?.let {
+                                                        { it(collection.id, MERGE_ROW_FOLDER_ID) }
+                                                    },
+                                                    watchedKeys = watchedUiState.watchedKeys,
+                                                    fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                                                    onPosterClick = onPosterClick,
+                                                    onPosterLongClick = onPosterLongClick,
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        item(key = keyedSettingsItem.lazyKey, contentType = HOME_COLLECTION_ROW_CONTENT_TYPE) {
+                                            HomeCollectionRowSection(
+                                                collection = collection,
+                                                modifier = Modifier.padding(bottom = 12.dp),
+                                                sectionPadding = homeSectionPadding,
+                                                animateGifs = animateCollectionGifs,
+                                                onFolderClick = onFolderClick,
+                                            )
+                                        }
                                     }
                                 }
                             } else {
@@ -1890,6 +1988,7 @@ private fun saveContinueWatchingSnapshots(
             contentId = contentId,
             contentType = item.parentMetaType,
             name = item.title,
+            titleReleaseInfo = item.titleReleaseInfo,
             poster = item.poster,
             backdrop = item.background,
             logo = item.logo,
@@ -1943,6 +2042,7 @@ internal fun buildHomeInProgressCacheSnapshot(
             contentId = entry.parentMetaId,
             contentType = entry.contentType,
             name = item.title,
+            titleReleaseInfo = item.titleReleaseInfo,
             poster = item.poster,
             backdrop = item.background,
             logo = item.logo,
@@ -1968,6 +2068,7 @@ internal fun CompletedSeriesCandidate.toContinueWatchingSeed(meta: com.nuvio.app
         parentMetaType = content.type,
         videoId = "${content.id}:${seasonNumber}:${episodeNumber}",
         title = meta.name,
+        titleReleaseInfo = meta.releaseInfo,
         logo = meta.logo,
         poster = meta.poster,
         background = meta.background,
@@ -2002,6 +2103,7 @@ private fun CachedNextUpItem.toContinueWatchingItem(
         parentMetaType = contentType,
         videoId = videoId,
         title = name,
+        titleReleaseInfo = titleReleaseInfo,
         subtitle = buildContinueWatchingEpisodeSubtitle(
             seasonNumber = season,
             episodeNumber = episode,
@@ -2049,6 +2151,7 @@ private fun CachedInProgressItem.toContinueWatchingItem(): ContinueWatchingItem 
         parentMetaType = contentType,
         videoId = videoId,
         title = name,
+        titleReleaseInfo = titleReleaseInfo,
         subtitle = buildContinueWatchingEpisodeSubtitle(
             seasonNumber = season,
             episodeNumber = episode,
@@ -2106,6 +2209,7 @@ private fun ContinueWatchingItem.withFallbackMetadata(
         episodeThumbnail = episodeThumbnail.orNonBlank(fallback?.episodeThumbnail),
         pauseDescription = pauseDescription.orNonBlank(fallback?.pauseDescription),
         released = released.orNonBlank(fallback?.released),
+        titleReleaseInfo = titleReleaseInfo.orNonBlank(fallback?.titleReleaseInfo),
     )
 }
 

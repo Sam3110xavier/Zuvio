@@ -32,6 +32,7 @@ internal fun enrichWatchProgressEntry(
         } else {
             current.videoId
         },
+        titleReleaseInfo = meta.releaseInfo?.takeIf(String::isNotBlank) ?: current.titleReleaseInfo,
         title = meta.name.takeIf(String::isNotBlank) ?: current.title,
         poster = meta.poster?.takeIf(String::isNotBlank) ?: current.poster,
         background = meta.background?.takeIf(String::isNotBlank) ?: current.background,
