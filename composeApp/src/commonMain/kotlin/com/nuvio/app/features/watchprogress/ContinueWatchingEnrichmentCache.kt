@@ -83,6 +83,8 @@ internal object ContinueWatchingEnrichmentCache {
     private val cachedPayloads = mutableMapOf<CacheScope, CachedEnrichmentPayload?>()
     private val _generation = MutableStateFlow(0)
     val generation: StateFlow<Int> = _generation.asStateFlow()
+    private val _savedVersion = MutableStateFlow(0)
+    val savedVersion: StateFlow<Int> = _savedVersion.asStateFlow()
 
     fun getNextUpSnapshot(
         profileId: Int,
@@ -131,6 +133,7 @@ internal object ContinueWatchingEnrichmentCache {
             encoded,
         )
         cachedPayloads[scope] = payload
+        _savedVersion.value += 1
         true
     }
 
