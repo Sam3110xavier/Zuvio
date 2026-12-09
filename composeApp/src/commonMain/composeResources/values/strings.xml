@@ -11,6 +11,7 @@
     <string name="profile_custom_background_url">Custom background URL</string>
     <string name="profile_custom_background_url_description">Paste an image link to use as this profile\'s background, or leave this empty to use the default background.</string>
     <string name="profile_custom_background_url_placeholder">https://example.com/background.jpg</string>
+    <string name="profile_save_failed">Could not finish saving this profile. Try again.</string>
     <string name="profile_background_url_invalid">Enter a valid http:// or https:// image URL.</string>
     <string name="about_licenses_attributions_subtitle">Data sources, acknowledgements, and platform licenses</string>
     <string name="about_supporters_contributors_subtitle">Open recognition and project credits</string>
@@ -907,6 +908,7 @@
     <string name="settings_poster_width_compact">Compact</string>
     <string name="settings_poster_width_dense">Dense</string>
     <string name="settings_poster_width_large">Large</string>
+    <string name="settings_poster_width_extra_large">Extra Large</string>
     <string name="settings_poster_width_standard">Standard</string>
     <!-- Custom Poster URL -->
     <string name="settings_custom_poster_title">CUSTOM POSTER SOURCE</string>
@@ -2111,10 +2113,11 @@
     <string name="addon_already_installed">That addon is already installed.</string>
     <string name="addon_invalid_url">Enter a valid addon URL</string>
     <string name="addon_load_manifest_failed">Unable to load manifest</string>
-    <string name="app_brand_name">Nuvio</string>
+    <string name="app_brand_name">Zuvio</string>
     <string name="auth_account_deletion_failed">Account deletion failed</string>
     <string name="auth_sign_in_failed">Sign-in failed</string>
     <string name="auth_sign_out_failed">Sign-out failed</string>
+    <string name="auth_sign_out_library_pending">Library changes are not synced. Reconnect and retry sign-out.</string>
     <string name="auth_notice_signed_out">You have been signed out of Nuvio. Please sign in again.</string>
     <string name="auth_sign_up_failed">Sign-up failed</string>
     <string name="catalog_load_failed">Unable to load catalog items.</string>
@@ -2380,6 +2383,10 @@
     <string name="library_status_on_hold">On Hold</string>
     <string name="library_status_completed">Completed</string>
     <string name="library_status_dropped">Dropped</string>
+    <string name="native_library_move_to">Move to %1$s</string>
+    <string name="native_library_tab_empty">No titles in this section yet.</string>
+    <string name="native_library_status_title">Library status</string>
+    <string name="native_library_manage_lists">Manage lists</string>
     <string name="library_error_sort_failed">Couldn't load sort order. Showing provider order.</string>
     <string name="library_sort_title_desc">Title Z–A</string>
     <string name="library_sort_provider_order">Tracker Order</string>
@@ -3246,7 +3253,7 @@
     <string name="downloads_storage_title">Device Storage</string>
     <string name="downloads_storage_free_of_total">%1$s free of %2$s</string>
     <string name="downloads_storage_legend_value">%1$s: %2$s</string>
-    <string name="downloads_storage_app">Nuvio Downloads</string>
+    <string name="downloads_storage_app">Zuvio Downloads</string>
     <string name="downloads_storage_other">Other Apps &amp; System</string>
     <string name="downloads_storage_free">Free Space</string>
     <string name="downloads_episode_fallback_title">Episode %1$d</string>
@@ -3315,4 +3322,8 @@
     <string name="notifications_test_preview_body">Preview episode release alert.</string>
     <string name="notifications_test_send_failed">Failed to send a test notification.</string>
     <string name="notifications_test_sent_for">Test notification sent for %1$s.</string>
+    <string name="native_library_status_sync_pending">Library status changes are waiting to sync.</string>
+    <string name="native_library_no_matches">No matching titles</string>
+    <string name="native_library_no_matches_message">No titles match the selected filters.</string>
+    <string name="native_library_clear_filters">Clear filters</string>
 </resources>

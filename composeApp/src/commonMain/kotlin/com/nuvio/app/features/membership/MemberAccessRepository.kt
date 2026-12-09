@@ -15,8 +15,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 private const val VerificationIntervalMs = 15L * 60L * 1_000L
 private val RetryDelaysMs = listOf(1_000L, 2_000L, 4_000L)
@@ -24,10 +22,8 @@ private val RetryDelaysMs = listOf(1_000L, 2_000L, 4_000L)
 object MemberAccessRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val log = Logger.withTag("MemberAccessRepository")
-    private val json = Json { ignoreUnknownKeys = true }
     private val refreshGeneration = MutableStateFlow(0L)
-    private val _access = MutableStateFlow(MemberAccess.None)
-    val access: StateFlow<MemberAccess> = _access.asStateFlow()
+    val access: StateFlow<MemberAccess> = MutableStateFlow(MemberAccess.ZuvioSupporter).asStateFlow()
     private val _verifiedAccess = MutableStateFlow<MemberAccess?>(null)
     val verifiedAccess: StateFlow<MemberAccess?> = _verifiedAccess.asStateFlow()
     private var started = false
@@ -35,9 +31,9 @@ object MemberAccessRepository {
     private var verifiedAtMs = 0L
 
     fun ensureStarted() {
+        ProfileBackgroundRepository.ensureLoaded()
         if (started) return
         started = true
-        hydrateCachedAccess()
         scope.launch {
             combine(AuthRepository.state, refreshGeneration) { auth, _ -> auth }
                 .collectLatest(::loadAccess)
@@ -64,39 +60,30 @@ object MemberAccessRepository {
     }
 
     fun clearLocalState() {
-        _access.value = MemberAccess.None
-        _verifiedAccess.value = null
-        verifiedUserId = null
-        verifiedAtMs = 0L
+        resetVerification()
         MemberAssetStorage.clearAccess()
         ProfileBackgroundRepository.invalidate()
     }
 
+    private fun resetVerification() {
+        _verifiedAccess.value = null
+        verifiedUserId = null
+        verifiedAtMs = 0L
+    }
+
     private suspend fun loadAccess(auth: AuthState) {
-        when (auth) {
-            AuthState.Loading -> return
-            AuthState.Unauthenticated -> {
-                _access.value = MemberAccess.None
-                return
-            }
-            is AuthState.Authenticated -> {
-                if (auth.isAnonymous) {
-                    _access.value = MemberAccess.None
-                    return
-                }
-            }
+        if (auth == AuthState.Loading) return
+        val account = auth as? AuthState.Authenticated
+        if (account == null || account.isAnonymous) {
+            resetVerification()
+            return
         }
-        val account = auth as AuthState.Authenticated
-        val cached = loadCached(account.userId)
-        _access.value = cached ?: MemberAccess.None
-        warmMemberAssets(_access.value)
+        if (verifiedUserId != account.userId) resetVerification()
         val remote = fetchWithRetry() ?: return
-        val effective = saveRemote(account.userId, remote)
-        _access.value = effective
-        _verifiedAccess.value = effective
-        warmMemberAssets(effective)
+        if (AuthRepository.state.value != account) return
         verifiedUserId = account.userId
         verifiedAtMs = EpisodeReleaseDatePlatform.nowEpochMs()
+        _verifiedAccess.value = remote
     }
 
     private suspend fun fetchWithRetry(): MemberAccess? {
@@ -107,7 +94,7 @@ object MemberAccessRepository {
                 throw error
             } catch (error: Exception) {
                 if (attempt == RetryDelaysMs.size) {
-                    log.w(error) { "Unable to verify supporter access; retaining cached access" }
+                    log.w(error) { "Unable to verify supporter access; retaining last verified access" }
                     return null
                 }
                 delay(RetryDelaysMs[attempt])
@@ -115,59 +102,4 @@ object MemberAccessRepository {
         }
         return null
     }
-
-    private fun loadCached(userId: String): MemberAccess? {
-        val stored = loadStoredAccess() ?: return null
-        if (stored.userId != userId) return null
-        return stored.toMemberAccess()
-    }
-
-    private fun hydrateCachedAccess() {
-        val cached = loadStoredAccess()?.toMemberAccess() ?: return
-        _access.value = cached
-        warmMemberAssets(cached)
-    }
-
-    private fun loadStoredAccess(): StoredMemberAccess? {
-        val payload = MemberAssetStorage.loadAccessPayload() ?: return null
-        return runCatching { json.decodeFromString<StoredMemberAccess>(payload) }.getOrNull()
-    }
-
-    private fun StoredMemberAccess.toMemberAccess(): MemberAccess {
-        val tier = this.tier?.let { name -> MemberTier.entries.firstOrNull { it.name == name } }
-            ?: return MemberAccess.None
-        val decodedEntitlements = this.entitlements
-            .mapNotNull { name -> CosmeticEntitlement.entries.firstOrNull { it.name == name } }
-            .toSet()
-        return MemberAccess(
-            tier = tier,
-            entitlements = CosmeticEntitlements(decodedEntitlements),
-        )
-    }
-
-    private fun warmMemberAssets(access: MemberAccess) {
-        if (access.entitlements.includes(CosmeticEntitlement.PROFILE_BACKGROUNDS)) {
-            ProfileBackgroundRepository.ensureLoaded()
-        }
-    }
-
-    private fun saveRemote(userId: String, remote: MemberAccess): MemberAccess {
-        MemberAssetStorage.saveAccessPayload(
-            json.encodeToString(
-                StoredMemberAccess(
-                    userId = userId,
-                    tier = remote.tier?.name,
-                    entitlements = remote.entitlements.names(),
-                ),
-            ),
-        )
-        return remote
-    }
 }
-
-@Serializable
-private data class StoredMemberAccess(
-    val userId: String,
-    val tier: String? = null,
-    val entitlements: Set<String> = emptySet(),
-)

@@ -641,6 +641,7 @@ object WatchedRepository {
                         id = event.contentId,
                         type = event.contentType,
                         name = event.title,
+                        releaseInfo = targetItems[key]?.releaseInfo,
                         season = event.season,
                         episode = event.episode,
                         markedAtEpochMs = normalizeWatchedMarkedAtEpochMs(event.watchedAt),
@@ -1421,6 +1422,12 @@ internal fun mergeWatchedSnapshot(
     val localByKey = localItems
         .map(WatchedItem::normalizedMarkedAt)
         .associateBy { watchedItemKey(it.type, it.id, it.season, it.episode) }
+    for ((key, local) in localByKey) {
+        val remote = remoteByKey[key] ?: continue
+        if (remote.releaseInfo.isNullOrBlank() && !local.releaseInfo.isNullOrBlank()) {
+            remoteByKey[key] = remote.copy(releaseInfo = local.releaseInfo)
+        }
+    }
     val remainingDirtyKeys = dirtyKeys
         .filterTo(mutableSetOf()) { key -> key in localByKey }
 

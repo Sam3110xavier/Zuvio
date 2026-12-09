@@ -110,6 +110,7 @@ class TmdbMetadataServiceTest {
 
         assertEquals("Localized", result.name)
         assertEquals("TMDB description", result.description)
+        assertEquals("2024-01-01", result.releaseInfo)
         assertEquals(listOf("Drama", "Mystery"), result.genres)
         assertEquals("8.4", result.imdbRating)
         assertEquals("TV-MA", result.ageRating)
@@ -294,6 +295,16 @@ class TmdbMetadataServiceTest {
 
         assertEquals(base.releaseInfo, result.releaseInfo)
         assertEquals(base.lastAirDate, result.lastAirDate)
+        for (missing in listOf(null, "")) {
+            val filled = TmdbMetadataService.applyEnrichment(
+                meta = base.copy(releaseInfo = missing),
+                enrichment = enrichment,
+                episodeMap = emptyMap(),
+                settings = TmdbSettings(enabled = true),
+            )
+            assertEquals(enrichment.releaseInfo, filled.releaseInfo)
+            assertEquals(base.lastAirDate, filled.lastAirDate)
+        }
     }
 
     @Test
@@ -398,6 +409,7 @@ class TmdbMetadataServiceTest {
 
         assertEquals(base.name, result.name)
         assertEquals(base.description, result.description)
+        assertEquals(base.releaseInfo, result.releaseInfo)
         assertEquals(base.genres, result.genres)
         assertEquals(base.director, result.director)
         assertEquals(base.cast, result.cast)

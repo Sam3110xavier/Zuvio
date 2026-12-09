@@ -88,6 +88,8 @@ fun ProfileEditScreen(
     var customBackgroundUrlInput by rememberSaveable { mutableStateOf(currentProfile?.profileBackgroundUrl.orEmpty()) }
     var usesPrimaryAddons by rememberSaveable { mutableStateOf(currentProfile?.usesPrimaryAddons ?: false) }
     var isSaving by remember { mutableStateOf(false) }
+    var backgroundEdited by rememberSaveable { mutableStateOf(false) }
+    var showSaveFailure by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showPinSetup by remember { mutableStateOf(false) }
     var showPinClear by remember { mutableStateOf(false) }
@@ -98,6 +100,14 @@ fun ProfileEditScreen(
         currentProfile?.userId,
     ) {
         mutableStateOf(false)
+    }
+
+    LaunchedEffect(currentProfile?.profileBackgroundId, currentProfile?.profileBackgroundUrl) {
+        if (!backgroundEdited) {
+            selectedBackgroundId = currentProfile?.profileBackgroundId
+            selectedBackgroundUrl = currentProfile?.profileBackgroundUrl
+            customBackgroundUrlInput = selectedBackgroundUrl.orEmpty()
+        }
     }
 
     LaunchedEffect(currentProfile?.profileIndex, currentProfile?.userId) {
@@ -122,14 +132,16 @@ fun ProfileEditScreen(
         MemberAccessRepository.access
     }.collectAsStateWithLifecycle()
     val backgroundCatalog by ProfileBackgroundRepository.catalog.collectAsStateWithLifecycle()
-    val canChooseBackground = !isNew && memberAccess.entitlements.includes(CosmeticEntitlement.PROFILE_BACKGROUNDS)
+    val canChooseCatalogBackground =
+        !isNew && memberAccess.entitlements.includes(CosmeticEntitlement.PROFILE_BACKGROUNDS)
+    val canEditCustomBackground = !isNew
 
     val avatars by AvatarRepository.avatars.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) {
         AvatarRepository.refreshAvatars()
     }
-    LaunchedEffect(canChooseBackground) {
-        if (canChooseBackground) ProfileBackgroundRepository.preloadLandscapeImages()
+    LaunchedEffect(canChooseCatalogBackground) {
+        if (canChooseCatalogBackground) ProfileBackgroundRepository.preloadLandscapeImages()
     }
     LaunchedEffect(isNew, avatars, selectedAvatarId, avatarUrl) {
         if (isNew && avatarUrl.isBlank() && selectedAvatarId == null && avatars.isNotEmpty()) {
@@ -139,11 +151,11 @@ fun ProfileEditScreen(
 
     val customAvatarUrl = remember(avatarUrl) { normalizedAvatarUrl(avatarUrl) }
     val avatarUrlIsInvalid = avatarUrl.isNotBlank() && customAvatarUrl == null
-    val customBackgroundUrl = remember(canChooseBackground, customBackgroundUrlInput) {
-        if (canChooseBackground) normalizedAvatarUrl(customBackgroundUrlInput) else null
+    val customBackgroundUrl = remember(customBackgroundUrlInput) {
+        normalizedAvatarUrl(customBackgroundUrlInput)
     }
     val customBackgroundUrlIsInvalid =
-        canChooseBackground && customBackgroundUrlInput.isNotBlank() && customBackgroundUrl == null
+        customBackgroundUrlInput.isNotBlank() && customBackgroundUrl == null
     val selectedAvatarItem = remember(selectedAvatarId, avatars) {
         selectedAvatarId?.let { id -> avatars.find { it.id == id } }
     }
@@ -163,19 +175,27 @@ fun ProfileEditScreen(
                         avatarColorHex = avatarColorHex,
                         avatarId = if (customAvatarUrl == null) selectedAvatarId else null,
                         avatarUrl = customAvatarUrl,
-                        usesPrimaryAddons = usesPrimaryAddons,
-                    )
-                } else {
-                    ProfileRepository.updateProfile(
-                        profileIndex = currentProfile!!.profileIndex,
-                        name = name,
-                        avatarColorHex = avatarColorHex,
-                        avatarId = if (customAvatarUrl == null) selectedAvatarId else null,
-                        avatarUrl = customAvatarUrl,
                         profileBackgroundId = selectedBackgroundId,
                         profileBackgroundUrl = selectedBackgroundUrl,
                         usesPrimaryAddons = usesPrimaryAddons,
                     )
+                } else {
+                    val editedProfile = checkNotNull(currentProfile)
+                    val saved = ProfileRepository.updateProfile(
+                        profileIndex = editedProfile.profileIndex,
+                        name = name,
+                        avatarColorHex = avatarColorHex,
+                        avatarId = if (customAvatarUrl == null) selectedAvatarId else null,
+                        avatarUrl = customAvatarUrl,
+                        profileBackgroundId = if (backgroundEdited) selectedBackgroundId else editedProfile.profileBackgroundId,
+                        profileBackgroundUrl = if (backgroundEdited) selectedBackgroundUrl else editedProfile.profileBackgroundUrl,
+                        usesPrimaryAddons = usesPrimaryAddons,
+                        backgroundEdited = backgroundEdited,
+                    )
+                    if (!saved) {
+                        showSaveFailure = true
+                        return@launch
+                    }
                 }
                 onSaved()
             } finally {
@@ -246,7 +266,7 @@ fun ProfileEditScreen(
             }
         }
 
-        if (canChooseBackground) {
+        if (canChooseCatalogBackground) {
             item {
                 NuvioSurfaceCard {
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -255,11 +275,6 @@ fun ProfileEditScreen(
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
-                        Text(
-                            text = stringResource(Res.string.profile_background_member_note),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                         ProfileBackgroundPicker(
                             backgrounds = backgroundCatalog,
                             selectedBackgroundId = selectedBackgroundId,
@@ -267,6 +282,7 @@ fun ProfileEditScreen(
                             customBackgroundUrl = currentProfile?.profileBackgroundUrl,
                             standardBackgroundColor = previewAccent,
                             onSelectionChange = { id, url ->
+                                backgroundEdited = true
                                 selectedBackgroundId = id
                                 selectedBackgroundUrl = url
                                 customBackgroundUrlInput = ""
@@ -277,7 +293,7 @@ fun ProfileEditScreen(
             }
         }
 
-        if (canChooseBackground) {
+        if (canEditCustomBackground) {
             item {
                 NuvioSurfaceCard {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -294,6 +310,7 @@ fun ProfileEditScreen(
                         NuvioInputField(
                             value = customBackgroundUrlInput,
                             onValueChange = { value ->
+                                backgroundEdited = true
                                 customBackgroundUrlInput = value
                                 val normalized = normalizedAvatarUrl(value)
                                 if (normalized != null) {
@@ -551,6 +568,17 @@ fun ProfileEditScreen(
                 }
             },
             onDismiss = { showBiometricDisablePin = false },
+        )
+    }
+
+    if (showSaveFailure) {
+        NuvioStatusModal(
+            title = stringResource(Res.string.profile_edit_edit_title),
+            message = stringResource(Res.string.profile_save_failed),
+            isVisible = true,
+            confirmText = stringResource(Res.string.action_ok),
+            onConfirm = { showSaveFailure = false },
+            onDismiss = { showSaveFailure = false },
         )
     }
 

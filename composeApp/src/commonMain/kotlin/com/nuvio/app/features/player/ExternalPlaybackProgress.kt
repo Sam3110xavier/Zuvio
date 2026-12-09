@@ -3,6 +3,7 @@ package com.nuvio.app.features.player
 import com.nuvio.app.features.addons.AddonEventDispatcher
 import com.nuvio.app.features.addons.AddonPlayerAction
 import com.nuvio.app.features.addons.AddonPlayerEventTarget
+import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.tracking.TrackingScrobbleAction
 import com.nuvio.app.features.tracking.TrackingScrobbleCoordinator
 import com.nuvio.app.features.tracking.TrackingScrobbleEvent
@@ -18,6 +19,7 @@ internal fun PlayerLaunch.externalPlaybackSession(): WatchProgressPlaybackSessio
     parentMetaType = parentMetaType,
     videoId = videoId ?: parentMetaId,
     title = title,
+    titleReleaseInfo = MetaDetailsRepository.peek(parentMetaType, parentMetaId)?.releaseInfo,
     logo = logo,
     poster = poster,
     background = background,

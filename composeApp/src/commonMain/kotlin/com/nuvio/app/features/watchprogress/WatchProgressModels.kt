@@ -72,6 +72,7 @@ data class WatchProgressEntry(
     /** Stable server/storage identity. [videoId] remains the playback identity. */
     val progressKey: String? = null,
     val excludedNextUpSeasons: Set<Int> = emptySet(),
+    val titleReleaseInfo: String? = null,
 ) : TrackingAttributedItem {
     override val trackingContentId: String
         get() = parentMetaId
@@ -204,6 +205,7 @@ data class WatchProgressPlaybackSession(
     val lastStreamSubtitle: String? = null,
     val pauseDescription: String? = null,
     val lastSourceUrl: String? = null,
+    val titleReleaseInfo: String? = null,
 )
 
 data class ContinueWatchingItem(
@@ -236,6 +238,7 @@ data class ContinueWatchingItem(
     val rawBackgroundUrl: String? = null,
     val shufflePlayback: Boolean = false,
     val isWatched: Boolean = false,
+    val titleReleaseInfo: String? = null,
 )
 
 internal fun continueWatchingItemKey(item: ContinueWatchingItem): String {
@@ -279,6 +282,7 @@ internal fun WatchProgressEntry.toContinueWatchingItem(): ContinueWatchingItem {
         parentMetaType = normalizedEntry.parentMetaType,
         videoId = normalizedEntry.videoId,
         title = normalizedEntry.title,
+        titleReleaseInfo = titleReleaseInfo,
         subtitle = buildContinueWatchingEpisodeSubtitle(
             seasonNumber = normalizedEntry.seasonNumber,
             episodeNumber = normalizedEntry.episodeNumber,
@@ -339,6 +343,7 @@ internal fun WatchProgressEntry.toUpNextContinueWatchingItem(
             fallbackVideoId = nextEpisode.id,
         ),
         title = title,
+        titleReleaseInfo = titleReleaseInfo,
         subtitle = buildContinueWatchingEpisodeSubtitle(
             seasonNumber = nextEpisode.season,
             episodeNumber = nextEpisode.episode,
