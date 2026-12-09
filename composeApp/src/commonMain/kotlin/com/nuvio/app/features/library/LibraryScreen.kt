@@ -1,5 +1,6 @@
 package com.nuvio.app.features.library
 
+import com.nuvio.app.core.memory.PlaybackActivity
 import androidx.compose.material.icons.rounded.CalendarMonth
 import com.nuvio.app.core.ui.background.isGlassUiActive
 import com.nuvio.app.core.ui.background.appGlassBackdrop
@@ -2258,6 +2259,7 @@ private fun LazyListScope.librarySections(
                             item = posterItem,
                             fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                         ),
+                        isInLibrary = false,
                         onClick = if (entry.exiting || entrySource == null) null else { { onPosterClick(item, entrySource) } },
                         onLongClick = if (entry.exiting || entrySource == null) {
                             null
@@ -3326,8 +3328,14 @@ private suspend fun buildLibraryEpisodeCalendarEvents(
             .map { item ->
                 async {
                     permits.withPermit {
+                        PlaybackActivity.awaitIdle()
                         val details = try {
-                            MetaDetailsRepository.fetch(item.type, item.id, useCache = !bypassMetaCacheFor(item))
+                            MetaDetailsRepository.fetch(
+                                item.type,
+                                item.id,
+                                cacheResult = false,
+                                useCache = !bypassMetaCacheFor(item),
+                            )
                         } catch (error: CancellationException) {
                             throw error
                         } catch (error: Throwable) {

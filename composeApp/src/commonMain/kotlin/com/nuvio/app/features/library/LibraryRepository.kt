@@ -427,6 +427,14 @@ object LibraryRepository {
         }
     }
 
+    fun membershipLookup(): LibraryMembershipLookup {
+        ensureLoaded()
+
+        activeLibraryProvider()?.let { provider -> return provider.membershipLookup() }
+
+        return LibraryMembershipLookup(localState::contains)
+    }
+
     /** Upgrade restored rows using verified provider mappings; never recreate a removed row. */
     internal suspend fun fillMissingNativeIds(profileId: Int) {
         val token = localState.currentTokenIfLoaded(profileId) ?: return
