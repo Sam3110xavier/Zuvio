@@ -432,7 +432,8 @@ object LibraryRepository {
 
         activeLibraryProvider()?.let { provider -> return provider.membershipLookup() }
 
-        return LibraryMembershipLookup(localState::contains)
+        val keys = localState.keys()
+        return LibraryMembershipLookup { itemId, itemType -> libraryItemKey(itemId, itemType) in keys }
     }
 
     /** Upgrade restored rows using verified provider mappings; never recreate a removed row. */

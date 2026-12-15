@@ -849,7 +849,7 @@ fun HomeScreen(
     onContinueWatchingLongPress: ((ContinueWatchingItem) -> Unit)? = null,
     continueWatchingDisintegrationRequest: DisintegrationRequest<String>? = null,
     onFolderClick: ((collectionId: String, folderId: String) -> Unit)? = null,
-    onFirstCatalogRendered: (() -> Unit)? = null,
+    onInitialContentRendered: (() -> Unit)? = null,
 ) {
     LaunchedEffect(Unit) {
         AddonRepository.initialize()
@@ -1001,13 +1001,6 @@ fun HomeScreen(
     val addonManifestsLoading = addonSignals.manifestsLoading
     val addonManifestErrorMessage = addonSignals.manifestErrorMessage
     val isResolvingHeroSources = addonManifestsLoading || homeUiState.isLoading
-    var firstCatalogReported by remember { mutableStateOf(false) }
-
-    LaunchedEffect(homeUiState.sections.firstOrNull()?.key, onFirstCatalogRendered) {
-        if (firstCatalogReported || homeUiState.sections.isEmpty()) return@LaunchedEffect
-        firstCatalogReported = true
-        onFirstCatalogRendered?.invoke()
-    }
 
     val visibleCollections = remember(collections) {
         collections.filter { it.isMergeRow || it.folders.isNotEmpty() }
@@ -1066,6 +1059,24 @@ fun HomeScreen(
         addonManifestsLoading = addonManifestsLoading,
         homeCatalogLoading = homeUiState.isLoading,
     )
+    val showNoSources = !hasActiveAddons && !hasServerLibraries && !hasRenderableCollectionRows
+    var heroArtworkSettled by remember { mutableStateOf(false) }
+    var heroArtworkWaitElapsed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(HeroArtworkReadyTimeoutMs)
+        heroArtworkWaitElapsed = true
+    }
+    val heroArtworkReady = !showHeroSlot || homeUiState.heroItems.isEmpty() ||
+        heroArtworkSettled || heroArtworkWaitElapsed
+    val initialContentReady = (hasRenderableHomeRows && heroArtworkReady) ||
+        (showNoSources && !isInitialHomeContentLoading)
+    var initialContentReported by remember { mutableStateOf(false) }
+
+    LaunchedEffect(initialContentReady, onInitialContentRendered) {
+        if (initialContentReported || !initialContentReady) return@LaunchedEffect
+        initialContentReported = true
+        onInitialContentRendered?.invoke()
+    }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val homeSectionPadding = homeSectionHorizontalPaddingForWidth(maxWidth.value)
@@ -1157,6 +1168,7 @@ fun HomeScreen(
                                     showMdbListRatings = homeHeroState.showMdbListRatings,
                                     onItemClick = onPosterClick,
                                     onActiveArtworkChange = onActiveHeroArtworkChange,
+                                    onArtworkSettled = { heroArtworkSettled = true },
                                 )
 
                                 else -> HomeHeroReservedSpace(
@@ -1192,7 +1204,7 @@ fun HomeScreen(
                         }
                     }
 
-                    !hasActiveAddons && !hasServerLibraries && !hasRenderableCollectionRows -> {
+                    showNoSources -> {
                         homeContinueWatchingSections(
                             preferences = continueWatchingPreferences,
                             continueWatchingItems = continueWatchingItems,
@@ -2273,3 +2285,5 @@ private fun List<ManagedAddon>.toHomeAddonSignals(): HomeAddonSignals =
         manifestsLoading = any { it.isRefreshing },
         manifestErrorMessage = firstEnabledManifestError(),
     )
+
+private const val HeroArtworkReadyTimeoutMs = 1_500L

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.watching.application
 
+import com.nuvio.app.core.media.isEpisodicType
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaVideo
@@ -30,7 +31,7 @@ object WatchingActions {
     private val actionScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     suspend fun togglePosterWatched(preview: MetaPreview, libraryItem: LibraryItem = preview.toLibraryItem(0L)) {
-        if (!preview.type.isSeriesLikeType()) {
+        if (!preview.type.isEpisodicType()) {
             val item = preview.toWatchedItem(markedAtEpochMs = 0L)
             val ids = movieIds(libraryItem) + item.id
             val marked = ids.filter { WatchedRepository.isWatched(it, item.type) }
@@ -153,7 +154,7 @@ object WatchingActions {
         meta: MetaDetails,
         todayIsoDate: String = CurrentDateProvider.todayIsoDate(),
     ) {
-        if (!meta.type.isSeriesLikeType()) return
+        if (!meta.type.isEpisodicType()) return
 
         WatchedRepository.reconcileSeriesWatchedState(
             meta = meta,
@@ -203,7 +204,7 @@ object WatchingActions {
             if (!marker.releaseInfo.isNullOrBlank()) marker
             else marker.copy(releaseInfo = MetaDetailsRepository.peek(item.parentMetaType, item.parentMetaId)?.releaseInfo)
         }
-        if (!item.parentMetaType.isSeriesLikeType()) {
+        if (!item.parentMetaType.isEpisodicType()) {
             val ids = movieIds(LibraryItem(watched.id, watched.type, watched.name, savedAtEpochMs = 0L))
             if (ids.none { WatchedRepository.isWatched(it, watched.type) }) WatchedRepository.markWatched(watched)
             WatchProgressRepository.removeMovieProgress(ids, watched.type)
@@ -270,5 +271,3 @@ internal fun ContinueWatchingItem.toWatchedItem(markedAtEpochMs: Long = 0L): Wat
         markedAtEpochMs = markedAtEpochMs,
     )
 
-private fun String.isSeriesLikeType(): Boolean =
-    trim().lowercase() in setOf("series", "show", "tv", "tvshow", "anime")

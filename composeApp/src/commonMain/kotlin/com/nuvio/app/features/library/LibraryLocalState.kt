@@ -377,6 +377,10 @@ internal class LibraryLocalState {
         itemsById.containsKey(libraryItemKey(id, type)) || itemsById.values.any { key in it.identityKeys() }
     }
 
+    fun keys(): Set<String> = synchronized(lock) {
+        itemsById.keys.toSet()
+    }
+
     fun containsId(id: String): Boolean = synchronized(lock) {
         itemsById.values.any { it.id == id }
     }

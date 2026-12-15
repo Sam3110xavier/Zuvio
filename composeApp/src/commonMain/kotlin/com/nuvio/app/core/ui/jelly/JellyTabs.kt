@@ -50,7 +50,9 @@ import org.jetbrains.compose.resources.painterResource
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+@Composable
 private fun jellyTabLabelStyle(compactSize: Boolean, active: Boolean) = TextStyle(
+    fontFamily = MaterialTheme.typography.labelSmall.fontFamily,
     fontSize = if (compactSize) 12.sp else 13.sp,
     fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
     textAlign = TextAlign.Center,
@@ -229,6 +231,7 @@ private fun InlineJellyLabel(label: String, labelFraction: Float, color: Color, 
         text = label,
         color = color,
         style = TextStyle(
+            fontFamily = MaterialTheme.typography.labelSmall.fontFamily,
             fontSize = 14.sp,
             lineHeight = 16.sp,
             fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
