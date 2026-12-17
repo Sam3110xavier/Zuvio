@@ -164,6 +164,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
     }
 
     fun remove(fileName: String) {
+        DownloadsStorage.clearPreview(fileName)
         val transfer = store.get(fileName)
         store.remove(fileName)
         transfer?.let(::cancelScheduled)

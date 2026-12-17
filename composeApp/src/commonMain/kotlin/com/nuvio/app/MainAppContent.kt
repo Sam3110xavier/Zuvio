@@ -117,6 +117,7 @@ import com.nuvio.app.features.collection.CollectionSyncService
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import com.nuvio.app.features.downloads.DownloadItem
+import com.nuvio.app.features.downloads.DownloadPreview
 import com.nuvio.app.features.downloads.DownloadSubtitles
 import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.home.ContinueWatchingRewatchMarks
@@ -1045,10 +1046,9 @@ internal fun MainAppContent(
 
         fun openDownloadedItem(item: DownloadItem) {
             val sourceUrl = DownloadsRepository.playableLocalFileUri(item) ?: return
-            val resumeEntry = item.videoId
-                .takeIf { it.isNotBlank() }
-                ?.let(WatchProgressRepository::progressForVideo)
-                ?.takeIf { it.isResumable }
+            val history = item.videoId.takeIf { it.isNotBlank() }?.let(WatchProgressRepository::progressForVideo)
+            val previewPosition = DownloadPreview.position(item, history?.lastUpdatedEpochMs ?: 0L)
+            val resumeEntry = history?.takeIf { previewPosition == null && it.isResumable }
 
             val playerLaunch = PlayerLaunch(
                 profileId = activePlaybackProfileId,
@@ -1073,7 +1073,7 @@ internal fun MainAppContent(
                 videoId = item.videoId,
                 parentMetaId = item.parentMetaId,
                 parentMetaType = item.parentMetaType,
-                initialPositionMs = resumeEntry?.lastPositionMs?.takeIf { it > 0L } ?: 0L,
+                initialPositionMs = previewPosition ?: resumeEntry?.lastPositionMs?.takeIf { it > 0L } ?: 0L,
                 initialProgressFraction = resumeEntry?.progressFraction?.takeIf { it > 0f },
             )
             if (playerSettingsUiState.externalPlayerEnabled) {
