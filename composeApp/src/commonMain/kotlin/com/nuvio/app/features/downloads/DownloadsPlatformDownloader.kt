@@ -16,6 +16,7 @@ internal data class DownloadPlatformRequest(
 
 internal interface DownloadsTaskHandle {
     fun cancel()
+    fun requeue() = cancel()
 }
 
 internal object DownloadTorrentStatsStore {

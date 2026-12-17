@@ -119,40 +119,49 @@ internal class AndroidDownloadScheduler(val context: Context) {
         context.getSystemService(JobScheduler::class.java).forNamespace(JOB_NAMESPACE)
 
     fun restore(item: DownloadItem): DownloadItem {
-        var transfer = store.get(item.fileName)?.takeIf { it.item.id == item.id }
+        val transfer = store.get(item.fileName)?.takeIf { it.item.id == item.id }
             ?: return if (item.status == DownloadStatus.Downloading) {
-                item.copy(status = DownloadStatus.Paused, errorMessage = null)
+                item.copy(status = DownloadStatus.Queued, errorMessage = null)
             } else item
+        if (transfer.item.status == DownloadStatus.Completed) return transfer.item
+        if (item.status == DownloadStatus.Queued) return item
         if (transfer.item.status == DownloadStatus.Downloading && Build.VERSION.SDK_INT >= 34 &&
             jobScheduler().getPendingJob(transfer.jobId) == null) {
-            reschedule(item.fileName)
-            transfer = store.get(item.fileName) ?: transfer
+            // Re-enter the normal queue so network policy and concurrency limits still apply.
+            defer(transfer)
+            return store.get(item.fileName)?.item ?: item.copy(status = DownloadStatus.Queued)
         }
-        return if (item.status == DownloadStatus.Queued && transfer.item.status != DownloadStatus.Completed) item else transfer.item
+        return transfer.item
     }
 
-    fun reschedule(fileName: String) {
-        val transfer = store.get(fileName) ?: return
-        if (transfer.item.status != DownloadStatus.Downloading) return
+    fun reschedule(transfer: AndroidDownloadTransfer) {
+        if (!isActive(transfer)) return
         val scheduled = if (Build.VERSION.SDK_INT >= 34) {
             try {
                 jobScheduler().schedule(buildJob(transfer)) == JobScheduler.RESULT_SUCCESS
             } catch (error: Exception) {
-                Log.w(TAG, "Could not reschedule download $fileName", error)
+                Log.w(TAG, "Could not reschedule job ${transfer.jobId}", error)
                 false
             }
         } else false
-        if (!scheduled) pause(fileName)
+        if (!scheduled) defer(transfer)
     }
 
+    fun defer(transfer: AndroidDownloadTransfer) = stop(transfer, DownloadStatus.Queued)
+
     fun pause(fileName: String) {
-        val transfer = store.get(fileName) ?: return
-        if (transfer.item.status != DownloadStatus.Downloading) return
-        val paused = updateActive(transfer) {
-            it.copy(item = it.item.copy(status = DownloadStatus.Paused, errorMessage = null))
-        }
+        store.get(fileName)?.let { stop(it, DownloadStatus.Paused) }
+    }
+
+    private fun stop(transfer: AndroidDownloadTransfer, status: DownloadStatus) {
+        if (!isActive(transfer)) return
+        val stopped = updateActive(transfer) {
+            it.copy(item = it.item.copy(status = status, errorMessage = null))
+        } ?: return
+        if (stopped.item.status != status) return
         cancelScheduled(transfer)
-        paused?.let { DownloadsLiveStatusPlatform.notifyTransfer(it.item) }
+        if (status == DownloadStatus.Queued) DownloadsLiveStatusPlatform.removeNotification(stopped.item.id)
+        else DownloadsLiveStatusPlatform.notifyTransfer(stopped.item)
     }
 
     fun remove(fileName: String) {
