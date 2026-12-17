@@ -20,12 +20,12 @@ internal object WebDavClient {
             "<d:resourcetype/><d:getcontentlength/><d:getcontenttype/><d:displayname/>" +
             "</d:prop></d:propfind>"
 
-    private val responseRegex = Regex("<(?:[A-Za-z0-9_-]+:)?response\\b[^>]*>(.*?)</(?:[A-Za-z0-9_-]+:)?response>", RegexOption.DOT_MATCHES_ALL)
-    private val hrefRegex = Regex("<(?:[A-Za-z0-9_-]+:)?href\\b[^>]*>(.*?)</(?:[A-Za-z0-9_-]+:)?href>", RegexOption.DOT_MATCHES_ALL)
+    private val responseRegex = Regex("<(?:[A-Za-z0-9_-]+:)?response\\b[^>]*>([\\s\\S]*?)</(?:[A-Za-z0-9_-]+:)?response>")
+    private val hrefRegex = Regex("<(?:[A-Za-z0-9_-]+:)?href\\b[^>]*>([\\s\\S]*?)</(?:[A-Za-z0-9_-]+:)?href>")
     private val collectionRegex = Regex("<(?:[A-Za-z0-9_-]+:)?collection\\b")
     private val lengthRegex = Regex("<(?:[A-Za-z0-9_-]+:)?getcontentlength\\b[^>]*>\\s*(\\d+)\\s*<")
-    private val typeRegex = Regex("<(?:[A-Za-z0-9_-]+:)?getcontenttype\\b[^>]*>(.*?)<", RegexOption.DOT_MATCHES_ALL)
-    private val displayNameRegex = Regex("<(?:[A-Za-z0-9_-]+:)?displayname\\b[^>]*>(.*?)<", RegexOption.DOT_MATCHES_ALL)
+    private val typeRegex = Regex("<(?:[A-Za-z0-9_-]+:)?getcontenttype\\b[^>]*>([\\s\\S]*?)<")
+    private val displayNameRegex = Regex("<(?:[A-Za-z0-9_-]+:)?displayname\\b[^>]*>([\\s\\S]*?)<")
 
     suspend fun list(connection: WebDavConnection, folderUrl: String): List<WebDavEntry> {
         val requestUrl = folderUrl.trimEnd('/') + "/"

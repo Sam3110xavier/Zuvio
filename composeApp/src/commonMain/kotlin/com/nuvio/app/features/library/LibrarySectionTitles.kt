@@ -29,7 +29,8 @@ private val librarySectionTitleResources: Map<String, StringResource> = mapOf(
     "simkl:status:completed" to Res.string.library_status_completed,
     "simkl:status:dropped" to Res.string.library_status_dropped,
     LOCAL_LIBRARY_ALL_KEY to Res.string.library_type_all,
-) + TrackingListStatus.entries.associate { status -> localLibraryStatusKey(status) to status.titleResource }
+) + TrackingListStatus.entries.associate { status -> localLibraryStatusKey(status) to status.titleResource } +
+    NativeLibraryTab.entries.associate { it.rowKey to it.label }
 
 @Composable
 internal fun localizedLibrarySectionTitle(type: String, fallback: String): String =

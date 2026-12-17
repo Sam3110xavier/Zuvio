@@ -158,9 +158,9 @@ class WatchedRepositoryTest {
 
     @Test
     fun snapshot_acknowledgesOnlyDirtyKeyWithEqualOrNewerRemoteItem() {
-        val acknowledgedLocal = watchedItem(id = "acknowledged", markedAtEpochMs = 1_000L)
+        val acknowledgedLocal = watchedItem(id = "acknowledged", markedAtEpochMs = 1_000L).copy(releaseInfo = "2009")
         val stillPendingLocal = watchedItem(id = "still-pending", markedAtEpochMs = 2_000L)
-        val acknowledgedRemote = acknowledgedLocal.copy(name = "server copy")
+        val acknowledgedRemote = acknowledgedLocal.copy(name = "server copy", releaseInfo = null)
         val acknowledgedKey = watchedItemKey(acknowledgedLocal.type, acknowledgedLocal.id)
         val stillPendingKey = watchedItemKey(stillPendingLocal.type, stillPendingLocal.id)
 
@@ -170,7 +170,7 @@ class WatchedRepositoryTest {
             dirtyKeys = setOf(acknowledgedKey, stillPendingKey),
         )
 
-        assertEquals(acknowledgedRemote, merged.items[acknowledgedKey])
+        assertEquals(acknowledgedRemote.copy(releaseInfo = "2009"), merged.items[acknowledgedKey])
         assertEquals(stillPendingLocal, merged.items[stillPendingKey])
         assertEquals(setOf(stillPendingKey), merged.dirtyKeys)
     }

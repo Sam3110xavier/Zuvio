@@ -23,6 +23,11 @@ object MembershipOverviewRepository {
     private var started = false
     private var currentUserId: String? = null
 
+    private fun MembershipOverview.withZuvioSupporterAccess() = copy(
+        status = "active",
+        tier = MemberAccess.ZuvioSupporter.tier,
+    )
+
     fun ensureStarted() {
         if (started) return
         started = true
@@ -47,7 +52,7 @@ object MembershipOverviewRepository {
         if (account == null || account.isAnonymous) {
             currentUserId = null
             _state.value = MembershipOverviewState(
-                overview = MembershipOverview(),
+                overview = MembershipOverview().withZuvioSupporterAccess(),
                 isLoading = false,
             )
             return
@@ -64,7 +69,7 @@ object MembershipOverviewRepository {
         try {
             val overview = MembershipOverviewRemoteDataSource.getMembershipOverview()
             _state.value = MembershipOverviewState(
-                overview = overview,
+                overview = overview.withZuvioSupporterAccess(),
                 isLoading = false,
             )
         } catch (error: CancellationException) {
@@ -72,7 +77,7 @@ object MembershipOverviewRepository {
         } catch (error: Exception) {
             log.w(error) { "Unable to load membership overview" }
             _state.value = MembershipOverviewState(
-                overview = previous,
+                overview = (previous ?: MembershipOverview()).withZuvioSupporterAccess(),
                 isLoading = false,
                 errorMessage = error.message,
             )

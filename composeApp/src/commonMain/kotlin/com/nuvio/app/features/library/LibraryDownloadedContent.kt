@@ -459,7 +459,7 @@ private fun ActiveDownloadCard.captionText(): String {
     }
 }
 
-private fun String.toLibraryDisplayTitle(): String {
+internal fun String.toLibraryDisplayTitle(): String {
     val fallback = localizedStringOrDefault(Res.string.library_other, "Other")
     val normalized = trim()
     if (normalized.isBlank()) return fallback
