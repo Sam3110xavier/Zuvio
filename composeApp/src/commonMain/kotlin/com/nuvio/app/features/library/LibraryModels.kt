@@ -5,11 +5,7 @@ import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.tracking.TrackingAttributedItem
 import com.nuvio.app.features.tracking.TrackingListStatus
-import com.nuvio.app.features.tracking.TrackingMediaKind
-import com.nuvio.app.features.tracking.parseTrackingExternalIds
-import com.nuvio.app.features.tracking.trackingMediaKind
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.Transient
 
 @Serializable
 data class LibraryItem(
@@ -42,18 +38,12 @@ data class LibraryItem(
     val savedAtEpochMs: Long,
     val status: TrackingListStatus? = null,
     val statusUpdatedAt: Long = 0L,
-    val nativeStatus: NativeLibraryStatus? = null,
-    @Transient val playbackOrder: Int? = null,
-    @Transient val nativeAliases: Set<String> = emptySet(),
 ) : TrackingAttributedItem {
     override val trackingContentId: String
         get() = id
 
     val effectiveStatus: TrackingListStatus
-        get() = when (nativeStatus) {
-            NativeLibraryStatus.ON_HOLD, NativeLibraryStatus.DROPPED -> nativeStatus.trackingStatus
-            else -> status ?: TrackingListStatus.PLAN_TO_WATCH
-        }
+        get() = status ?: TrackingListStatus.PLAN_TO_WATCH
 }
 
 data class LibraryStatusChange(
@@ -62,21 +52,6 @@ data class LibraryStatusChange(
     val status: TrackingListStatus,
     val statusUpdatedAt: Long,
 )
-
-@Serializable
-enum class NativeLibraryStatus {
-    PLAN_TO_WATCH,
-    ON_HOLD,
-    DROPPED;
-
-    val trackingStatus: TrackingListStatus
-        get() = TrackingListStatus.valueOf(name)
-
-    companion object {
-        fun fromWireValue(value: String?): NativeLibraryStatus? =
-            entries.firstOrNull { it.name.equals(value?.trim()?.replace(' ', '_'), ignoreCase = true) }
-    }
-}
 
 data class LibrarySection(
     val type: String,
@@ -104,12 +79,10 @@ data class LibraryUiState(
     val isLoaded: Boolean = false,
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
-    val hasPendingStatusSync: Boolean = false,
 )
 
-fun MetaDetails.toLibraryItem(savedAtEpochMs: Long): LibraryItem {
-    val ids = parseTrackingExternalIds(id)
-    return LibraryItem(
+fun MetaDetails.toLibraryItem(savedAtEpochMs: Long): LibraryItem =
+    LibraryItem(
         id = id,
         type = type,
         name = name,
@@ -121,42 +94,9 @@ fun MetaDetails.toLibraryItem(savedAtEpochMs: Long): LibraryItem {
         imdbRating = imdbRating,
         genres = genres,
         posterShape = PosterShape.Poster,
-        imdbId = imdbId ?: ids.imdb,
-        tmdbId = ids.tmdb?.toInt(),
-        mediaCategory = if (trackingMediaKind(type, ids) == TrackingMediaKind.ANIME) "anime" else null,
-        rawPosterUrl = poster,
+        imdbId = id.takeIf { it.startsWith("tt") },
         savedAtEpochMs = savedAtEpochMs,
     )
-}
-
-internal fun List<LibrarySection>.withLibraryMetadata(metadata: Map<Pair<String, String>, LibraryItem>) =
-    if (metadata.isEmpty()) this else map { section ->
-        section.copy(items = section.items.map { item ->
-            metadata[item.type to item.id]?.let(item::withMissingMetadata) ?: item
-        })
-    }
-
-internal fun LibraryItem.withMissingMetadata(parent: LibraryItem): LibraryItem {
-    fun String?.orMetadata(value: String?) = takeUnless { it.isNullOrBlank() } ?: value
-    val useParentTitle = name.isBlank() || name == id || (playbackOrder != null && savedAtEpochMs == 0L)
-    return copy(
-        name = parent.name.takeIf { useParentTitle && it.isNotBlank() && it != parent.id } ?: name,
-        poster = poster.orMetadata(parent.poster),
-        banner = banner.orMetadata(parent.banner),
-        logo = logo.orMetadata(parent.logo),
-        description = description.orMetadata(parent.description),
-        releaseInfo = releaseInfo.orMetadata(parent.releaseInfo),
-        imdbRating = imdbRating.orMetadata(parent.imdbRating),
-        genres = genres.ifEmpty { parent.genres },
-        imdbId = imdbId.orMetadata(parent.imdbId),
-        tmdbId = tmdbId ?: parent.tmdbId,
-        traktId = traktId ?: parent.traktId,
-        mediaCategory = mediaCategory.orMetadata(parent.mediaCategory),
-        rawPosterUrl = rawPosterUrl.orMetadata(parent.rawPosterUrl),
-        landscapePoster = landscapePoster.orMetadata(parent.landscapePoster),
-        addonBaseUrl = addonBaseUrl.orMetadata(parent.addonBaseUrl),
-    )
-}
 
 fun MetaPreview.toLibraryItem(savedAtEpochMs: Long): LibraryItem =
     LibraryItem(
@@ -171,8 +111,6 @@ fun MetaPreview.toLibraryItem(savedAtEpochMs: Long): LibraryItem =
         imdbRating = imdbRating,
         genres = genres,
         posterShape = posterShape,
-        rawPosterUrl = rawPosterUrl,
-        landscapePoster = landscapePoster,
         imdbId = id.takeIf { it.startsWith("tt") },
         savedAtEpochMs = savedAtEpochMs,
     )

@@ -130,43 +130,6 @@ import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun rememberLibraryContinueWatchingItems(watched: WatchedUiState): Pair<List<ContinueWatchingItem>, WatchProgressUiState> {
-    LaunchedEffect(Unit) {
-        AddonRepository.initialize()
-        ContinueWatchingPreferencesRepository.ensureLoaded()
-        val authState = AuthRepository.state.value
-        if (authState !is AuthState.Authenticated || authState.isAnonymous) {
-            WatchProgressSourceCoordinator.ensureStarted()
-        }
-    }
-    val addons by AddonRepository.uiState.collectMappedAsState { state ->
-        state.addons.enabledAddons().toHomeAddonSignals()
-    }
-    val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
-    val progress by remember {
-        WatchProgressRepository.ensureLoaded()
-        WatchProgressRepository.uiState
-    }.collectAsStateWithLifecycle()
-    val preferences by ContinueWatchingPreferencesRepository.uiState.collectAsStateWithLifecycle()
-    val trackingSettings by remember {
-        TrackingSettingsRepository.ensureLoaded()
-        TrackingSettingsRepository.uiState
-    }.collectAsStateWithLifecycle()
-    val network by NetworkStatusRepository.uiState.collectAsStateWithLifecycle()
-    val continuing = rememberContinueWatchingItems(
-        activeProfileId = profileState.activeProfile?.profileIndex ?: 1,
-        watchProgressUiState = progress,
-        watchedUiState = watched,
-        continueWatchingPreferences = preferences,
-        continueWatchingDaysCap = trackingSettings.continueWatchingDaysCap,
-        networkCondition = network.condition,
-        metaProviderKey = addons.metaProviderKey,
-        metaProviderReadinessKey = addons.metaProviderReadinessKey,
-    ).first
-    return continuing to progress
-}
-
-@Composable
 private fun rememberContinueWatchingItems(
     activeProfileId: Int,
     watchProgressUiState: WatchProgressUiState,

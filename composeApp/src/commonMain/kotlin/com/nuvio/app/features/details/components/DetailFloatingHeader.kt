@@ -1,8 +1,7 @@
 package com.nuvio.app.features.details.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -76,7 +75,6 @@ fun DetailFloatingHeader(
     background: (@Composable () -> Unit)? = null,
     onBack: () -> Unit,
     onToggleSaved: () -> Unit,
-    onToggleSavedLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     glassBackdrop: Backdrop? = null,
 ) {
@@ -96,7 +94,7 @@ fun DetailFloatingHeader(
     var logoLoadError by remember(meta.id, meta.logo) {
         mutableStateOf(false)
     }
-    val libraryToolbarItem = LocalLibraryToolbarItem.current.takeIf { onToggleSavedLongClick == null }
+    val libraryToolbarItem = LocalLibraryToolbarItem.current
     if (libraryToolbarItem != null) {
         val libraryLabel = stringResource(
             if (isSaved) Res.string.hero_remove_from_library else Res.string.hero_add_to_library,
@@ -201,7 +199,6 @@ fun DetailFloatingHeader(
                         isSaved = isSaved,
                         enabled = interactive,
                         onClick = onToggleSaved,
-                        onLongClick = onToggleSavedLongClick,
                     )
                 }
             }
@@ -236,18 +233,16 @@ internal fun CinematicHeaderBackdrop(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DetailFloatingHeaderAction(
     isSaved: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
-    onLongClick: (() -> Unit)?,
 ) {
     Box(
         modifier = Modifier
             .size(40.dp)
-            .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLongClick),
+            .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         val contentDescription = if (isSaved) {

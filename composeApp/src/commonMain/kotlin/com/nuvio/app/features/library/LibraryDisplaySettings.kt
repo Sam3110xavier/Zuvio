@@ -36,7 +36,6 @@ data class LibraryDisplaySettingsUiState(
     val viewMode: LibraryViewMode = LibraryViewMode.Saved,
     val selectedSectionKey: String? = null,
     val selectedType: String? = null,
-    val nativeTab: NativeLibraryTab = NativeLibraryTab.PLANNED,
 )
 
 /** Which collection the Library tab shows. */
@@ -104,13 +103,6 @@ object LibraryDisplaySettingsRepository {
         ensureLoaded()
         if (_uiState.value.selectedType == type) return
         _uiState.value = _uiState.value.copy(selectedType = type)
-        persist()
-    }
-
-    fun setNativeTab(tab: NativeLibraryTab) {
-        ensureLoaded()
-        if (_uiState.value.nativeTab == tab) return
-        _uiState.value = _uiState.value.copy(nativeTab = tab, selectedType = null)
         persist()
     }
 
@@ -183,14 +175,12 @@ internal fun sortLibraryItems(
                 .thenBy { it.id },
         )
         LibrarySortOption.ADDED_DESC -> items.sortedWith(
-            providerOrder?.let(::libraryProviderOrderComparator) ?: compareBy<LibraryItem> { it.playbackOrder }
-                .thenByDescending { it.savedAtEpochMs }
+            providerOrder?.let(::libraryProviderOrderComparator) ?: compareByDescending<LibraryItem> { it.savedAtEpochMs }
                 .thenBy { libraryTitleTieBreakKey(it) }
                 .thenBy { it.id },
         )
         LibrarySortOption.ADDED_ASC -> items.sortedWith(
-            providerOrder?.let(::libraryProviderOrderComparator) ?: compareByDescending<LibraryItem> { it.playbackOrder }
-                .thenBy { it.savedAtEpochMs }
+            providerOrder?.let(::libraryProviderOrderComparator) ?: compareBy<LibraryItem> { it.savedAtEpochMs }
                 .thenBy { libraryTitleTieBreakKey(it) }
                 .thenBy { it.id },
         )
@@ -235,19 +225,18 @@ internal fun buildLibraryVerticalProjection(
     selectedGenre: String? = null,
     selectedYear: String? = null,
     watchedFilter: LibraryWatchedFilter = LibraryWatchedFilter.ALL,
-    preserveRows: Boolean = false,
-    keepUnavailableFilters: Boolean = false,
     isWatched: (LibraryItem) -> Boolean = { false },
 ): LibraryVerticalProjection {
-    val statusSections = !preserveRows && !sourceMode.isRemoteTrackingSource && sections.any { isLocalLibraryStatusKey(it.type) }
-    val availableSections = if (!preserveRows && sourceMode.isRemoteTrackingSource) sections else if (statusSections) {
+    val availableSections = if (sourceMode.isRemoteTrackingSource) {
+        sections
+    } else {
         listOf(LibrarySection(LOCAL_LIBRARY_ALL_KEY, "All", sections.flatMap(LibrarySection::items))) + sections
-    } else emptyList()
-    val selectedSection = if (!preserveRows && sourceMode.isRemoteTrackingSource) {
+    }
+    val selectedSection = if (sourceMode.isRemoteTrackingSource) {
         sections.firstOrNull { it.type == selectedSectionKey } ?: sections.firstOrNull()
-    } else if (statusSections) {
+    } else {
         sections.firstOrNull { it.type == selectedSectionKey }
-    } else null
+    }
     val baseEntries = if (selectedSection != null) {
         selectedSection.items.map { item -> LibraryVerticalEntry(item, selectedSection) }
     } else {
@@ -255,23 +244,29 @@ internal fun buildLibraryVerticalProjection(
             section.items.map { item -> LibraryVerticalEntry(item, section) }
         }
     }
-    val facetEntries = if (preserveRows) baseEntries else baseEntries.distinctBy { libraryDisplayItemKey(it.item) }
-    val availableTypes = facetEntries
+    val deduplicatedEntries = LinkedHashMap<String, LibraryVerticalEntry>()
+    baseEntries.forEach { entry ->
+        val key = libraryDisplayItemKey(entry.item)
+        if (key !in deduplicatedEntries) {
+            deduplicatedEntries[key] = entry
+        }
+    }
+    val availableTypes = deduplicatedEntries.values
         .map { entry -> (entry.item.mediaCategory ?: entry.item.type).normalizedLibraryType() }
         .filter { it.isNotBlank() }
         .distinct()
         .sortedWith(compareBy<String> { type -> LibraryTypeOrder.indexOf(type).takeIf { it >= 0 } ?: LibraryTypeOrder.size }.thenBy { it })
     val effectiveType = selectedType
         ?.normalizedLibraryType()
-        ?.takeIf { keepUnavailableFilters || it in availableTypes }
-    val typeFilteredEntries = facetEntries.filter { entry ->
+        ?.takeIf { it in availableTypes }
+    val typeFilteredEntries = deduplicatedEntries.values.filter { entry ->
         effectiveType == null || (entry.item.mediaCategory ?: entry.item.type).normalizedLibraryType() == effectiveType
     }
     val effectiveGenre = selectedGenre?.takeIf { genre ->
-        keepUnavailableFilters || typeFilteredEntries.any { entry -> entry.item.hasLibraryGenre(genre) }
+        typeFilteredEntries.any { entry -> entry.item.hasLibraryGenre(genre) }
     }
     val effectiveYear = selectedYear?.takeIf { year ->
-        keepUnavailableFilters || typeFilteredEntries.any { entry -> libraryReleaseYear(entry.item)?.toString() == year }
+        typeFilteredEntries.any { entry -> libraryReleaseYear(entry.item)?.toString() == year }
     }
     val genreOptions = typeFilteredEntries
         .filter { entry -> effectiveYear == null || libraryReleaseYear(entry.item)?.toString() == effectiveYear }
@@ -289,7 +284,7 @@ internal fun buildLibraryVerticalProjection(
         .entries
         .sortedByDescending { it.key }
         .map { (year, count) -> LibraryFilterOption(key = year, count = count) }
-    val entriesForTypeCounts = facetEntries.filter { entry ->
+    val entriesForTypeCounts = deduplicatedEntries.values.filter { entry ->
         (effectiveGenre == null || entry.item.hasLibraryGenre(effectiveGenre)) &&
             (effectiveYear == null || libraryReleaseYear(entry.item)?.toString() == effectiveYear)
     }
@@ -306,7 +301,7 @@ internal fun buildLibraryVerticalProjection(
             }
     }
     val entryByKey = filteredEntries.associateBy { entry -> libraryDisplayItemKey(entry.item) }
-    val sortedEntries = if (preserveRows) filteredEntries else sortLibraryItems(
+    val sortedEntries = sortLibraryItems(
         items = filteredEntries.map { entry -> entry.item },
         selected = sortOption,
         sourceMode = sourceMode,
@@ -316,21 +311,18 @@ internal fun buildLibraryVerticalProjection(
 
     return LibraryVerticalProjection(
         availableSections = availableSections,
-        selectedSectionKey = selectedSection?.type ?: LOCAL_LIBRARY_ALL_KEY.takeIf { statusSections },
-        availableTypes = if (effectiveType != null && effectiveType !in availableTypes) availableTypes + effectiveType else availableTypes,
+        selectedSectionKey = selectedSection?.type ?: LOCAL_LIBRARY_ALL_KEY.takeUnless { sourceMode.isRemoteTrackingSource },
+        availableTypes = availableTypes,
         selectedType = effectiveType,
         entries = sortedEntries,
         typeCounts = typeCounts,
         allTypesCount = entriesForTypeCounts.size,
-        availableGenres = genreOptions.withSelectedFilter(effectiveGenre),
+        availableGenres = genreOptions,
         selectedGenre = effectiveGenre,
-        availableYears = yearOptions.withSelectedFilter(effectiveYear),
+        availableYears = yearOptions,
         selectedYear = effectiveYear,
     )
 }
-
-private fun List<LibraryFilterOption>.withSelectedFilter(selected: String?): List<LibraryFilterOption> =
-    if (selected != null && none { it.key.equals(selected, ignoreCase = true) }) this + LibraryFilterOption(selected, 0) else this
 
 private val LibraryTypeOrder = listOf("movie", "series", "tv", "show", "anime")
 
@@ -345,7 +337,6 @@ internal fun encodeLibraryDisplaySettings(state: LibraryDisplaySettingsUiState):
             viewMode = state.viewMode.name,
             selectedSectionKey = state.selectedSectionKey,
             selectedType = state.selectedType,
-            nativeTab = state.nativeTab.name,
         ),
     )
 
@@ -369,8 +360,6 @@ internal fun decodeLibraryDisplaySettings(payload: String?): LibraryDisplaySetti
             ?: LibraryViewMode.Saved,
         selectedSectionKey = stored?.selectedSectionKey,
         selectedType = stored?.selectedType,
-        nativeTab = NativeLibraryTab.entries.firstOrNull { it.name == stored?.nativeTab }
-            ?: NativeLibraryTab.PLANNED,
     )
 }
 
@@ -397,10 +386,7 @@ private fun libraryTitleTieBreakKey(item: LibraryItem): String =
         .lowercase()
 
 internal fun libraryDisplayItemKey(item: LibraryItem): String =
-    libraryDisplayItemKey(item.type, item.id)
-
-internal fun libraryDisplayItemKey(type: String, id: String): String =
-    "${type.normalizedLibraryType()}:${id.trim()}"
+    "${item.type.normalizedLibraryType()}:${item.id.trim()}"
 
 private fun String.normalizedLibraryType(): String = trim().lowercase()
 
@@ -414,7 +400,6 @@ private data class StoredLibraryDisplaySettings(
     @SerialName("view_mode") val viewMode: String? = null,
     @SerialName("selected_section_key") val selectedSectionKey: String? = null,
     @SerialName("selected_type") val selectedType: String? = null,
-    @SerialName("native_tab") val nativeTab: String? = null,
 )
 
 private fun libraryProviderOrderComparator(ranks: Map<String, Int>): Comparator<LibraryItem> =
