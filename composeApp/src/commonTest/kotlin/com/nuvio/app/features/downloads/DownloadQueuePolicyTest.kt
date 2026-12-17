@@ -1,5 +1,7 @@
 package com.nuvio.app.features.downloads
 
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -29,6 +31,29 @@ class DownloadQueuePolicyTest {
         createdAtEpochMs = createdAt,
         updatedAtEpochMs = createdAt,
     )
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test fun `rejected starts back off without blocking another download`() = runTest {
+        val policy = DownloadQueuePolicy(1, 1, 1, true)
+        val queue = listOf(item("first"), item("second", createdAt = 1))
+        var retries = 0
+        val recovery = DownloadQueueRecovery(this) { retries++ }
+        repeat(5) {
+            recovery.defer("first")
+            recovery.defer("first")
+            assertEquals("second", policy.nextToStart(queue, recovery.deferred)?.id)
+            advanceUntilIdle()
+        }
+        assertEquals(4, retries)
+        assertEquals(52_000L, testScheduler.currentTime)
+        assertTrue("first" in recovery.deferred)
+        recovery.reset()
+        assertEquals("first", policy.nextToStart(queue, recovery.deferred)?.id)
+        recovery.defer("first")
+        recovery.forget("first")
+        advanceUntilIdle()
+        assertEquals(4, retries)
+    }
 
     @Test fun `network policy blocks starts`() {
         assertFalse(DownloadQueuePolicy(3, 2, 2, false).canStart("show", emptyList()))

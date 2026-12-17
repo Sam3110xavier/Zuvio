@@ -87,6 +87,28 @@ class AndroidDownloadLifecycleTest {
     }
 
     @Test
+    fun manualPauseSurvivesRecreationWhileQueued() {
+        val context = RuntimeEnvironment.getApplication()
+        val scheduler = AndroidDownloadScheduler(context)
+        val item = downloadItem().copy(fileName = "queued-pause.mkv")
+        scheduler.defer(scheduler.store.begin(item))
+        val queued = scheduler.restore(item)
+        val paused = queued.copy(status = DownloadStatus.Paused, updatedAtEpochMs = queued.updatedAtEpochMs + 1)
+        assertEquals(paused, AndroidDownloadScheduler(context).restore(paused))
+    }
+
+    @Test
+    fun notificationForAnotherProfileQueuesWithoutStartingAJob() {
+        val scheduler = AndroidDownloadScheduler(RuntimeEnvironment.getApplication())
+        val item = downloadItem().copy(fileName = "other-profile.mkv")
+        val transfer = scheduler.store.begin(item)
+        scheduler.pause(item.fileName)
+        scheduler.queueForProfile(transfer)
+        assertEquals(DownloadStatus.Queued, scheduler.restore(item).status)
+        assertFalse(scheduler.isActive(transfer))
+    }
+
+    @Test
     fun staleWorkerCannotOverwriteAResumedTransfer() {
         val store = AndroidDownloadStore(temporary.newFolder())
         val first = store.begin(downloadItem())

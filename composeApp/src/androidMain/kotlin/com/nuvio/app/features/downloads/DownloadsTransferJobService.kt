@@ -3,8 +3,6 @@ package com.nuvio.app.features.downloads
 import android.app.job.JobParameters
 import android.app.job.JobService
 import androidx.annotation.RequiresApi
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.ProcessLifecycleOwner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -61,13 +59,9 @@ class DownloadsTransferJobService : JobService() {
         val transfer = scheduler.store.get(fileName)?.takeIf { it.generation == generation } ?: return false
         if (!scheduler.isActive(transfer)) return false
         android.util.Log.i("NuvioDownloads", "Active job stopped: id=${params.jobId}, reason=${params.stopReason}")
-        // In-app and notification pauses already changed the stored status before cancelling.
+        // Respect explicit Android stops. Other active jobs use JobScheduler's retry policy.
         if (params.stopReason == JobParameters.STOP_REASON_USER) {
-            if (ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-                scheduler.reschedule(transfer)
-            } else {
-                scheduler.defer(transfer)
-            }
+            scheduler.pause(fileName)
             return false
         }
         return true
