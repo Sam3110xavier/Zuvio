@@ -55,7 +55,17 @@ internal suspend fun transferAndroidDownload(
                 activeCall.set(call)
                 ensureActive()
                 call.execute().use { response ->
+                    val responseValidator = response.header("ETag")?.takeUnless { it.startsWith("W/") }
+                        ?: response.header("Last-Modified")
                     if (response.code == 416 && offset > 0L && !restarted) {
+                        val length = response.header("Content-Range")?.trim()
+                            ?.takeIf { it.startsWith("bytes */") }?.substringAfter('/')?.toLongOrNull()
+                        if (length == offset && (item.totalBytes == null || item.totalBytes == offset) &&
+                            (validator == null || responseValidator == null || validator == responseValidator)
+                        ) {
+                            onProgress(offset, offset)
+                            return@async
+                        }
                         offset = 0L
                         restarted = true
                         return@use
@@ -69,10 +79,16 @@ internal suspend fun transferAndroidDownload(
                     val startingBytes = if (resumed) offset else 0L
                     val body = response.body ?: throw IOException("Download response is empty")
                     val contentLength = body.contentLength().takeIf { it >= 0L }
-                    val totalBytes = range?.second ?: contentLength?.let { startingBytes + it }
-                    val responseValidator = response.header("ETag")?.takeUnless { it.startsWith("W/") }
-                        ?: response.header("Last-Modified")
-                    onHeaders(totalBytes, responseValidator)
+                    if ((!resumed && response.code != 200) || contentLength == 0L || !body.source().request(1L)) {
+                        throw IOException("Expected a non-empty download")
+                    }
+                    if (resumed && validator != null && responseValidator != null && responseValidator != validator) {
+                        throw IOException("Download source changed during resume")
+                    }
+                    val totalBytes = if (resumed) {
+                        range?.second ?: throw IOException("Unknown size for partial download")
+                    } else contentLength
+                    onHeaders(totalBytes, responseValidator ?: validator.takeIf { resumed })
                     var downloaded = startingBytes
                     onProgress(downloaded, totalBytes)
                     body.byteStream().use { input ->
@@ -90,7 +106,7 @@ internal suspend fun transferAndroidDownload(
                         }
                     }
                     ensureActive()
-                    if (totalBytes != null && downloaded != totalBytes) {
+                    if (downloaded == 0L || (totalBytes != null && downloaded != totalBytes)) {
                         throw IOException("Download ended before all bytes were received")
                     }
                     return@async
