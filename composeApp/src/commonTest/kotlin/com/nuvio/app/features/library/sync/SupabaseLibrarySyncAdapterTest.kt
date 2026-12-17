@@ -1,14 +1,18 @@
 package com.nuvio.app.features.library.sync
 
 import com.nuvio.app.features.library.LibraryItem
+import com.nuvio.app.features.library.LibraryStatusChange
 import com.nuvio.app.features.library.NativeLibraryStatus
 import com.nuvio.app.features.library.LibraryLocalState
 import com.nuvio.app.features.library.LibraryStoragePayloadCodec
 import com.nuvio.app.features.library.toMetaPreview
+import com.nuvio.app.features.tracking.TrackingListStatus
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -94,6 +98,58 @@ class SupabaseLibrarySyncAdapterTest {
     }
 
     @Test
+    fun `library push sends the status with its time`() {
+        val item = LibraryItem(
+            id = "tt123",
+            type = "series",
+            name = "Show",
+            savedAtEpochMs = 1L,
+            status = TrackingListStatus.ON_HOLD,
+            statusUpdatedAt = 42L,
+        )
+
+        val payload = json.parseToJsonElement(json.encodeToString(item.toSyncItem())).jsonObject
+
+        assertEquals("hold", payload.getValue("status").jsonPrimitive.content)
+        assertEquals(42L, payload.getValue("status_updated_at").jsonPrimitive.long)
+        assertEquals(item, json.decodeFromString<LibrarySyncItem>(payload.toString()).toLibraryItem())
+    }
+
+    @Test
+    fun `items without a status leave the server status alone`() {
+        val item = LibraryItem(id = "tt123", type = "movie", name = "Movie", savedAtEpochMs = 1L, statusUpdatedAt = 42L)
+
+        val payload = json.parseToJsonElement(json.encodeToString(item.toSyncItem())).jsonObject
+
+        assertEquals(JsonNull, payload.getValue("status"))
+        assertEquals(JsonNull, payload.getValue("status_updated_at"))
+    }
+
+    @Test
+    fun `snapshot and delta rows read the status`() {
+        val snapshot = json.decodeFromString<LibrarySyncItem>(
+            """{"content_id":"tt1","content_type":"movie","status":"completed","status_updated_at":9}""",
+        ).toLibraryItem()
+        val delta = json.decodeFromString<LibraryDeltaSyncItem>(
+            """{"event_id":1,"operation":"upsert","content_id":"tt2","content_type":"series","status":"dropped","status_updated_at":11}""",
+        ).toLibraryItem()
+        val unknown = json.decodeFromString<LibrarySyncItem>(
+            """{"content_id":"tt3","content_type":"series","status":"rewatching","status_updated_at":12}""",
+        ).toLibraryItem()
+        val legacy = json.decodeFromString<LibrarySyncItem>(
+            """{"content_id":"tt4","content_type":"series"}""",
+        ).toLibraryItem()
+
+        assertEquals(TrackingListStatus.COMPLETED, snapshot.status)
+        assertEquals(9L, snapshot.statusUpdatedAt)
+        assertEquals(TrackingListStatus.DROPPED, delta.status)
+        assertEquals(11L, delta.statusUpdatedAt)
+        assertNull(unknown.status)
+        assertNull(legacy.status)
+        assertEquals(0L, legacy.statusUpdatedAt)
+    }
+
+    @Test
     fun `compatibility status restores a fresh login without overriding native status`() {
         val remote = LibraryItem("tt123", "movie", "Title", savedAtEpochMs = 42L)
         val entry = CompatibilityStatus(remote.toLibrarySyncKey(), 42L, NativeLibraryStatus.ON_HOLD)
@@ -144,16 +200,31 @@ class SupabaseLibrarySyncAdapterTest {
         val legacy = LibraryItem("tmdb:42", "movie", "Film", savedAtEpochMs = 10L)
         val state = loadedState(listOf(legacy))
         val token = state.snapshot().token
-        state.moveNativeItem(1, legacy, NativeLibraryStatus.ON_HOLD)
+        val before = assertNotNull(state.moveNativeItem(1, legacy, NativeLibraryStatus.ON_HOLD)).items.single()
         val enriched = legacy.copy(imdbId = "tt123", tmdbId = 42)
         val upgraded = assertNotNull(state.mergeNativeIds(token, listOf(enriched)))
-        assertEquals(enriched.copy(nativeStatus = NativeLibraryStatus.ON_HOLD), upgraded.items.single())
+        assertEquals(TrackingListStatus.ON_HOLD, before.status)
+        assertEquals(NativeLibraryStatus.ON_HOLD, before.nativeStatus)
+        assertEquals(before.copy(imdbId = "tt123", tmdbId = 42), upgraded.items.single())
         assertEquals(listOf(legacy.toLibrarySyncKey()), upgraded.pendingUpsertKeys)
         assertNull(state.mergeNativeIds(token, listOf(enriched)))
         state.remove(legacy.id, legacy.type)
         assertNull(state.mergeNativeIds(token, listOf(enriched)))
         state.beginProfileLoad(2)
         assertNull(state.mergeNativeIds(token, listOf(enriched)))
+    }
+
+    @Test
+    fun `manual hold survives newer automatic playback and sync round trip`() {
+        val item = LibraryItem("tt1", "series", "Show", savedAtEpochMs = 12L, nativeStatus = NativeLibraryStatus.ON_HOLD)
+        val state = loadedState()
+        val held = state.upsert(item)
+        val change = LibraryStatusChange("tt1", "series", TrackingListStatus.WATCHING, 20L)
+        assertEquals(0, state.setStatuses(listOf(change), held.token).affectedCount)
+        val restored = state.snapshot().items.single().toSyncItem().toLibraryItem()
+        assertEquals(NativeLibraryStatus.ON_HOLD, restored.nativeStatus)
+        assertEquals(TrackingListStatus.ON_HOLD, restored.status)
+        assertEquals(12L, restored.statusUpdatedAt)
     }
 
     private fun loadedState(items: List<LibraryItem> = emptyList()): LibraryLocalState {

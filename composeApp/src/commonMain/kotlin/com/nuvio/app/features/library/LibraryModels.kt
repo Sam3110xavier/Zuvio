@@ -4,6 +4,7 @@ import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.tracking.TrackingAttributedItem
+import com.nuvio.app.features.tracking.TrackingListStatus
 import com.nuvio.app.features.tracking.TrackingMediaKind
 import com.nuvio.app.features.tracking.parseTrackingExternalIds
 import com.nuvio.app.features.tracking.trackingMediaKind
@@ -39,19 +40,37 @@ data class LibraryItem(
     override val trackingProviderItemId: String? = null,
     override val trackingSourceUrl: String? = null,
     val savedAtEpochMs: Long,
+    val status: TrackingListStatus? = null,
+    val statusUpdatedAt: Long = 0L,
     val nativeStatus: NativeLibraryStatus? = null,
     @Transient val playbackOrder: Int? = null,
     @Transient val nativeAliases: Set<String> = emptySet(),
 ) : TrackingAttributedItem {
     override val trackingContentId: String
         get() = id
+
+    val effectiveStatus: TrackingListStatus
+        get() = when (nativeStatus) {
+            NativeLibraryStatus.ON_HOLD, NativeLibraryStatus.DROPPED -> nativeStatus.trackingStatus
+            else -> status ?: TrackingListStatus.PLAN_TO_WATCH
+        }
 }
+
+data class LibraryStatusChange(
+    val contentId: String,
+    val contentType: String,
+    val status: TrackingListStatus,
+    val statusUpdatedAt: Long,
+)
 
 @Serializable
 enum class NativeLibraryStatus {
     PLAN_TO_WATCH,
     ON_HOLD,
     DROPPED;
+
+    val trackingStatus: TrackingListStatus
+        get() = TrackingListStatus.valueOf(name)
 
     companion object {
         fun fromWireValue(value: String?): NativeLibraryStatus? =

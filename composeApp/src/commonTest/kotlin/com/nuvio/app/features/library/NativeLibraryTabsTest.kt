@@ -1,5 +1,6 @@
 package com.nuvio.app.features.library
 
+import com.nuvio.app.features.tracking.TrackingListStatus
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import com.nuvio.app.features.watched.WatchedItem
 import com.nuvio.app.features.watched.WatchedUiState
@@ -222,6 +223,22 @@ class NativeLibraryTabsTest {
             assertEquals(false, matchesMovieProgress("tt123", "series", ids, setOf("movie", "film")))
             assertEquals(false, matchesMovieProgress("tt999", "movie", ids, setOf("movie", "film")))
         }
+    }
+
+    @Test
+    fun `status-only cloud rows restore manual tabs without adding stale playback to Watching`() {
+        val items = listOf(
+            title("held").copy(status = TrackingListStatus.ON_HOLD),
+            title("dropped").copy(status = TrackingListStatus.DROPPED),
+            title("stale").copy(status = TrackingListStatus.WATCHING),
+        )
+        val view = LibraryUiState(items = items, sections = localLibraryStatusSections(items)).nativeTitleProjection()
+        val rows = buildNativeLibraryRows(view.sections, emptyMap(), emptyMap()) { false }
+            .associate { it.type to it.items.map(LibraryItem::id) }
+        assertEquals(listOf("held"), rows[NativeLibraryTab.ON_HOLD.rowKey])
+        assertEquals(listOf("dropped"), rows[NativeLibraryTab.DROPPED.rowKey])
+        assertEquals(listOf("stale"), rows[NativeLibraryTab.PLANNED.rowKey])
+        assertEquals(null, rows[NativeLibraryTab.WATCHING.rowKey])
     }
 
     private fun title(id: String, status: NativeLibraryStatus? = null) =

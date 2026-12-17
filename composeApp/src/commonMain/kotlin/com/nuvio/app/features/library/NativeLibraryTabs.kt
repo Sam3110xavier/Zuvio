@@ -3,6 +3,7 @@ package com.nuvio.app.features.library
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import com.nuvio.app.features.home.rememberLibraryContinueWatchingItems
+import com.nuvio.app.features.tracking.TrackingListStatus
 import com.nuvio.app.features.tracking.TrackingMediaKind
 import com.nuvio.app.features.tracking.parseTrackingExternalIds
 import com.nuvio.app.features.tracking.trackingMediaKind
@@ -120,8 +121,12 @@ internal val nativeRepresentativeOrder = compareByDescending<LibraryItem> {
     .thenBy { it.id }
 
 internal fun LibraryUiState.nativeTitleProjection(): LibraryUiState {
-    val groups = items.nativeTitleGroups()
-    if (groups.size == items.size) return this
+    val groups = items.map { item ->
+        if (item.nativeStatus == null && (item.status == TrackingListStatus.ON_HOLD || item.status == TrackingListStatus.DROPPED)) {
+            item.copy(nativeStatus = NativeLibraryStatus.valueOf(item.status.name))
+        } else item
+    }.nativeTitleGroups()
+    if (groups.size == items.size && sections.none { isLocalLibraryStatusKey(it.type) }) return this
     val titles = groups.map { group ->
         if (group.size == 1) group.single() else {
             val ordered = group.sortedWith(nativeRepresentativeOrder)

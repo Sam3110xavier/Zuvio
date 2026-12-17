@@ -24,13 +24,13 @@ internal fun reconcileLibrarySnapshot(
 ): LibrarySnapshotReconciliation {
     val serverItemsByKey = serverItems.associateTo(mutableMapOf()) { item ->
         val key = libraryItemKey(item.id, item.type)
-        key to item.withPreviousNativeFields(localItemsByKey[key])
+        key to item.withPreservedLocalStatus(localItemsByKey[key]).withPreviousNativeFields(localItemsByKey[key])
     }
     val pendingUpserts = pendingUpsertKeysByKey.toMutableMap()
     val pendingDeletes = pendingDeleteKeysByKey.toMutableMap()
     pendingDeletes.keys.forEach(serverItemsByKey::remove)
     pendingUpserts.keys.forEach { key ->
-        localItemsByKey[key]?.let { item -> serverItemsByKey[key] = item }
+        localItemsByKey[key]?.let { item -> serverItemsByKey[key] = item.withNewerStatusFrom(serverItemsByKey[key]) }
     }
 
     return LibrarySnapshotReconciliation(
@@ -52,10 +52,15 @@ internal fun reconcileLibraryDelta(
 
     events.sortedBy(LibraryDeltaEvent::eventId).forEach { event ->
         val key = libraryItemKey(event.item.id, event.item.type)
-        if (key in pendingUpsertKeysByKey || key in pendingDeleteKeysByKey) return@forEach
+        val operation = event.operation.trim().lowercase()
+        if (key in pendingDeleteKeysByKey) return@forEach
+        if (key in pendingUpsertKeysByKey) {
+            if (operation == "upsert") items[key]?.let { item -> items[key] = item.withNewerStatusFrom(event.item) }
+            return@forEach
+        }
 
-        when (event.operation.trim().lowercase()) {
-            "upsert" -> items[key] = event.item.withPreviousNativeFields(items[key])
+        when (operation) {
+            "upsert" -> items[key] = event.item.withPreservedLocalStatus(items[key]).withPreviousNativeFields(items[key])
             "delete" -> items.remove(key)
         }
     }
@@ -70,10 +75,28 @@ internal fun reconcileLibraryDelta(
     )
 }
 
+private fun LibraryItem.withPreservedLocalStatus(localItem: LibraryItem?): LibraryItem =
+    if (status == null && localItem?.status != null) {
+        copy(status = localItem.status, statusUpdatedAt = localItem.statusUpdatedAt)
+    } else {
+        this
+    }
+
+private fun LibraryItem.withNewerStatusFrom(remoteItem: LibraryItem?): LibraryItem {
+    val remoteStatus = remoteItem?.status ?: return this
+    return if (remoteItem.statusUpdatedAt > statusUpdatedAt) {
+        copy(status = remoteStatus, statusUpdatedAt = remoteItem.statusUpdatedAt, nativeStatus = remoteItem.nativeStatus)
+    } else {
+        this
+    }
+}
+
 private fun LibraryItem.withPreviousNativeFields(previous: LibraryItem?): LibraryItem {
     if (previous == null) return this
     return copy(
-        nativeStatus = nativeStatus ?: previous.nativeStatus?.takeIf { savedAtEpochMs == previous.savedAtEpochMs },
+        nativeStatus = nativeStatus ?: previous.nativeStatus?.takeIf {
+            savedAtEpochMs == previous.savedAtEpochMs && statusUpdatedAt <= previous.statusUpdatedAt
+        },
         imdbId = imdbId ?: previous.imdbId,
         tmdbId = tmdbId ?: previous.tmdbId,
         mediaCategory = mediaCategory ?: previous.mediaCategory,

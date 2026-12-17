@@ -6,6 +6,7 @@ import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.core.sync.putSyncOriginClientId
 import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.library.LibraryItem
+import com.nuvio.app.features.tracking.TrackingListStatus
 import com.nuvio.app.features.library.NativeLibraryStatus
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.EncodeDefault
@@ -254,6 +255,8 @@ internal data class LibrarySyncItem(
     override val genres: List<String> = emptyList(),
     @SerialName("addon_base_url") override val addonBaseUrl: String? = null,
     @SerialName("added_at") override val addedAt: Long = 0,
+    override val status: String? = null,
+    @SerialName("status_updated_at") override val statusUpdatedAt: Long? = null,
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     @SerialName("native_status") override val nativeStatus: String? = null,
@@ -279,6 +282,8 @@ internal data class LibraryDeltaSyncItem(
     override val genres: List<String> = emptyList(),
     @SerialName("addon_base_url") override val addonBaseUrl: String? = null,
     @SerialName("added_at") override val addedAt: Long = 0,
+    override val status: String? = null,
+    @SerialName("status_updated_at") override val statusUpdatedAt: Long? = null,
     @SerialName("native_status") override val nativeStatus: String? = null,
     @SerialName("imdb_id") override val imdbId: String? = null,
     @SerialName("tmdb_id") override val tmdbId: Int? = null,
@@ -299,6 +304,8 @@ internal interface LibrarySyncFields {
     val genres: List<String>
     val addonBaseUrl: String?
     val addedAt: Long
+    val status: String?
+    val statusUpdatedAt: Long?
     val nativeStatus: String?
     val imdbId: String?
     val tmdbId: Int?
@@ -323,6 +330,8 @@ internal fun LibrarySyncFields.toLibraryItem(): LibraryItem =
         tmdbId = tmdbId,
         mediaCategory = mediaCategory,
         savedAtEpochMs = addedAt,
+        status = TrackingListStatus.fromWireValue(status),
+        statusUpdatedAt = statusUpdatedAt ?: 0L,
         nativeStatus = NativeLibraryStatus.fromWireValue(nativeStatus),
     )
 
@@ -344,6 +353,8 @@ internal fun LibraryItem.toSyncItem(): LibrarySyncItem =
         tmdbId = tmdbId,
         mediaCategory = mediaCategory,
         addedAt = savedAtEpochMs,
+        status = status?.wireValue,
+        statusUpdatedAt = status?.let { statusUpdatedAt },
         nativeStatus = nativeStatus?.name?.lowercase(),
     )
 

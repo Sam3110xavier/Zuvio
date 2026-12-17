@@ -239,12 +239,15 @@ internal fun buildLibraryVerticalProjection(
     keepUnavailableFilters: Boolean = false,
     isWatched: (LibraryItem) -> Boolean = { false },
 ): LibraryVerticalProjection {
-    val availableSections = if (!preserveRows && sourceMode.isRemoteTrackingSource) sections else emptyList()
-    val selectedSection = if (availableSections.isNotEmpty()) {
+    val statusSections = !preserveRows && !sourceMode.isRemoteTrackingSource && sections.any { isLocalLibraryStatusKey(it.type) }
+    val availableSections = if (!preserveRows && sourceMode.isRemoteTrackingSource) sections else if (statusSections) {
+        listOf(LibrarySection(LOCAL_LIBRARY_ALL_KEY, "All", sections.flatMap(LibrarySection::items))) + sections
+    } else emptyList()
+    val selectedSection = if (!preserveRows && sourceMode.isRemoteTrackingSource) {
         sections.firstOrNull { it.type == selectedSectionKey } ?: sections.firstOrNull()
-    } else {
-        null
-    }
+    } else if (statusSections) {
+        sections.firstOrNull { it.type == selectedSectionKey }
+    } else null
     val baseEntries = if (selectedSection != null) {
         selectedSection.items.map { item -> LibraryVerticalEntry(item, selectedSection) }
     } else {
@@ -313,7 +316,7 @@ internal fun buildLibraryVerticalProjection(
 
     return LibraryVerticalProjection(
         availableSections = availableSections,
-        selectedSectionKey = selectedSection?.type,
+        selectedSectionKey = selectedSection?.type ?: LOCAL_LIBRARY_ALL_KEY.takeIf { statusSections },
         availableTypes = if (effectiveType != null && effectiveType !in availableTypes) availableTypes + effectiveType else availableTypes,
         selectedType = effectiveType,
         entries = sortedEntries,
