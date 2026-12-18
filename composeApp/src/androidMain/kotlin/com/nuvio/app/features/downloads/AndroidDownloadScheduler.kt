@@ -1,6 +1,7 @@
 package com.nuvio.app.features.downloads
 
 import android.app.job.JobInfo
+import android.app.job.JobParameters
 import android.app.job.JobScheduler
 import android.content.ComponentName
 import android.content.Context
@@ -146,19 +147,29 @@ internal class AndroidDownloadScheduler(val context: Context) {
         if (updated?.item?.status == DownloadStatus.Queued) DownloadsLiveStatusPlatform.removeNotification(updated.item.id)
     }
 
+    @RequiresApi(34)
+    fun onJobStopped(transfer: AndroidDownloadTransfer, reason: Int): Boolean {
+        // Both Pause controls persist Paused before cancelling the job. Ignore stale callbacks.
+        if (!isActive(transfer)) return false
+        if (reason != JobParameters.STOP_REASON_USER) return true
+        // Android has already stopped this job. Let the bounded app queue handle recovery.
+        stop(transfer, DownloadStatus.Queued, cancelJob = false)
+        return false
+    }
+
     fun defer(transfer: AndroidDownloadTransfer) = stop(transfer, DownloadStatus.Queued)
 
     fun pause(fileName: String) {
         store.get(fileName)?.let { stop(it, DownloadStatus.Paused) }
     }
 
-    private fun stop(transfer: AndroidDownloadTransfer, status: DownloadStatus) {
+    private fun stop(transfer: AndroidDownloadTransfer, status: DownloadStatus, cancelJob: Boolean = true) {
         if (!isActive(transfer)) return
         val stopped = updateActive(transfer) {
             it.copy(item = it.item.copy(status = status, errorMessage = null))
         } ?: return
         if (stopped.item.status != status) return
-        cancelScheduled(transfer)
+        if (cancelJob) cancelScheduled(transfer)
         if (status == DownloadStatus.Queued) DownloadsLiveStatusPlatform.removeNotification(stopped.item.id)
         else DownloadsLiveStatusPlatform.notifyTransfer(stopped.item)
     }

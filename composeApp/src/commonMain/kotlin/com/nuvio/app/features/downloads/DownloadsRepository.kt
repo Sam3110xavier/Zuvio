@@ -74,13 +74,14 @@ object DownloadsRepository {
                         .mapTo(mutableSetOf()) { it.id }
                     setStatus(runningIds, DownloadStatus.Queued)
                 }
-                recovery.reset()
+                if (recovery.inForeground) recovery.reset()
                 advanceDownloadQueue()
             }
             .launchIn(scope)
         AppForegroundMonitor.events()
             .onEach { visibility ->
-                if (visibility == AppVisibility.Foreground && hasLoaded) {
+                recovery.inForeground = visibility == AppVisibility.Foreground
+                if (recovery.inForeground && hasLoaded) {
                     recovery.reset()
                     advanceDownloadQueue()
                 }
@@ -757,9 +758,10 @@ internal class DownloadQueueRecovery(private val scope: CoroutineScope, private 
     private val timers = mutableMapOf<String, Job>()
     private val blocked = mutableSetOf<String>()
     val deferred: Set<String> get() = blocked
+    var inForeground = true
 
     fun defer(id: String) {
-        if (!blocked.add(id)) return
+        if (!blocked.add(id) || !inForeground) return
         val attempt = attempts[id] ?: 0
         // After the last attempt, wait for a network, settings or foreground change.
         val wait = delays.getOrNull(attempt) ?: return
@@ -767,6 +769,7 @@ internal class DownloadQueueRecovery(private val scope: CoroutineScope, private 
         timers[id] = scope.launch {
             delay(wait)
             timers.remove(id)
+            if (!inForeground) return@launch
             blocked.remove(id)
             advance()
         }
