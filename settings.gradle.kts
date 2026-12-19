@@ -19,7 +19,6 @@ dependencyResolutionManagement {
     repositories {
         google {
             mavenContent {
-                includeGroupAndSubgroups("org.chromium")
                 includeGroupAndSubgroups("androidx")
                 includeGroupAndSubgroups("com.android")
                 includeGroupAndSubgroups("com.google")
