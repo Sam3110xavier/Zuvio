@@ -297,6 +297,7 @@ internal class PlayerScreenRuntime(
     var stillWatchingJob by mutableStateOf<Job?>(null)
     var stillWatchingPlaybackPaused by mutableStateOf(false)
     var pendingP2pSwitch by mutableStateOf<PendingPlayerP2pSwitch?>(null)
+    var oneTubeRefreshCount = 0
     var credentialRefreshJob by mutableStateOf<Job?>(null)
     var credentialRefreshAttemptedSourceUrl by mutableStateOf<String?>(null)
     /** URL opened from the reuse-last-link cache; it is refreshed after a playback error even without a token. */

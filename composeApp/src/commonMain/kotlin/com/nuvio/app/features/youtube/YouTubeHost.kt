@@ -69,6 +69,8 @@ class YouTubePlayerAction(
 val LocalYouTubePlayerAction = androidx.compose.runtime.compositionLocalOf<YouTubePlayerAction?> { null }
 
 object YouTubeHost {
+    var resolve: (suspend (videoId: String, title: String, poster: String?, refresh: Boolean) -> YouTubePlayRequest?)? = null
+
     private val tabEnabled = androidx.compose.runtime.mutableStateOf(true)
     val visible: Boolean get() = available && tabEnabled.value
     var saveTabEnabled: ((Boolean) -> Unit)? = null

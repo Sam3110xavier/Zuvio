@@ -403,6 +403,13 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     },
                     onError = { message ->
                         if (!active.value || playbackKey != activePlaybackKey) return@PlatformPlayerSurface
+                        if (message != null && isOneTube) {
+                            if (!refreshOneTubeLink(message)) {
+                                errorMessage = message
+                                controlsVisible = !playerControlsLocked
+                            }
+                            return@PlatformPlayerSurface
+                        }
                         if (message != null && tryRefreshExpiredLinkAfterError(message)) {
                             return@PlatformPlayerSurface
                         }

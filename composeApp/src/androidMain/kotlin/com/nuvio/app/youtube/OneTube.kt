@@ -8,6 +8,23 @@ import com.nuvio.app.features.youtube.YouTubeHost
 
 internal fun Application.installOneTube() {
     YouTubeContentRegion.apply(this)
+    val resolver = OneTubeResolver(this)
+    YouTubeHost.resolve = { id, title, poster, refresh ->
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            if (refresh) YouTubeSession.feed?.forgetStream(id)
+            try {
+                val video = resolver.resolveBlocking(id, title, poster, refresh)
+                com.nuvio.app.features.youtube.YouTubePlayRequest(
+                    video.url, title, poster, id, headers = video.headers,
+                )
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                android.util.Log.w("OneTube", "Stream lookup failed: ${failure.javaClass.simpleName}")
+                null
+            }
+        }
+    }
     val navigation = getSharedPreferences("onetube_navigation", Application.MODE_PRIVATE)
     YouTubeHost.setTabEnabled(navigation.getBoolean("show_tab", true))
     YouTubeHost.saveTabEnabled = { navigation.edit().putBoolean("show_tab", it).apply() }

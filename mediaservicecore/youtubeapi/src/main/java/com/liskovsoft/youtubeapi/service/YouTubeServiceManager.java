@@ -33,6 +33,11 @@ public class YouTubeServiceManager implements ServiceManager {
         Log.d(TAG, "Starting...");
     }
 
+    /** Discard expired media URLs without resetting sign-in, feeds or client preferences. */
+    public static void invalidatePlaybackInfo() {
+        FormatInfoWrapper.invalidateCache();
+    }
+
     public static ServiceManager instance() {
         if (sInstance == null) {
             sInstance = new YouTubeServiceManager();
