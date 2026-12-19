@@ -1,5 +1,6 @@
 package com.nuvio.app.features.youtube
 
+import com.nuvio.app.features.player.PlayerLaunch
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
@@ -11,7 +12,22 @@ data class YouTubePlayRequest(
     val videoId: String,
     val startPositionMs: Long = 0L,
     val headers: Map<String, String> = emptyMap(),
-)
+) {
+    internal fun playerLaunch(profileId: Int) = PlayerLaunch(
+        profileId = profileId,
+        title = title,
+        sourceUrl = url,
+        sourceHeaders = headers,
+        poster = poster,
+        streamTitle = title,
+        providerName = "OneTube",
+        contentType = "youtube",
+        videoId = videoId,
+        parentMetaId = "youtube:$videoId",
+        parentMetaType = "youtube",
+        initialPositionMs = startPositionMs.coerceAtLeast(0L),
+    )
+}
 
 /** A video started in OneTube, shown in the YouTube Continue Watching row on Home. */
 data class YouTubeContinueWatchingItem(
@@ -53,6 +69,15 @@ class YouTubePlayerAction(
 val LocalYouTubePlayerAction = androidx.compose.runtime.compositionLocalOf<YouTubePlayerAction?> { null }
 
 object YouTubeHost {
+    private val tabEnabled = androidx.compose.runtime.mutableStateOf(true)
+    val visible: Boolean get() = available && tabEnabled.value
+    var saveTabEnabled: ((Boolean) -> Unit)? = null
+
+    fun setTabEnabled(enabled: Boolean) {
+        tabEnabled.value = enabled
+        saveTabEnabled?.invoke(enabled)
+    }
+
     /** The panel opened from the player's YouTube button: like, subscribe, save, comments. */
     var playerPanel: (@Composable (videoId: String, onDismiss: () -> Unit) -> Unit)? = null
 

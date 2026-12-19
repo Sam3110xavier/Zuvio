@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.youtube.YouTubeHost
 import com.nuvio.app.features.settings.SettingsGroup
 import com.nuvio.app.features.settings.SettingsGroupDivider
 import com.nuvio.app.features.settings.SettingsNavigationRow
@@ -174,16 +175,18 @@ private fun YouTubeSettingsBody() {
                 checked = YouTubeSettings.autoplayNext(context),
                 isTablet = isTablet,
             ) { changed { YouTubeSettings.setAutoplayNext(context, it) } }
-            SettingsGroupDivider(isTablet)
-            SettingsSwitchRow(
-                title = stringResource(Res.string.youtube_settings_continue_watching),
-                description = stringResource(Res.string.youtube_settings_continue_watching_description),
-                checked = YouTubeSettings.continueWatchingOnHome(context),
-                isTablet = isTablet,
-            ) {
-                changed {
-                    YouTubeSettings.setContinueWatchingOnHome(context, it)
-                    YouTubeContinueWatchingRepository.refresh(context)
+            if (YouTubeHost.continueWatchingRow != null) {
+                SettingsGroupDivider(isTablet)
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.youtube_settings_continue_watching),
+                    description = stringResource(Res.string.youtube_settings_continue_watching_description),
+                    checked = YouTubeSettings.continueWatchingOnHome(context),
+                    isTablet = isTablet,
+                ) {
+                    changed {
+                        YouTubeSettings.setContinueWatchingOnHome(context, it)
+                        YouTubeContinueWatchingRepository.refresh(context)
+                    }
                 }
             }
             SettingsGroupDivider(isTablet)

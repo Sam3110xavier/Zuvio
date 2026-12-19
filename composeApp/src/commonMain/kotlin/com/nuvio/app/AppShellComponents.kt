@@ -1,5 +1,8 @@
 package com.nuvio.app
 
+import com.nuvio.app.features.youtube.YouTubePlayRequest
+import androidx.compose.material.icons.filled.PlayCircle
+import com.nuvio.app.features.youtube.YouTubeHost
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import com.nuvio.app.core.ui.background.OpaqueAppSurfaces
 import androidx.compose.animation.AnimatedVisibility
@@ -158,6 +161,7 @@ internal data class AppTabActions(
     val onOpenDownload: ((DownloadItem) -> Unit)? = null,
     val onContinueWatchingClick: ((ContinueWatchingItem) -> Unit)? = null,
     val onContinueWatchingLongPress: ((ContinueWatchingItem) -> Unit)? = null,
+    val onYouTubePlay: (YouTubePlayRequest) -> Unit = {},
     val onLiveTvChannelClick: (LiveTvChannel) -> Unit = {},
     val onLiveTvVodClick: (LiveTvVodPlayback) -> Unit = {},
     val onSwitchProfile: (() -> Unit)? = null,
@@ -246,6 +250,10 @@ internal fun AppTabHost(
                     onOpenDownload = actions.onOpenDownload,
                     disintegrationRequest = state.libraryDisintegrationRequest,
                 )
+            }
+
+            AppScreenTab.YouTube -> {
+                YouTubeHost.screen?.invoke(Modifier.fillMaxSize(), actions.onYouTubePlay)
             }
 
             AppScreenTab.LiveTv -> {
@@ -369,6 +377,25 @@ internal fun TabletFloatingTopBar(
                         )
                     },
                 )
+                if (YouTubeHost.visible) {
+                    TabletTopPillItem(
+                        label = "OneTube",
+                        selected = selectedTab == AppScreenTab.YouTube,
+                        onClick = { onTabSelected(AppScreenTab.YouTube) },
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Filled.PlayCircle,
+                                contentDescription = "OneTube",
+                                modifier = Modifier.size(18.dp),
+                                tint = if (selectedTab == AppScreenTab.YouTube) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            )
+                        },
+                    )
+                }
                 if (showLiveTv) {
                     TabletTopPillItem(
                         label = stringResource(Res.string.compose_nav_live_tv),

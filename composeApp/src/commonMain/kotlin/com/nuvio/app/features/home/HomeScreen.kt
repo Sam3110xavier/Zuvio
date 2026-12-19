@@ -1442,6 +1442,9 @@ private fun LazyListScope.homeContinueWatchingSections(
     onItemLongPress: ((ContinueWatchingItem) -> Unit)?,
     disintegrationRequest: DisintegrationRequest<String>?,
 ) {
+    com.nuvio.app.features.youtube.YouTubeHost.continueWatchingRow?.let { row ->
+        item(key = "youtube_continue_watching") { row() }
+    }
     if (!preferences.isVisible) return
 
     if (continueWatchingItems.isNotEmpty()) {

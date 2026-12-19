@@ -1,5 +1,7 @@
 package com.nuvio.app
 
+import androidx.compose.material.icons.filled.PlayCircle
+import com.nuvio.app.features.youtube.YouTubeHost
 import androidx.compose.runtime.collectAsState
 import com.nuvio.app.core.ui.NativeTabBridge
 import androidx.compose.foundation.layout.Box
@@ -278,6 +280,16 @@ internal fun mainFloatingNavigationItems(
             label = stringResource(Res.string.compose_nav_library),
         ),
     )
+    if (YouTubeHost.visible) {
+        add(
+            FloatingNavigationItem(
+                selected = highlightedTab == AppScreenTab.YouTube,
+                onClick = { onTabSelected(AppScreenTab.YouTube) },
+                icon = Icons.Filled.PlayCircle,
+                label = "OneTube",
+            ),
+        )
+    }
     if (showLiveTv) {
         add(
             FloatingNavigationItem(
@@ -336,6 +348,14 @@ internal fun MainClassicNavigationBar(
             icon = Res.drawable.sidebar_library,
             contentDescription = stringResource(Res.string.compose_nav_library),
         )
+        if (YouTubeHost.visible) {
+            NavItem(
+                selected = highlightedTab == AppScreenTab.YouTube,
+                onClick = { onTabSelected(AppScreenTab.YouTube) },
+                icon = Icons.Filled.PlayCircle,
+                contentDescription = "OneTube",
+            )
+        }
         if (showLiveTv) {
             NavItem(
                 selected = highlightedTab == AppScreenTab.LiveTv,

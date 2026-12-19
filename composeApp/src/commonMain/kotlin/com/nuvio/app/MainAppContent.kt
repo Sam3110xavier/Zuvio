@@ -1,5 +1,7 @@
 package com.nuvio.app
 
+import com.nuvio.app.features.youtube.YouTubePlayRequest
+import com.nuvio.app.features.youtube.YouTubeHost
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.MutableTransitionState
@@ -488,7 +490,9 @@ internal fun MainAppContent(
     }
 
     fun activateTab(tab: AppScreenTab) {
-        val destination = if (tab == AppScreenTab.LiveTv && !showLiveTvInNavigation) {
+        val destination = if ((tab == AppScreenTab.LiveTv && !showLiveTvInNavigation) ||
+            (tab == AppScreenTab.YouTube && !YouTubeHost.visible)
+        ) {
             AppScreenTab.Home
         } else {
             tab
@@ -521,9 +525,14 @@ internal fun MainAppContent(
                 searchScrollToTopRequests.tryEmit(Unit)
             }
             AppScreenTab.Library -> libraryScrollToTopRequests.tryEmit(Unit)
+            AppScreenTab.YouTube -> Unit
             AppScreenTab.LiveTv -> liveTvScrollToTopRequests.tryEmit(Unit)
             AppScreenTab.Settings -> settingsRootActionRequests.tryEmit(Unit)
         }
+    }
+
+    LaunchedEffect(YouTubeHost.visible, selectedTab) {
+        if (!YouTubeHost.visible && selectedTab == AppScreenTab.YouTube) activateTab(AppScreenTab.Home)
     }
 
     LaunchedEffect(showLiveTvInNavigation, selectedTab) {
@@ -1612,6 +1621,26 @@ internal fun MainAppContent(
             selectedContinueWatchingForActions = item
         }
 
+        fun openYouTubeVideo(request: YouTubePlayRequest) {
+            val launch = request.playerLaunch(activePlaybackProfileId)
+            navController.navigate(PlayerRoute(PlayerLaunchStore.put(launch), launch.title)) {
+                if (navController.currentRoute is PlayerRoute) popUpTo<PlayerRoute> { inclusive = true }
+            }
+        }
+
+        if (YouTubeHost.available) {
+            DisposableEffect(navController, activePlaybackProfileId) {
+                YouTubeHost.openVideo = ::openYouTubeVideo
+                YouTubeHost.closePlayer = {
+                    if (navController.currentRoute is PlayerRoute) navController.popBackStack()
+                }
+                onDispose {
+                    YouTubeHost.openVideo = null
+                    YouTubeHost.closePlayer = null
+                }
+            }
+        }
+
         val onLiveTvChannelClick: (LiveTvChannel) -> Unit = { channel ->
             coroutineScope.launch {
                 val playableChannel = runCatching {
@@ -1825,6 +1854,7 @@ internal fun MainAppContent(
                                 onOpenDownload = ::openDownloadedItem,
                                 onContinueWatchingClick = onContinueWatchingClick,
                                 onContinueWatchingLongPress = onContinueWatchingLongPress,
+                                onYouTubePlay = ::openYouTubeVideo,
                                 onLiveTvChannelClick = onLiveTvChannelClick,
                                 onLiveTvVodClick = onLiveTvVodClick,
                                 onSwitchProfile = onSwitchProfile,

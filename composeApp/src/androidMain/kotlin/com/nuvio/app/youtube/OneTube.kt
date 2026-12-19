@@ -8,6 +8,9 @@ import com.nuvio.app.features.youtube.YouTubeHost
 
 internal fun Application.installOneTube() {
     YouTubeContentRegion.apply(this)
+    val navigation = getSharedPreferences("onetube_navigation", Application.MODE_PRIVATE)
+    YouTubeHost.setTabEnabled(navigation.getBoolean("show_tab", true))
+    YouTubeHost.saveTabEnabled = { navigation.edit().putBoolean("show_tab", it).apply() }
     YouTubeHost.playerPanel = { videoId, onDismiss ->
         YouTubePlayerPanel(videoId, onDismiss)
     }

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.features.youtube.YouTubeHost
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.rememberScrollState
@@ -129,6 +130,7 @@ private fun SettingsPage.isEnabledByPolicy(): Boolean =
         SettingsPage.PlaybackP2p -> P2pSettingsRepository.isVisible
         SettingsPage.Usenet, SettingsPage.UsenetSorting, SettingsPage.UsenetDiagnostics, SettingsPage.UsenetStats ->
             UsenetRepository.isSupported
+        SettingsPage.YouTube -> YouTubeHost.available
         SettingsPage.PlaybackBuffer -> !isIos
         else -> true
     }
@@ -910,6 +912,7 @@ private fun MobileSettingsScreen(
                     isTablet = false,
                     apiKey = omdbApiKey,
                 )
+                SettingsPage.YouTube -> item { YouTubeHost.settingsContent?.invoke() }
                 SettingsPage.LiveTv -> liveTvSettingsContent(
                     isTablet = false,
                     uiState = liveTvUiState,
@@ -1392,6 +1395,7 @@ private fun TabletSettingsScreen(
                         isTablet = true,
                         apiKey = omdbApiKey,
                     )
+                    SettingsPage.YouTube -> item { YouTubeHost.settingsContent?.invoke() }
                     SettingsPage.LiveTv -> liveTvSettingsContent(
                         isTablet = true,
                         uiState = liveTvUiState,
