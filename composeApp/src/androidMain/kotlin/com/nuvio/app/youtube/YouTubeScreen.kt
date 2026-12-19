@@ -113,7 +113,8 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
         }
     }
     val tabs = remember(tabsVersion) { YouTubeSettings.visibleTabs(context) }
-    val previewsOn = remember(tabsVersion) { YouTubeSettings.feedPreview(context) }
+    val previewsOn = remember(tabsVersion) { YouTubeSettings.feedPreview(context) } &&
+        !com.nuvio.app.features.player.MiniPlayerController.isActive
 
     LaunchedEffect(Unit) { accounts.refresh() }
     LaunchedEffect(account.checked, account.signedIn) { if (account.checked && account.signedIn != state.signedIn) vm.selectTab(state.tab) }
@@ -137,7 +138,7 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
     val topRail = maxWidth >= 768.dp && navBarStyle == com.nuvio.app.features.settings.NavBarStyle.CLASSIC
     val bottomBar = LocalNuvioBottomNavigationOverlayPadding.current
     var searchOpen by remember { mutableStateOf(false) }
-    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+    CompositionLocalProvider(LocalDiscovery provides vm, LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
     Column(modifier = Modifier.fillMaxSize().statusBarsPadding().padding(top = if (topRail) 72.dp else 0.dp, bottom = bottomBar)) {
         val searchField: @Composable (Modifier) -> Unit = { m ->
             OutlinedTextField(
@@ -187,7 +188,7 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
                 tabs.forEach { tab ->
                     FilterChip(
                         selected = state.tab == tab && state.subTitle == null,
-                        onClick = { query = ""; vm.selectTab(tab) },
+                        onClick = { query = ""; searchOpen = false; focusManager.clearFocus(); vm.selectTab(tab) },
                         label = { Text(stringResource(tab.titleRes)) },
                     )
                 }
@@ -238,9 +239,9 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
             }
         }
 
-        state.subTitle?.let {
-            Text(it, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 0.dp))
-        }
+        var topic by remember(state.tab, state.subTitle, state.channel?.id) { mutableStateOf<Int?>(null) }
+        val selected = topic?.takeIf { it in state.rows.indices }
+        if (!searchFocused) DiscoveryHeader(state, selected) { topic = it }
 
         Box(modifier = Modifier.fillMaxSize()) {
             when {
@@ -250,21 +251,19 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
                     modifier = Modifier.align(Alignment.Center),
                     text = when {
                         state.error != null -> state.error!!
-                        state.tab == YtTab.HOME && !state.signedIn ->
+                        state.subTitle == null && state.tab == YtTab.HOME && !state.signedIn ->
                             stringResource(Res.string.youtube_empty_signed_out_home)
-                        state.tab.needsSignIn && !state.signedIn -> stringResource(
+                        state.subTitle == null && state.tab.needsSignIn && !state.signedIn -> stringResource(
                             Res.string.youtube_sign_in_to_see,
                             stringResource(state.tab.titleRes).lowercase(),
                         )
                         else -> stringResource(Res.string.youtube_empty_nothing)
                     },
-                    action = if ((state.tab.needsSignIn || state.tab == YtTab.HOME) && !state.signedIn) stringResource(Res.string.youtube_sign_in) else null,
+                    action = if (state.subTitle == null && (state.tab.needsSignIn || state.tab == YtTab.HOME) && !state.signedIn) stringResource(Res.string.youtube_sign_in) else null,
                     onAction = { accounts.startSignIn() },
                 )
                 state.tab == YtTab.CHANNELS && state.subTitle == null && state.grid.isNotEmpty() ->
                     ChannelsList(state, vm, split = !compact, onItem = { item, from -> play(item, from) })
-                state.grid.isNotEmpty() && !compact ->
-                    FeedGridClassic(state, onItem = { play(it, state.grid) }, onMore = vm::loadMore)
                 state.grid.isNotEmpty() -> FeedGrid(
                     state,
                     previewsOn = previewsOn,
@@ -272,14 +271,16 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
                     onItem = { play(it, state.grid) },
                     onMore = vm::loadMore,
                 )
-                !compact -> FeedRowsClassic(state, onItem = { item, row -> play(item, row) }, onMoreRow = vm::loadMoreRow)
-                else -> FeedRows(
-                    state,
-                    previewsOn = previewsOn,
-                    resolvePreview = vm::previewStream,
-                    onItem = { item, row -> play(item, row) },
-                    onMoreRow = vm::loadMoreRow,
-                )
+                else -> androidx.compose.runtime.key(selected, state.subTitle, state.options) {
+                    FeedRows(
+                        state = state,
+                        selected = selected,
+                        previewsOn = previewsOn,
+                        resolvePreview = vm::previewStream,
+                        onItem = { item, row -> play(item, row) },
+                        onMoreRow = vm::loadMoreRow,
+                    )
+                }
             }
             error?.let {
                 AlertDialog(
@@ -305,9 +306,9 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
     if (showAccounts) {
         YouTubeAccountsDialog(
             account = account,
-            onSelect = { id -> showAccounts = false; accounts.selectAccount(id) { vm.selectTab(state.tab) } },
+            onSelect = { id -> showAccounts = false; accounts.selectAccount(id) { vm.accountChanged() } },
             onAdd = { showAccounts = false; accounts.startSignIn() },
-            onSignOut = { showAccounts = false; accounts.signOut { vm.selectTab(state.tab) } },
+            onSignOut = { showAccounts = false; accounts.signOut { vm.accountChanged() } },
             onDismiss = { showAccounts = false },
             profileName = profileName,
             onLinkToNuvioOne = accounts::linkToNuvioOne,
@@ -325,6 +326,7 @@ private fun Message(modifier: Modifier, text: String, action: String?, onAction:
 
 @Composable
 private fun FeedRows(
+    selected: Int?,
     state: YtUiState,
     previewsOn: Boolean,
     resolvePreview: suspend (YtItem) -> YtPlayable?,
@@ -348,7 +350,8 @@ private fun FeedRows(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         state.rows.forEachIndexed { rowIndex, row ->
-            if (row.title.isNotBlank()) {
+            if (selected != null && rowIndex != selected) return@forEachIndexed
+            if (row.title.isNotBlank() && selected == null) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "h:$rowIndex") {
                     Text(
                         row.title,
@@ -356,6 +359,19 @@ private fun FeedRows(
                         modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 10.dp),
                     )
                 }
+            }
+            if (selected == null && row.items.all { it.isShorts }) {
+                item(span = { GridItemSpan(maxLineSpan) }, key = "shorts:$rowIndex") {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        itemsIndexed(row.items) { index, short ->
+                            if (row.canLoadMore && index >= row.items.size - 3) {
+                                LaunchedEffect(row.items.size) { onMoreRow(rowIndex) }
+                            }
+                            VideoCard(short, Modifier.width(156.dp)) { onItem(short, row.items) }
+                        }
+                    }
+                }
+                return@forEachIndexed
             }
             itemsIndexed(row.items, key = { index, item -> "$VIDEO_KEY_PREFIX$rowIndex:$index:${item.videoId ?: item.title}" }) { index, item ->
                 // Ask for the row's next page when you get near its end.
@@ -370,55 +386,6 @@ private fun FeedRows(
                     soundOn = soundOn,
                     onSoundChange = { soundOn = it },
                 ) { onItem(item, row.items) }
-            }
-        }
-    }
-}
-
-/** The tablet look: each row scrolls sideways, with small cards. */
-@Composable
-private fun FeedRowsClassic(state: YtUiState, onItem: (YtItem, List<YtItem>) -> Unit, onMoreRow: (Int) -> Unit) {
-    LazyColumn(contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        itemsIndexed(state.rows) { rowIndex, row ->
-            Column {
-                Text(row.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp))
-                Spacer(Modifier.height(8.dp))
-                val listState = rememberLazyListState()
-                // Ask for the row's next page when you get near its end.
-                LaunchedEffect(listState, row.canLoadMore, row.items.size) {
-                    snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
-                        .collect { last -> if (row.canLoadMore && last >= row.items.size - 4) onMoreRow(rowIndex) }
-                }
-                LazyRow(
-                    state = listState,
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    items(row.items) { item ->
-                        VideoCard(item, Modifier.width(260.dp)) { onItem(item, row.items) }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** The tablet look for the long feeds: a grid of small cards. */
-@Composable
-private fun FeedGridClassic(state: YtUiState, onItem: (YtItem) -> Unit, onMore: () -> Unit) {
-    val gridState = rememberLazyGridState()
-    LazyVerticalGrid(
-        state = gridState,
-        columns = GridCells.Adaptive(minSize = 240.dp),
-        contentPadding = PaddingValues(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        items(state.grid) { item -> VideoCard(item, Modifier.fillMaxWidth()) { onItem(item) } }
-        if (state.canLoadMore) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                LaunchedEffect(state.grid.size) { onMore() }
-                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             }
         }
     }
@@ -556,8 +523,11 @@ private fun VideoCard(item: YtItem, modifier: Modifier, onClick: () -> Unit) {
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-        item.author?.let {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(item.title, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+            VideoMenu(item)
+        }
+        item.details?.let {
             Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

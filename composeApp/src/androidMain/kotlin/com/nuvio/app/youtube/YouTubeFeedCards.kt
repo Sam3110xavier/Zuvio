@@ -142,8 +142,11 @@ internal fun BigVideoCard(
         ChannelRow(item, modifier, onClick)
         return
     }
-    val details = item.author.orEmpty()
-    val channelName = details.substringBefore(" • ").trim()
+    val details = item.details.orEmpty()
+    val vm = LocalDiscovery.current
+    val creator = item.channelId
+    val avatar = creator?.let { vm.avatars[it] }
+    val channelName = (item.author ?: details).substringBefore(" • ").trim()
     Column(modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(if (item.isShorts) 9f / 16f else 16f / 9f)
@@ -179,10 +182,12 @@ internal fun BigVideoCard(
         }
         Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 18.dp, start = 4.dp, end = 4.dp)) {
             Box(
-                Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF3A3A40)),
+                Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF3A3A40))
+                    .clickable(enabled = creator != null) { creator?.let { vm.openChannel(it, channelName) } },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(channelName.take(1).uppercase().ifBlank { "?" }, style = MaterialTheme.typography.titleSmall, color = Color.White)
+                if (avatar != null) AsyncImage(avatar, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                else Text(channelName.take(1).uppercase().ifBlank { "?" }, style = MaterialTheme.typography.titleSmall, color = Color.White)
             }
             Spacer(Modifier.size(12.dp))
             Column(Modifier.weight(1f)) {
@@ -197,6 +202,7 @@ internal fun BigVideoCard(
                     )
                 }
             }
+            VideoMenu(item)
         }
     }
 }
@@ -216,7 +222,7 @@ private fun ChannelRow(item: YtItem, modifier: Modifier, onClick: () -> Unit) {
         )
         Column(Modifier.weight(1f)) {
             Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
-            item.author?.let {
+            item.details?.let {
                 Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

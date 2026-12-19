@@ -152,6 +152,8 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
         const val WATCHED_PERCENT = 90
     }
 
+    internal val avatars = androidx.compose.runtime.mutableStateMapOf<String, String>()
+
     private val _state = MutableStateFlow(YtUiState())
     val state: StateFlow<YtUiState> = _state.asStateFlow()
 
@@ -301,6 +303,7 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
             channel.copy(id = id, image = meta?.authorImageUrl ?: channel.image, subscribers = meta?.subscriberCount,
                 subscribed = meta?.isSubscribed, sorts = sorts)
         }
+        details.image?.let { avatars[id] = it }
         _state.update { if (it.channel === channel) it.copy(channel = details) else it }
     }
 
@@ -346,6 +349,7 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
     private val pendingQueue = ArrayDeque<YtItem>()
 
     fun accountChanged() {
+        avatars.clear()
         pendingQueue.clear()
         queue = emptyList()
         nextJob?.cancel()
@@ -552,6 +556,7 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
                 }
             }
             _state.update { it.copy(loading = false) }
+            _state.value.rows.forEach { rememberCreators(it.items) }
             fetchDeArrow()
         }
     }
@@ -593,6 +598,7 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
                     val creators = withContext(Dispatchers.IO) {
                         runCatching { toItems(content.subscribedChannelsByNewContentObserve.blockingFirst()) }.getOrDefault(emptyList())
                     }
+                    rememberCreators(creators)
                     _state.update { it.copy(creators = creators) }
                 }
             }
@@ -609,11 +615,13 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
                         }
                         is Feed.Grid -> {
                             currentGroup = feed.group
+                            val cards = toItems(feed.group)
+                            rememberCreators(cards)
                             _state.update {
                                 it.copy(
                                     loading = false,
                                     rows = emptyList(),
-                                    grid = toItems(feed.group),
+                                    grid = cards,
                                     canLoadMore = feed.group.nextPageKey != null
                                 )
                             }
@@ -687,6 +695,14 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
     private fun List<YtItem>.newItems(previous: List<YtItem>): List<YtItem> {
         val seen = previous.mapNotNullTo(hashSetOf()) { it.videoId }
         return filter { it.kind != YtKind.VIDEO || it.videoId == null || seen.add(it.videoId) }
+    }
+
+    private fun rememberCreators(items: List<YtItem>) {
+        for (item in items) {
+            if (item.kind == YtKind.CHANNEL && item.channelId != null && item.thumbnail != null) {
+                avatars[item.channelId] = item.thumbnail
+            }
+        }
     }
 
     private fun toItems(g: MediaGroup): List<YtItem> =
