@@ -503,7 +503,9 @@ private fun ExoPlayerSurface(
             context = context,
             defaultRequestHeaders = sanitizedSourceHeaders,
             defaultResponseHeaders = sanitizedSourceResponseHeaders,
-            useYoutubeChunkedPlayback = useYoutubeChunkedPlayback,
+            // Only the network layer needs bounded requests. Keep Cast and the DASH player enabled.
+            useYoutubeChunkedPlayback = useYoutubeChunkedPlayback ||
+                (loopbackSource && sourceUrl.substringBefore('?').contains("/yt/")),
             useLongReadTimeout = loopbackSource,
             externalSubtitles = externalSubtitles,
         ).let { factory ->

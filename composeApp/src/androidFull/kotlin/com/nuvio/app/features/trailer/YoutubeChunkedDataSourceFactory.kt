@@ -1,7 +1,6 @@
 package com.nuvio.app.features.trailer
 
 import android.net.Uri
-import android.util.Log
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
@@ -31,7 +30,6 @@ class YoutubeChunkedDataSourceFactory(
 ) : DataSource.Factory {
 
     companion object {
-        private const val TAG = "YTChunkedDS"
         /** 10 MB chunks – large enough to avoid too many requests, small enough to dodge throttle. */
         private const val CHUNK_SIZE = 10L * 1024 * 1024
     }
@@ -65,7 +63,9 @@ class YoutubeChunkedDataSourceFactory(
         override fun open(dataSpec: DataSpec): Long {
             val uri = dataSpec.uri
             val host = uri.host.orEmpty()
-            isYouTubeStream = host.contains("googlevideo.com")
+            isYouTubeStream = (host == "googlevideo.com" || host.endsWith(".googlevideo.com")) &&
+                uri.getQueryParameter("range") == null && dataSpec.httpMethod == DataSpec.HTTP_METHOD_GET &&
+                !uri.path.orEmpty().contains("/manifest/") && !uri.path.orEmpty().contains("/seg/")
 
             if (!isYouTubeStream) {
                 return upstream.open(dataSpec)
@@ -110,36 +110,25 @@ class YoutubeChunkedDataSourceFactory(
                 return upstream.read(buffer, offset, length)
             }
 
-            val bytesRead = upstream.read(buffer, offset, length)
-            if (bytesRead == C.RESULT_END_OF_INPUT) {
-                // Current chunk exhausted — open the next one
-                val chunkBytesReceived = bytesReadInChunk
-                upstream.close()
-
-                // If this chunk returned fewer bytes than requested, the stream is done
-                if (chunkBytesReceived < (currentChunkEnd - currentChunkStart + 1)) {
-                    return C.RESULT_END_OF_INPUT
-                }
-
-                currentChunkStart += chunkBytesReceived
-                if (totalContentLength != C.LENGTH_UNSET.toLong()) {
-                    totalContentLength -= chunkBytesReceived
-                    if (totalContentLength <= 0) {
+            // Count every read, including the first buffer after each chunk boundary.
+            // Network failures must reach Media3 and the player's bounded refresh path.
+            while (true) {
+                val remaining = currentChunkEnd - currentChunkStart + 1 - bytesReadInChunk
+                if (remaining > 0L) {
+                    val count = upstream.read(buffer, offset, minOf(length.toLong(), remaining).toInt())
+                    if (count == C.RESULT_END_OF_INPUT) {
+                        if (totalContentLength != C.LENGTH_UNSET.toLong()) throw java.io.EOFException()
                         return C.RESULT_END_OF_INPUT
                     }
+                    bytesReadInChunk += count
+                    return count
                 }
-
-                return try {
-                    openNextChunk()
-                    upstream.read(buffer, offset, length)
-                } catch (e: Exception) {
-                    Log.w(TAG, "Failed to open next chunk at $currentChunkStart: ${e.message}")
-                    C.RESULT_END_OF_INPUT
-                }
+                if (totalContentLength == bytesReadInChunk) return C.RESULT_END_OF_INPUT
+                upstream.close()
+                currentChunkStart += bytesReadInChunk
+                if (totalContentLength != C.LENGTH_UNSET.toLong()) totalContentLength -= bytesReadInChunk
+                openNextChunk()
             }
-
-            bytesReadInChunk += bytesRead
-            return bytesRead
         }
 
         override fun getUri(): Uri? = upstream.uri ?: currentUri
