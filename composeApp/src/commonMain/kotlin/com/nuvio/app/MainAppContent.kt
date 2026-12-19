@@ -360,7 +360,7 @@ internal fun MainAppContent(
             LiveTvRepository.uiState
         }.collectMappedAsState { it.hasPlaylist to it.showInNavigation }
         val (hasLiveTv, showLiveTvInNavigation) = liveTvNavigation
-        val canOpenLiveTv = showLiveTvInNavigation || (YouTubeHost.visible && hasLiveTv)
+        val canOpenLiveTv = showLiveTvInNavigation || (YouTubeHost.available && hasLiveTv)
         val libraryUiStateForBadge by LibraryRepository.uiState.collectAsStateWithLifecycle()
         val showLibraryBadge by remember {
             PosterCardStyleRepository.ensureLoaded()
@@ -493,7 +493,7 @@ internal fun MainAppContent(
     }
 
     fun activateTab(tab: AppScreenTab) {
-        if (tab == AppScreenTab.LiveTv && !hasLiveTv && YouTubeHost.visible) {
+        if (tab == AppScreenTab.LiveTv && !hasLiveTv && YouTubeHost.available) {
             requestedSettingsPageName = "LiveTv"
             selectedTab = AppScreenTab.Settings
             return

@@ -1,7 +1,6 @@
 package com.nuvio.app
 
 import com.nuvio.app.features.youtube.YouTubePlayRequest
-import androidx.compose.material.icons.filled.PlayCircle
 import com.nuvio.app.features.youtube.YouTubeHost
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import com.nuvio.app.core.ui.background.OpaqueAppSurfaces
@@ -329,14 +328,15 @@ internal fun TabletFloatingTopBar(
             ) {
                 TabletTopPillItem(
                     label = stringResource(Res.string.compose_nav_home),
-                    selected = selectedTab == AppScreenTab.Home,
+                    selected = selectedTab.isHomeSection,
                     onClick = { onTabSelected(AppScreenTab.Home) },
+                    onLongClick = homeSectionsMenu(onTabSelected),
                     icon = {
                         Icon(
                             imageVector = Icons.Filled.Home,
                             contentDescription = stringResource(Res.string.compose_nav_home),
                             modifier = Modifier.size(NuvioTokens.Space.s18),
-                            tint = if (selectedTab == AppScreenTab.Home) {
+                            tint = if (selectedTab.isHomeSection) {
                                 tokens.colors.textPrimary
                             } else {
                                 tokens.colors.textMuted
@@ -378,28 +378,7 @@ internal fun TabletFloatingTopBar(
                         )
                     },
                 )
-                if (YouTubeHost.visible) {
-                    val oneTubeSelected = selectedTab == AppScreenTab.YouTube || (!showLiveTv && selectedTab == AppScreenTab.LiveTv)
-                    TabletTopPillItem(
-                        label = "OneTube",
-                        selected = oneTubeSelected,
-                        onClick = { onTabSelected(AppScreenTab.YouTube) },
-                        onLongClick = oneTubeLiveTvMenu(onTabSelected),
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Filled.PlayCircle,
-                                contentDescription = "OneTube",
-                                modifier = Modifier.size(18.dp),
-                                tint = if (oneTubeSelected) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                            )
-                        },
-                    )
-                }
-                if (showLiveTv) {
+                if (showLiveTv && !YouTubeHost.available) {
                     TabletTopPillItem(
                         label = stringResource(Res.string.compose_nav_live_tv),
                         selected = selectedTab == AppScreenTab.LiveTv,

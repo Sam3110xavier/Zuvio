@@ -6,7 +6,8 @@ import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.filled.PlayCircle
+import com.nuvio.app.features.youtube.YouTubeHost
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,9 +23,14 @@ import com.nuvio.app.features.livetv.LiveTvRepository
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
+internal val AppScreenTab.isHomeSection: Boolean
+    get() = this == AppScreenTab.Home || this == AppScreenTab.YouTube ||
+        (this == AppScreenTab.LiveTv && YouTubeHost.available)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun oneTubeLiveTvMenu(onTabSelected: (AppScreenTab) -> Unit): () -> Unit {
+internal fun homeSectionsMenu(onTabSelected: (AppScreenTab) -> Unit): (() -> Unit)? {
+    if (!YouTubeHost.available) return null
     var open by remember { mutableStateOf(false) }
     if (open) {
         val tv by LiveTvRepository.uiState.collectAsStateWithLifecycle()
@@ -37,6 +43,16 @@ internal fun oneTubeLiveTvMenu(onTabSelected: (AppScreenTab) -> Unit): () -> Uni
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                 style = MaterialTheme.typography.titleMedium,
             )
+            if (YouTubeHost.visible) {
+                NuvioBottomSheetActionRow(
+                    title = stringResource(Res.string.compose_settings_page_youtube),
+                    icon = Icons.Filled.PlayCircle,
+                    onClick = {
+                        open = false
+                        onTabSelected(AppScreenTab.YouTube)
+                    },
+                )
+            }
             NuvioBottomSheetActionRow(
                 title = stringResource(Res.string.compose_nav_live_tv),
                 icon = Icons.Filled.Tv,
@@ -45,15 +61,7 @@ internal fun oneTubeLiveTvMenu(onTabSelected: (AppScreenTab) -> Unit): () -> Uni
                     onTabSelected(AppScreenTab.LiveTv)
                 },
                 trailingContent = {
-                    if (tv.hasPlaylist) {
-                        TextButton(onClick = {
-                            LiveTvRepository.setNavigationEnabled(!tv.isNavigationEnabled)
-                        }) {
-                            Text(stringResource(if (tv.isNavigationEnabled) Res.string.onetube_unpin else Res.string.onetube_pin))
-                        }
-                    } else {
-                        Text(stringResource(Res.string.onetube_setup))
-                    }
+                    if (!tv.hasPlaylist) Text(stringResource(Res.string.onetube_setup))
                 },
             )
         }
