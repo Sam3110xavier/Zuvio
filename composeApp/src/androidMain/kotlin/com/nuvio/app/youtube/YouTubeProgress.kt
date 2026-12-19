@@ -1,5 +1,7 @@
 package com.nuvio.app.youtube
 
+import com.nuvio.app.core.storage.ProfileScopedKey
+import com.nuvio.app.features.profiles.MAX_PROFILES
 import android.content.Context
 import android.util.Log
 import com.liskovsoft.sharedutils.prefs.GlobalPreferences
@@ -39,10 +41,19 @@ object YouTubeProgress {
     val changes: StateFlow<Long> = _changes.asStateFlow()
 
     private fun prefs(context: Context) =
-        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        context.applicationContext.getSharedPreferences(ProfileScopedKey.of(PREFS), Context.MODE_PRIVATE)
 
     private fun metaPrefs(context: Context) =
-        context.applicationContext.getSharedPreferences(META_PREFS, Context.MODE_PRIVATE)
+        context.applicationContext.getSharedPreferences(ProfileScopedKey.of(META_PREFS), Context.MODE_PRIVATE)
+
+    fun clearAll(context: Context) {
+        for (profile in 1..MAX_PROFILES) {
+            context.deleteSharedPreferences(ProfileScopedKey.of(PREFS, profile))
+            context.deleteSharedPreferences(ProfileScopedKey.of(META_PREFS, profile))
+        }
+        lastReported.clear()
+        changed(force = true)
+    }
 
     private fun changed(force: Boolean = false) {
         val now = android.os.SystemClock.elapsedRealtime()
@@ -81,21 +92,22 @@ object YouTubeProgress {
     /** Called by the player with where it's got to. Safe to call often. */
     fun record(context: Context, contentId: String?, positionMs: Long, durationMs: Long) {
         val videoId = contentId?.removePrefix(ID_PREFIX)?.takeIf { it.isNotBlank() } ?: return
-        if (positionMs < 1000) return
+        if (!isYouTubeId(contentId) || positionMs < 1000 || durationMs <= 0L) return
         val app = context.applicationContext
         runCatching {
             prefs(app).edit()
                 .putString(videoId, "$positionMs,$durationMs").apply()
             metaPrefs(app).edit().putLong(AT_PREFIX + videoId, System.currentTimeMillis()).apply()
         }
-        changed()
+        changed(force = positionMs >= durationMs - 5_000L)
 
         val now = android.os.SystemClock.elapsedRealtime()
-        val last = lastReported[videoId] ?: 0L
+        val reportKey = ProfileScopedKey.of(videoId)
+        val last = lastReported[reportKey]
         // Always report the end of a video; otherwise keep to the interval.
         val finished = durationMs > 0 && positionMs >= durationMs - 5_000L
-        if (!finished && now - last < REPORT_EVERY_MS) return
-        lastReported[videoId] = now
+        if (last != null && now - last < (if (finished) 1_000L else REPORT_EVERY_MS)) return
+        lastReported[reportKey] = now
 
         worker.execute {
             runCatching {

@@ -1,5 +1,6 @@
 package com.nuvio.app.youtube
 
+import com.nuvio.app.features.profiles.ProfileRepository
 import android.content.Context
 import android.widget.Toast
 import com.nuvio.app.features.trailer.InAppYouTubeExtractor
@@ -32,12 +33,14 @@ object YouTubeContinueWatchingFull {
         YouTubeHost.openContinuation = open@{ item ->
             if (opening) return@open
             opening = true
+            val profileId = ProfileRepository.activeProfileId
             scope.launch {
                 val url = runCatching {
                     extractor.extractSingleUrl("https://www.youtube.com/watch?v=${item.videoId}")
                 }.getOrNull()?.takeIf { it.isNotBlank() }
                 withContext(Dispatchers.Main.immediate) {
                     opening = false
+                    if (profileId != ProfileRepository.activeProfileId) return@withContext
                     if (url == null) {
                         val message = runCatching {
                             org.jetbrains.compose.resources.getString(Res.string.youtube_continue_unavailable)

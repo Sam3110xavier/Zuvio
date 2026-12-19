@@ -1,5 +1,6 @@
 package com.nuvio.app.youtube
 
+import com.nuvio.app.features.profiles.ProfileRepository
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,7 +40,8 @@ fun YouTubeContinueWatchingRow() {
     val context = LocalContext.current.applicationContext
     val items by YouTubeContinueWatchingRepository.items.collectAsStateWithLifecycle()
 
-    LaunchedEffect(Unit) {
+    val profile by ProfileRepository.state.collectAsStateWithLifecycle()
+    LaunchedEffect(profile.activeProfile) {
         YouTubeContinueWatchingRepository.refresh(context)
         YouTubeProgress.changes.collect { YouTubeContinueWatchingRepository.refresh(context) }
     }

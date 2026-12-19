@@ -221,6 +221,7 @@ class YouTubeAccountViewModel (private val context: Context) : ViewModel() {
     }
 
     override fun onCleared() {
+        if (_state.value.code != null) YouTubeSignInReturn.cancelled()
         signIn?.dispose()
     }
 }

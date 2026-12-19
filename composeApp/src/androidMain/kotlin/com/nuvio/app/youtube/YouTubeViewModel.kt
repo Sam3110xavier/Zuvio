@@ -123,6 +123,10 @@ data class YtPlayable(
  * handed to Home, Continue Watching or the library.
  */
 class YouTubeViewModel (private val context: Context) : ViewModel() {
+    override fun onCleared() {
+        if (YouTubeSession.feed === this) YouTubeSession.feed = null
+    }
+
     private companion object {
         const val TAG = "YouTubeVM"
         const val MAX_CLIENT_SWITCHES = 8

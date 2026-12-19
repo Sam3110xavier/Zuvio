@@ -54,5 +54,7 @@ internal fun Application.installOneTube() {
     }
     YouTubeAccountLinkHost.clear = {
         YouTubeAccountLink.clearAll(this)
+        YouTubeProgress.clearAll(this)
+        YouTubeContinueWatchingRepository.refresh(this)
     }
 }

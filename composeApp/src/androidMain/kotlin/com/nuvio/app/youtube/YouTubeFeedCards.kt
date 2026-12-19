@@ -229,7 +229,9 @@ private fun ChannelRow(item: YtItem, modifier: Modifier, onClick: () -> Unit) {
  */
 @OptIn(UnstableApi::class)
 internal class FeedPreviewPlayer(context: android.content.Context) {
+    private val http = androidx.media3.datasource.DefaultHttpDataSource.Factory()
     val player: ExoPlayer = ExoPlayer.Builder(context.applicationContext)
+        .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(http))
         .setLoadControl(
             DefaultLoadControl.Builder()
                 .setBufferDurationsMs(1_500, 4_000, 500, 1_000)
@@ -266,6 +268,7 @@ internal class FeedPreviewPlayer(context: android.content.Context) {
     }
 
     fun play(playable: YtPlayable) {
+        http.setDefaultRequestProperties(playable.headers)
         showing = false
         player.setMediaItem(MediaItem.fromUri(playable.url))
         player.playWhenReady = true

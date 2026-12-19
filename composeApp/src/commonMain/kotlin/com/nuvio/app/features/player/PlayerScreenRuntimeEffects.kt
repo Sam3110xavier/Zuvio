@@ -93,6 +93,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
     }
 
     LaunchedEffect(parentMetaType, parentMetaId) {
+        if (isOneTube) return@LaunchedEffect
         playerMeta = MetaDetailsRepository.peek(parentMetaType, parentMetaId)
         playerMetaVideos = playerMeta?.videos.orEmpty()
         if (playerMetaVideos.isEmpty()) {
@@ -297,6 +298,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         useCustomSubtitles,
     ) {
         val controller = playerController ?: return@LaunchedEffect
+        if (isOneTube) return@LaunchedEffect
         val preferenceChanged = lastSubtitlePreferenceKey != null &&
             lastSubtitlePreferenceKey != subtitlePreferenceKey
         lastSubtitlePreferenceKey = subtitlePreferenceKey
@@ -343,6 +345,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         addonSubtitleFetchKey,
         networkCondition,
     ) {
+        if (isOneTube) return@LaunchedEffect
         if (activeSourceUrl.startsWith("file:") && externalSubtitles.isNotEmpty()) return@LaunchedEffect
         val fetchKey = addonSubtitleFetchKey ?: return@LaunchedEffect
         // For P2P streams, wait until the local engine URL is available before
@@ -400,6 +403,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         addonSubtitles,
         isLoadingAddonSubtitles,
     ) {
+        if (isOneTube) return@LaunchedEffect
         if (playerController == null || playbackSnapshot.isLoading) {
             return@LaunchedEffect
         }
@@ -492,7 +496,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
     }
 
     DisposableEffect(Unit) {
-        SmartDownloadsManager.onPlayerEntered(
+        if (!isOneTube) SmartDownloadsManager.onPlayerEntered(
             sourceUrl = activeSourceUrl,
             parentMetaId = playbackSession.parentMetaId,
             season = activeSeasonNumber,
@@ -501,7 +505,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         )
         PlayerStreamsRepository.pauseSearchForPlayback()
         onDispose {
-            SmartDownloadsManager.scheduleExitFlush()
+            if (!isOneTube) SmartDownloadsManager.scheduleExitFlush()
             args.launchId?.let { launchId ->
                 PlayerLaunchStore.update(launchId) { currentLaunch(it) }
                 // The player is gone: release the launch payload once the restore window has

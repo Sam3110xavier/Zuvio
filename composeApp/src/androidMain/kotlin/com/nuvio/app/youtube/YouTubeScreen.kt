@@ -117,7 +117,7 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
 
     LaunchedEffect(Unit) { accounts.refresh() }
     LaunchedEffect(account.checked, account.signedIn) { if (account.checked && account.signedIn != state.signedIn) vm.selectTab(state.tab) }
-    BackHandler(enabled = vm.canGoBack) { vm.back() }
+    BackHandler(enabled = LocalScreenActive.current && vm.canGoBack) { vm.back() }
 
     fun play(item: YtItem, from: List<YtItem>) {
         vm.activate(item, from) { p ->

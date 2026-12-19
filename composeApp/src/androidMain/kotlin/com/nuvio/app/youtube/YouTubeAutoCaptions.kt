@@ -93,6 +93,6 @@ object YouTubeAutoCaptions {
         val h = ms / 3_600_000
         val m = ms / 60_000 % 60
         val s = ms / 1_000 % 60
-        return "%02d:%02d:%02d.%03d".format(h, m, s, ms % 1_000)
+        return "%02d:%02d:%02d.%03d".format(java.util.Locale.ROOT, h, m, s, ms % 1_000)
     }
 }

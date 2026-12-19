@@ -710,7 +710,7 @@ internal fun PlayerScreenRuntime.notifySmartDownloadsProgress() {
 }
 
 internal fun PlayerScreenRuntime.recordOneTubeProgress() {
-    if (playerSettingsUiState.privateViewingEnabled) return
+    if (playerSettingsUiState.privateViewingEnabled || profileId != com.nuvio.app.features.profiles.ProfileRepository.activeProfileId) return
     val duration = playbackSnapshot.durationMs.coerceAtLeast(0L)
     val position = if (playbackSnapshot.isEnded && duration > 0) duration else playbackSnapshot.positionMs
     com.nuvio.app.features.youtube.YouTubeHost.recordProgress?.invoke(parentMetaId, position, duration)
