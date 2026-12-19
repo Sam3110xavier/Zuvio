@@ -43,6 +43,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material.icons.rounded.ThumbDown
+import androidx.compose.material.icons.rounded.ThumbUp
+import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import com.nuvio.app.features.party.PartyRepository
+import com.nuvio.app.features.player.MiniPlayerController
+import com.nuvio.app.features.youtube.YouTubeHost
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,16 +80,16 @@ fun YouTubePlayerPanel(videoId: String, onDismiss: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val vm: YouTubePlayerViewModel = viewModel(key = "yt-player-$videoId") { YouTubePlayerViewModel(context) }
     val state by vm.state.collectAsStateWithLifecycle()
-    var mode by remember {
+    var mode by remember(videoId) {
         mutableStateOf(if (YouTubeSession.showComments) PanelMode.COMMENTS else PanelMode.MAIN)
     }
     LaunchedEffect(Unit) { YouTubeSession.showComments = false }
 
     LaunchedEffect(videoId) { vm.load(videoId) }
-    LaunchedEffect(mode) {
+    LaunchedEffect(mode, videoId, state.info?.videoId) {
         when (mode) {
             PanelMode.PLAYLISTS -> vm.loadPlaylists()
-            PanelMode.COMMENTS -> if (state.comments.isEmpty()) vm.loadComments()
+            PanelMode.COMMENTS -> if (state.comments.isEmpty()) vm.loadComments(newest = state.info?.commentsKey.isNullOrBlank())
             else -> Unit
         }
     }
@@ -115,7 +126,7 @@ fun YouTubePlayerPanel(videoId: String, onDismiss: () -> Unit) {
                     }
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when (mode) {
-                            PanelMode.MAIN -> Main(state, vm, onPlaylists = { mode = PanelMode.PLAYLISTS }, onComments = { mode = PanelMode.COMMENTS }, onQuality = { mode = PanelMode.QUALITY })
+                            PanelMode.MAIN -> Main(state, vm, onDismiss, onPlaylists = { mode = PanelMode.PLAYLISTS }, onComments = { mode = PanelMode.COMMENTS }, onQuality = { mode = PanelMode.QUALITY })
                             PanelMode.QUALITY -> Quality()
                             PanelMode.PLAYLISTS -> Playlists(state, vm)
                             PanelMode.COMMENTS -> Comments(state, vm, onReplies = { key -> vm.loadReplies(key); mode = PanelMode.REPLIES })
@@ -144,7 +155,7 @@ private fun Header(videoId: String, info: YtVideoInfo?, mode: PanelMode, onBack:
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (mode != PanelMode.MAIN) TextButton(onClick = onBack) { Text(stringResource(Res.string.action_back)) }
-        info?.authorImage?.let {
+        if (mode != PanelMode.MAIN) info?.authorImage?.let {
             AsyncImage(model = it, contentDescription = null, modifier = Modifier.size(40.dp).clip(CircleShape), contentScale = ContentScale.Crop)
         }
         Column(Modifier.weight(1f)) {
@@ -158,9 +169,9 @@ private fun Header(videoId: String, info: YtVideoInfo?, mode: PanelMode, onBack:
                 },
                 maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium,
             )
-            if (mode == PanelMode.MAIN && info != null) {
+            if (mode == PanelMode.MAIN && info != null && info.stats.isNotBlank()) {
                 Text(
-                    listOfNotNull(info.author, info.subscribers).joinToString("  ·  "),
+                    info.stats,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
                     color = Color(0xFFB0B0B0),
                 )
@@ -183,28 +194,72 @@ private fun Header(videoId: String, info: YtVideoInfo?, mode: PanelMode, onBack:
 }
 
 @Composable
-private fun Main(state: YtPlayerState, vm: YouTubePlayerViewModel, onPlaylists: () -> Unit, onComments: () -> Unit, onQuality: () -> Unit) {
+private fun CreatorRow(info: YtVideoInfo, subscribe: () -> Unit, dismiss: () -> Unit) {
+    val feed = YouTubeSession.feed
+    val channel = info.channelId
+    val image = info.authorImage ?: channel?.let { feed?.avatars?.get(it) }
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.weight(1f).clickable(enabled = channel != null && feed != null) {
+            if (channel != null && feed != null) {
+                feed.openChannel(channel, info.author)
+                dismiss()
+                YouTubeHost.closePlayer?.invoke()
+            }
+        }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.size(42.dp).clip(CircleShape).background(Color(0xFF383838)), contentAlignment = Alignment.Center) {
+                Text(info.author.take(1).uppercase())
+                if (image != null) AsyncImage(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            }
+            Column(Modifier.weight(1f)) {
+                Text(info.author, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                info.subscribers?.let { Text(it, maxLines = 1, color = Color.LightGray, style = MaterialTheme.typography.bodySmall) }
+            }
+        }
+        if (channel != null) Surface(
+            modifier = Modifier.clip(CircleShape).clickable(onClick = subscribe),
+            color = if (info.subscribed) Color(0xFF303030) else Color.White,
+            contentColor = if (info.subscribed) Color.White else Color.Black,
+            shape = CircleShape,
+        ) {
+            Text(stringResource(if (info.subscribed) Res.string.youtube_ui_subscribed else Res.string.youtube_ui_subscribe),
+                Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+@Composable
+private fun WatchButton(icon: ImageVector, label: String, active: Boolean, click: () -> Unit) {
+    Row(Modifier.clip(CircleShape).background(if (active) Color.White else Color(0xFF303030))
+        .clickable(onClick = click).padding(horizontal = 14.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        val color = if (active) Color.Black else Color.White
+        Icon(icon, null, Modifier.size(19.dp), tint = color)
+        Text(label, color = color, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+private fun Main(state: YtPlayerState, vm: YouTubePlayerViewModel, onDismiss: () -> Unit, onPlaylists: () -> Unit, onComments: () -> Unit, onQuality: () -> Unit) {
     val info = state.info
     if (state.loading && info == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Action(
-                label = if (info?.likeCount != null) "Like  ${info.likeCount}" else stringResource(Res.string.music_ui_like),
-                highlighted = info?.liked == true,
-                modifier = Modifier.weight(1f),
-                onClick = vm::toggleLike,
-            )
-            Action(label = stringResource(Res.string.youtube_ui_dislike), highlighted = info?.disliked == true, modifier = Modifier.weight(1f), onClick = vm::toggleDislike)
+    val party by PartyRepository.state.collectAsStateWithLifecycle()
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (info != null) {
+            CreatorRow(info, vm::toggleSubscribe, onDismiss)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WatchButton(Icons.Rounded.ThumbUp, info.likeCount ?: stringResource(Res.string.music_ui_like), info.liked, vm::toggleLike)
+                WatchButton(Icons.Rounded.ThumbDown, stringResource(Res.string.youtube_ui_dislike), info.disliked, vm::toggleDislike)
+                if (!info.commentsKey.isNullOrBlank() || !info.newestCommentsKey.isNullOrBlank()) {
+                    WatchButton(Icons.Rounded.Forum, stringResource(Res.string.detail_comments_title), false, onComments)
+                }
+                WatchButton(Icons.Filled.Bookmark, stringResource(Res.string.youtube_ui_save_to_playlist), false, onPlaylists)
+            }
         }
-        Action(
-            label = if (info?.subscribed == true) stringResource(Res.string.youtube_ui_subscribed) else stringResource(Res.string.youtube_ui_subscribe),
-            detail = info?.author,
-            highlighted = info?.subscribed == true,
-            onClick = vm::toggleSubscribe,
-        )
         YouTubePlayerHandle.player?.let { player ->
             val pinned = player.pinnedHeight()
             val playing = player.videoFormat?.height?.takeIf { it > 0 }
@@ -214,14 +269,77 @@ private fun Main(state: YtPlayerState, vm: YouTubePlayerViewModel, onPlaylists: 
                 onClick = onQuality,
             )
         }
-        Action(label = stringResource(Res.string.youtube_ui_save_to_playlist), onClick = onPlaylists)
-        if (info?.commentsKey != null) Action(label = stringResource(Res.string.detail_comments_title), onClick = onComments)
+        if (MiniPlayerController.hostedRuntime != null && !MiniPlayerController.isActive && party.party == null) {
+            Action("Minimize player") {
+                if (MiniPlayerController.requestMinimize()) {
+                    onDismiss()
+                    YouTubeHost.closePlayer?.invoke()
+                }
+            }
+        }
+        info?.description?.let { description ->
+            var expanded by remember(info.videoId) { mutableStateOf(false) }
+            Text(description, Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 8.dp),
+                maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Show less" else "Show more") }
+        }
+        if (info != null && party.party?.isHost != false) {
+            if (info.chapters.isNotEmpty()) {
+                var showChapters by remember(info.videoId) { mutableStateOf(false) }
+                Action("Chapters (${info.chapters.size})") { showChapters = !showChapters }
+                if (showChapters) info.chapters.forEach { (name, ms) ->
+                    TextButton(onClick = {
+                        if (PartyRepository.state.value.party?.isHost != false) {
+                            YouTubePlayerHandle.player?.seekTo(ms)
+                            onDismiss()
+                        }
+                    }) { Text("${ms / 60000}:${(ms / 1000 % 60).toString().padStart(2, '0')}  $name") }
+                }
+            }
+            RelatedVideos(info)
+        }
         Action(label = stringResource(Res.string.youtube_ui_hide_this_channel), detail = stringResource(Res.string.youtube_ui_keeps_it_off_the_youtube_page), onClick = vm::hideChannel)
         if (!state.signedIn) {
             Text(
                 stringResource(Res.string.youtube_ui_sign_in_on_the_youtube_page_to_like_subscribe_or_save),
                 style = MaterialTheme.typography.bodySmall, color = Color(0xFFB0B0B0), modifier = Modifier.padding(top = 8.dp),
             )
+        }
+    }
+}
+
+@Composable
+private fun RelatedVideos(info: YtVideoInfo) {
+    if (info.related.isEmpty()) return
+    val context = LocalContext.current.applicationContext
+    var selected by remember(info.videoId) { mutableStateOf<RelatedVideo?>(null) }
+    val party by PartyRepository.state.collectAsStateWithLifecycle()
+    LaunchedEffect(selected, info.videoId, party.party?.isHost) {
+        val video = selected ?: return@LaunchedEffect
+        val request = YouTubeHost.resolve?.invoke(video.id, video.title, video.poster, false)
+        if (PartyRepository.state.value.party?.isHost == false) return@LaunchedEffect
+        if (request != null) {
+            YouTubeProgress.remember(context, video.id, video.title, video.poster)
+            YouTubeHost.openVideo?.invoke(request)
+        } else {
+            android.widget.Toast.makeText(context, "Could not open video", android.widget.Toast.LENGTH_SHORT).show()
+            selected = null
+        }
+    }
+    Text("Recommended", style = MaterialTheme.typography.titleMedium)
+    info.related.forEach { video ->
+        Row(Modifier.fillMaxWidth().clickable { selected = if (selected == video) null else video }
+            .padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            coil3.compose.AsyncImage(video.poster, null, Modifier.size(96.dp, 54.dp).clip(RoundedCornerShape(6.dp)))
+            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                Text(video.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                video.details?.let {
+                    Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, color = Color.LightGray,
+                        style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            if (selected == video) CircularProgressIndicator(Modifier.size(22.dp))
         }
     }
 }

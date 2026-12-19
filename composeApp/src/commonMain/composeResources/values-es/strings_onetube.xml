@@ -1,7 +1,7 @@
 <resources>
-    <string name="compose_settings_page_youtube">OneTube</string>
+    <string name="compose_settings_page_youtube">YouTube</string>
     <string name="compose_settings_root_youtube_description">Reproducción automática, calidad, SponsorBlock, feeds y canales ocultos.</string>
-    <string name="youtube_settings_title">OneTube ajustes</string>
+    <string name="youtube_settings_title">YouTube ajustes</string>
     <string name="youtube_settings_signed_in_as">Iniciado sesión como %1$s</string>
     <string name="youtube_settings_your_account">tu cuenta</string>
     <string name="youtube_settings_switch_or_sign_out">Cambiar o cerrar sesión</string>
@@ -66,7 +66,7 @@
     <string name="youtube_settings_auto">Auto</string>
     <string name="youtube_settings_codec_auto">Auto</string>
     <string name="youtube_settings_codec_avc">H.264 (más compatible)</string>
-    <string name="youtube_empty_signed_out_home">El hogar es elegido para usted. OneTube solo lo llena una vez que inicias sesión. Prueba en vivo, Música o Juegos arriba, o inicia sesión.</string>
+    <string name="youtube_empty_signed_out_home">El hogar es elegido para usted. YouTube solo lo llena una vez que inicias sesión. Prueba en vivo, Música o Juegos arriba, o inicia sesión.</string>
     <string name="youtube_empty_nothing">Nada aquí todavía.</string>
     <string name="youtube_sign_in">Iniciar sesión</string>
     <string name="live_tv_ui_sort_by">Ordenar por</string>
@@ -122,9 +122,9 @@
     <string name="youtube_ui_enter_this_code_on_the_youtube_page_we_opened_signing_in_lin">Ingrese este código en la página de YouTube que abrimos. Iniciar sesión vincula la cuenta</string>
     <string name="youtube_ui_mute">Silenciar</string>
     <string name="youtube_ui_unmute">Dejar de silenciar</string>
-    <string name="settings_section_youtube_description">Mostrar la pestaña OneTube</string>
+    <string name="settings_section_youtube_description">Mostrar la pestaña YouTube</string>
     <string name="youtube_continue_watching">Seguir viendo en YouTube</string>
     <string name="youtube_settings_continue_watching">Mostrar en Inicio</string>
-    <string name="youtube_settings_continue_watching_description">Añade los vídeos que empieces en OneTube a una fila «Seguir viendo» en Inicio.</string>
+    <string name="youtube_settings_continue_watching_description">Añade los vídeos que empieces en YouTube a una fila «Seguir viendo» en Inicio.</string>
     <string name="youtube_continue_unavailable">No se puede reanudar este vídeo ahora mismo.</string>
 </resources>

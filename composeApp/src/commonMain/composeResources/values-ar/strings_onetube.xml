@@ -1,5 +1,5 @@
 <resources>
-    <string name="compose_settings_page_youtube">OneTube</string>
+    <string name="compose_settings_page_youtube">YouTube</string>
     <string name="compose_settings_root_youtube_description">التشغيل التلقائي والجودة وSponsorBlock والموجزات والقنوات المخفية.</string>
     <string name="youtube_settings_title">إعدادات وان تيوب</string>
     <string name="youtube_settings_signed_in_as">تم تسجيل الدخول كـ %1$s</string>
@@ -66,7 +66,7 @@
     <string name="youtube_settings_auto">آلي</string>
     <string name="youtube_settings_codec_auto">آلي</string>
     <string name="youtube_settings_codec_avc">H.264 (الأكثر توافقًا)</string>
-    <string name="youtube_empty_signed_out_home">يتم اختيار المنزل بالنسبة لك. OneTube يملأه فقط بمجرد تسجيل الدخول. جرب البث المباشر أو الموسيقى أو الألعاب أعلاه، أو قم بتسجيل الدخول.</string>
+    <string name="youtube_empty_signed_out_home">يتم اختيار المنزل بالنسبة لك. YouTube يملأه فقط بمجرد تسجيل الدخول. جرب البث المباشر أو الموسيقى أو الألعاب أعلاه، أو قم بتسجيل الدخول.</string>
     <string name="youtube_empty_nothing">لا شيء هنا بعد.</string>
     <string name="youtube_sign_in">تسجيل الدخول</string>
     <string name="live_tv_ui_sort_by">الترتيب حسب</string>
@@ -122,9 +122,9 @@
     <string name="youtube_ui_no_comments_to_show">لا توجد تعليقات لإظهارها.</string>
     <string name="youtube_ui_no_replies_to_show">لا توجد ردود لإظهارها.</string>
     <string name="youtube_ui_unlike_comment">على عكس التعليق</string>
-    <string name="settings_section_youtube_description">إظهار علامة تبويب OneTube</string>
+    <string name="settings_section_youtube_description">إظهار علامة تبويب YouTube</string>
     <string name="youtube_continue_watching">متابعة المشاهدة على YouTube</string>
     <string name="youtube_settings_continue_watching">إظهار في الرئيسية</string>
-    <string name="youtube_settings_continue_watching_description">أضف مقاطع الفيديو التي بدأتها في OneTube إلى صف "متابعة المشاهدة" في الرئيسية.</string>
+    <string name="youtube_settings_continue_watching_description">أضف مقاطع الفيديو التي بدأتها في YouTube إلى صف "متابعة المشاهدة" في الرئيسية.</string>
     <string name="youtube_continue_unavailable">لا يمكن استئناف هذا الفيديو الآن.</string>
 </resources>

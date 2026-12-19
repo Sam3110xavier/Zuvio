@@ -22,7 +22,7 @@ internal class OneTubeResolver(context: Context) {
         const val LOOKUP_TIMEOUT_MS = 30_000L
         /** Total time a video may spend switching clients before the user gets an error. */
         const val LOOKUP_BUDGET_MS = 75_000L
-        const val LOOKUP_TIMEOUT_MESSAGE = "OneTube took too long to find this video. Try again."
+        const val LOOKUP_TIMEOUT_MESSAGE = "YouTube took too long to find this video. Try again."
     }
 
     fun resolveBlocking(videoId: String, title: String, poster: String?, refresh: Boolean = false): YtPlayable {

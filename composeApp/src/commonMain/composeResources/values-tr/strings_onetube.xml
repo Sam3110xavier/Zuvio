@@ -1,7 +1,7 @@
 <resources>
-    <string name="compose_settings_page_youtube">OneTube</string>
+    <string name="compose_settings_page_youtube">YouTube</string>
     <string name="compose_settings_root_youtube_description">Otomatik oynatma, kalite, SponsorBlock, yayınlar ve gizli kanallar.</string>
-    <string name="youtube_settings_title">OneTube ayarlar</string>
+    <string name="youtube_settings_title">YouTube ayarlar</string>
     <string name="youtube_settings_signed_in_as">%1$s olarak oturum açıldı</string>
     <string name="youtube_settings_your_account">hesabınız</string>
     <string name="youtube_settings_switch_or_sign_out">Geçiş yapın veya oturumu kapatın</string>
@@ -66,7 +66,7 @@
     <string name="youtube_settings_auto">Otomatik</string>
     <string name="youtube_settings_codec_auto">Otomatik</string>
     <string name="youtube_settings_codec_avc">H.264 (en uyumlu)</string>
-    <string name="youtube_empty_signed_out_home">Ev sizin için seçildi. OneTube yalnızca oturum açtığınızda doldurur. Yukarıdaki Canlı, Müzik veya Oyun'u deneyin veya oturum açın.</string>
+    <string name="youtube_empty_signed_out_home">Ev sizin için seçildi. YouTube yalnızca oturum açtığınızda doldurur. Yukarıdaki Canlı, Müzik veya Oyun'u deneyin veya oturum açın.</string>
     <string name="youtube_empty_nothing">Burada henüz bir şey yok.</string>
     <string name="youtube_sign_in">Oturum aç</string>
     <string name="live_tv_ui_sort_by">Göre sırala</string>
@@ -122,9 +122,9 @@
     <string name="youtube_ui_no_comments_to_show">Gösterilecek yorum yok.</string>
     <string name="youtube_ui_no_replies_to_show">Gösterilecek yanıt yok.</string>
     <string name="youtube_ui_unlike_comment">Yorumu beğen</string>
-    <string name="settings_section_youtube_description">OneTube sekmesini göster</string>
+    <string name="settings_section_youtube_description">YouTube sekmesini göster</string>
     <string name="youtube_continue_watching">YouTube'da izlemeye devam et</string>
     <string name="youtube_settings_continue_watching">Ana sayfada göster</string>
-    <string name="youtube_settings_continue_watching_description">OneTube'da başladığınız videoları ana sayfadaki "İzlemeye devam et" satırına ekleyin.</string>
+    <string name="youtube_settings_continue_watching_description">YouTube'da başladığınız videoları ana sayfadaki "İzlemeye devam et" satırına ekleyin.</string>
     <string name="youtube_continue_unavailable">Bu video şu anda devam ettirilemiyor.</string>
 </resources>
