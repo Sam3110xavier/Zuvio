@@ -1,6 +1,7 @@
 package com.nuvio.app.features.downloads
 
 import android.app.job.JobInfo
+import android.app.job.JobParameters
 import org.robolectric.RuntimeEnvironment
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -83,6 +84,26 @@ class AndroidDownloadLifecycleTest {
         assertTrue(scheduler.isActive(resumed))
         scheduler.pause(item.fileName)
         scheduler.defer(resumed)
+        assertEquals(DownloadStatus.Paused, scheduler.restore(item).status)
+    }
+
+    @Test
+    fun stoppedActiveJobRequeuesButCannotRestartAnExplicitPause() {
+        val scheduler = AndroidDownloadScheduler(RuntimeEnvironment.getApplication())
+        val item = downloadItem().copy(fileName = "job-stop.mkv", downloadedBytes = 42L)
+        val first = scheduler.store.begin(item)
+        assertTrue(scheduler.onJobStopped(first, JobParameters.STOP_REASON_CONSTRAINT_CONNECTIVITY))
+        assertTrue(scheduler.isActive(first))
+        assertFalse(scheduler.onJobStopped(first, JobParameters.STOP_REASON_USER))
+        val queued = scheduler.restore(item)
+        assertEquals(DownloadStatus.Queued, queued.status)
+        assertEquals(42L, queued.downloadedBytes)
+
+        val resumed = scheduler.store.begin(queued)
+        assertFalse(scheduler.onJobStopped(first, JobParameters.STOP_REASON_USER))
+        assertTrue(scheduler.isActive(resumed))
+        scheduler.pause(item.fileName)
+        assertFalse(scheduler.onJobStopped(resumed, JobParameters.STOP_REASON_USER))
         assertEquals(DownloadStatus.Paused, scheduler.restore(item).status)
     }
 

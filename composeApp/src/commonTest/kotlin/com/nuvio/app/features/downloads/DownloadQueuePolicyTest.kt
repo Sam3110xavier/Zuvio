@@ -55,6 +55,24 @@ class DownloadQueuePolicyTest {
         assertEquals(4, retries)
     }
 
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test fun `background stops and pending timers wait for foreground recovery`() = runTest {
+        var starts = 0
+        val recovery = DownloadQueueRecovery(this) { starts++ }
+        recovery.defer("running")
+        recovery.inForeground = false
+        recovery.defer("background")
+        advanceUntilIdle()
+        assertEquals(0, starts)
+        assertEquals(setOf("running", "background"), recovery.deferred)
+        recovery.inForeground = true
+        recovery.reset()
+        recovery.defer("running")
+        advanceUntilIdle()
+        assertEquals(1, starts)
+        assertTrue(recovery.deferred.isEmpty())
+    }
+
     @Test fun `network policy blocks starts`() {
         assertFalse(DownloadQueuePolicy(3, 2, 2, false).canStart("show", emptyList()))
     }
