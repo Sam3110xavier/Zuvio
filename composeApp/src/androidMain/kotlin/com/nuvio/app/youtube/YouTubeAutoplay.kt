@@ -79,7 +79,7 @@ fun YouTubePlayerOverlay(
     val vm = YouTubeSession.feed ?: return
     val next by vm.upNext.collectAsStateWithLifecycle()
     val party by com.nuvio.app.features.party.PartyRepository.state.collectAsStateWithLifecycle()
-    val followingHost = party.party?.let { !it.isHost && it.media.metaId == "youtube:$videoId" } == true
+    val followingHost = party.party?.isHost == false
     val autoplay = !followingHost && YouTubeSettings.autoplayNext(context)
     val remaining = durationMs - positionMs
     // A live stream has no end to run up to.
@@ -91,9 +91,10 @@ fun YouTubePlayerOverlay(
         if (started) return
         started = true
         vm.playNext(videoId, { p ->
+            if (com.nuvio.app.features.party.PartyRepository.state.value.party?.isHost == false) return@playNext
             YouTubeProgress.remember(context, p.videoId, p.title, p.poster)
             playNext(YouTubePlayRequest(p.url, p.title, p.poster, p.videoId, headers = p.headers))
-        }, {})
+        }, { started = false })
     }
 
     // Pick the next video early enough that it's ready, and its stream is looked up.

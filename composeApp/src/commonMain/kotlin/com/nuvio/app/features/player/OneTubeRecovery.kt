@@ -12,7 +12,7 @@ internal fun PlayerScreenRuntime.refreshOneTubeLink(message: String): Boolean {
     val id = activeVideoId ?: return false
     if (!shouldRefreshOneTubeLink(message, oneTubeRefreshCount)) return false
     val failed = activeSourceUrl
-    val position = playbackSnapshot.positionMs.takeIf { it > 0L } ?: activeInitialPositionMs
+    val position = if (initialSeekApplied) playbackSnapshot.positionMs.coerceAtLeast(0L) else activeInitialPositionMs
     oneTubeRefreshCount++
     credentialRefreshJob = scope.launch {
         val request = resolve(id, title, poster, true)

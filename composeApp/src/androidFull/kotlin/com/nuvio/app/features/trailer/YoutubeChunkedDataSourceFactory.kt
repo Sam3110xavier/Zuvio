@@ -10,10 +10,6 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import com.nuvio.app.core.network.SharedOkHttpClient
 import java.util.concurrent.TimeUnit
 import androidx.media3.datasource.TransferListener
-import kotlinx.coroutines.runBlocking
-import nuvio.composeapp.generated.resources.Res
-import nuvio.composeapp.generated.resources.player_error_unable_to_play_stream
-import org.jetbrains.compose.resources.getString
 
 /**
  * A DataSource.Factory that wraps an OkHttp data source (so it uses the app's DNS) and appends YouTube's
@@ -48,13 +44,7 @@ class YoutubeChunkedDataSourceFactory(
         private val chunkSize: Long
     ) : DataSource {
 
-        private var currentUri: Uri? = null
-        private var isYouTubeStream = false
-        private var totalContentLength = C.LENGTH_UNSET.toLong()
-        private var currentChunkStart = 0L
-        private var currentChunkEnd = 0L
-        private var bytesReadInChunk = 0L
-        private var originalDataSpec: DataSpec? = null
+        private var chunks: YoutubeByteRanges? = null
 
         override fun addTransferListener(transferListener: TransferListener) {
             upstream.addTransferListener(transferListener)
@@ -63,7 +53,7 @@ class YoutubeChunkedDataSourceFactory(
         override fun open(dataSpec: DataSpec): Long {
             val uri = dataSpec.uri
             val host = uri.host.orEmpty()
-            isYouTubeStream = (host == "googlevideo.com" || host.endsWith(".googlevideo.com")) &&
+            val isYouTubeStream = (host == "googlevideo.com" || host.endsWith(".googlevideo.com")) &&
                 uri.getQueryParameter("range") == null && dataSpec.httpMethod == DataSpec.HTTP_METHOD_GET &&
                 !uri.path.orEmpty().contains("/manifest/") && !uri.path.orEmpty().contains("/seg/")
 
@@ -71,72 +61,30 @@ class YoutubeChunkedDataSourceFactory(
                 return upstream.open(dataSpec)
             }
 
-            originalDataSpec = dataSpec
-            currentChunkStart = dataSpec.position
-            totalContentLength = dataSpec.length
-
-            return openNextChunk()
-        }
-
-        private fun openNextChunk(): Long {
-            val spec = originalDataSpec ?: throw IllegalStateException(
-                runBlocking { getString(Res.string.player_error_unable_to_play_stream) },
-            )
-            val end = if (totalContentLength != C.LENGTH_UNSET.toLong()) {
-                minOf(currentChunkStart + chunkSize - 1, currentChunkStart + totalContentLength - 1)
-            } else {
-                currentChunkStart + chunkSize - 1
+            val ranges = YoutubeByteRanges(dataSpec.position, dataSpec.length, chunkSize) { start, end ->
+                val uri = dataSpec.uri.buildUpon().appendQueryParameter("range", "$start-$end").build()
+                val request = dataSpec.buildUpon()
+                    .setUri(uri)
+                    .setPosition(0)
+                    .setLength(C.LENGTH_UNSET.toLong())
+                    .build()
+                upstream.open(request)
             }
-            currentChunkEnd = end
-
-            // Append &range=start-end to the URL (YouTube's own range param, not HTTP Range header)
-            val rangedUri = spec.uri.buildUpon()
-                .appendQueryParameter("range", "$currentChunkStart-$currentChunkEnd")
-                .build()
-
-            val chunkedSpec = spec.buildUpon()
-                .setUri(rangedUri)
-                .setPosition(0)           // position within this chunk's response
-                .setLength(C.LENGTH_UNSET.toLong()) // let the server decide
-                .build()
-
-            bytesReadInChunk = 0
-            upstream.open(chunkedSpec)
-            return if (totalContentLength != C.LENGTH_UNSET.toLong()) totalContentLength else C.LENGTH_UNSET.toLong()
+            chunks = ranges
+            ranges.open()
+            return dataSpec.length
         }
 
         override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
-            if (!isYouTubeStream) {
-                return upstream.read(buffer, offset, length)
-            }
-
-            // Count every read, including the first buffer after each chunk boundary.
-            // Network failures must reach Media3 and the player's bounded refresh path.
-            while (true) {
-                val remaining = currentChunkEnd - currentChunkStart + 1 - bytesReadInChunk
-                if (remaining > 0L) {
-                    val count = upstream.read(buffer, offset, minOf(length.toLong(), remaining).toInt())
-                    if (count == C.RESULT_END_OF_INPUT) {
-                        if (totalContentLength != C.LENGTH_UNSET.toLong()) throw java.io.EOFException()
-                        return C.RESULT_END_OF_INPUT
-                    }
-                    bytesReadInChunk += count
-                    return count
-                }
-                if (totalContentLength == bytesReadInChunk) return C.RESULT_END_OF_INPUT
-                upstream.close()
-                currentChunkStart += bytesReadInChunk
-                if (totalContentLength != C.LENGTH_UNSET.toLong()) totalContentLength -= bytesReadInChunk
-                openNextChunk()
-            }
+            val ranges = chunks ?: return upstream.read(buffer, offset, length)
+            return ranges.read(length, upstream::close) { size -> upstream.read(buffer, offset, size) }
         }
 
-        override fun getUri(): Uri? = upstream.uri ?: currentUri
+        override fun getUri(): Uri? = upstream.uri
 
         override fun close() {
+            chunks = null
             upstream.close()
-            currentUri = null
-            originalDataSpec = null
         }
     }
 }
@@ -149,4 +97,39 @@ private val trailerHttpClient by lazy {
         .followRedirects(true)
         .followSslRedirects(true)
         .build()
+}
+
+/** A finite Media3 request must never silently end at a network failure or chunk boundary. */
+internal class YoutubeByteRanges(
+    private var position: Long,
+    private var remaining: Long,
+    private val chunkSize: Long,
+    private val openRange: (Long, Long) -> Unit,
+) {
+    private var unread = 0L
+
+    fun open() {
+        unread = if (remaining < 0L) chunkSize else minOf(chunkSize, remaining)
+        require(unread > 0)
+        openRange(position, position + unread - 1)
+    }
+
+    inline fun read(length: Int, close: () -> Unit, readBytes: (Int) -> Int): Int {
+        if (length == 0) return 0
+        if (remaining == 0L) return -1
+        if (unread == 0L) {
+            close()
+            open()
+        }
+        val count = readBytes(minOf(length.toLong(), unread).toInt())
+        if (count < 0) {
+            if (remaining >= 0L) throw java.io.EOFException("Incomplete YouTube media range")
+            remaining = 0L
+            return -1
+        }
+        position += count
+        unread -= count
+        if (remaining >= 0L) remaining -= count
+        return count
+    }
 }

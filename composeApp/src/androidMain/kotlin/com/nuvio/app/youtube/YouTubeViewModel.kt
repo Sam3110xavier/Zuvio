@@ -617,6 +617,7 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
     private val resolved = java.util.concurrent.ConcurrentHashMap<String, YtPlayable>()
     fun forgetStream(videoId: String) { resolved.remove(videoId) }
 
+    private var activation: Job? = null
     private var prefetchJob: Job? = null
     private val inflight = java.util.concurrent.ConcurrentHashMap<String, Deferred<Result<YtPlayable>>>()
 
@@ -741,7 +742,8 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
         queue = from.filter { it.kind == YtKind.VIDEO }
         played.clear()
         prefetchJob?.cancel()
-        viewModelScope.launch {
+        activation?.cancel()
+        activation = viewModelScope.launch {
             lookup(item).await().fold(
                 onSuccess = { onReady(it.copy(startPositionMs = startMs)) },
                 onFailure = { _error.value = it.message ?: "Couldn't play this video" }

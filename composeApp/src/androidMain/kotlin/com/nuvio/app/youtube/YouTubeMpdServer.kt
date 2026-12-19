@@ -42,7 +42,8 @@ object YouTubeMpdServer {
         object Failed : Reply
     }
 
-    private val generation = java.util.concurrent.atomic.AtomicLong()
+    private var generation = 0L
+    private val published = ArrayDeque<String>()
     private val manifests = ConcurrentHashMap<String, ByteArray>()
     private val pool = java.util.concurrent.ThreadPoolExecutor(
         8, 8, 30L, java.util.concurrent.TimeUnit.SECONDS, java.util.concurrent.LinkedBlockingQueue()
@@ -61,18 +62,19 @@ object YouTubeMpdServer {
     /** Only URLs published by this instance may start a Cast relay. */
     fun castManifest(url: String): ByteArray? {
         val prefix = "http://127.0.0.1:${server?.localPort ?: return null}/yt/"
-        val path = url.substringBefore("?v=")
-        if (!path.startsWith(prefix) || !path.endsWith(".mpd")) return null
-        return manifests[path.removePrefix(prefix).removeSuffix(".mpd")]
+        if (!url.startsWith(prefix) || !url.endsWith(".mpd")) return null
+        return manifests[url.removePrefix(prefix).removeSuffix(".mpd")]
     }
 
     /** Stores [mpd] and returns the URL to play it from. */
     @Synchronized
     fun publish(videoId: String, mpd: ByteArray): String {
         // Kept at least as long as the view model keeps its cached lookups.
-        if (manifests.size > 64) manifests.clear()
-        manifests[videoId] = rewriteTranslatedCaptions(videoId, YouTubeAudioTracks.tidy(mpd))
-        return "http://127.0.0.1:${ensureStarted().localPort}/yt/$videoId.mpd?v=${generation.incrementAndGet()}"
+        val key = "${videoId}_${++generation}"
+        manifests[key] = rewriteTranslatedCaptions(videoId, YouTubeAudioTracks.tidy(mpd))
+        published.addLast(key)
+        if (published.size > 64) manifests.remove(published.removeFirst())
+        return "http://127.0.0.1:${ensureStarted().localPort}/yt/$key.mpd"
     }
 
     // ---- translated captions ----
