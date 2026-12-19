@@ -114,7 +114,7 @@ internal fun LibrarySavedControls(
     }
 
     val leadingChips: @Composable (Boolean) -> Unit = { fillWidth ->
-        if (layoutMode == LibraryLayoutMode.VERTICAL) {
+        if (layoutMode == LibraryLayoutMode.VERTICAL && !sourceMode.isRemoteTrackingSource) {
             val selectedSection = verticalProjection.availableSections
                 .firstOrNull { section -> section.type == verticalProjection.selectedSectionKey }
             FacetSlot(fillWidth) {
@@ -178,7 +178,7 @@ internal fun LibrarySavedControls(
         }
     }
 
-    val chipCount = (if (sourceMode.isRemoteTrackingSource) 1 else 0) + 2 +
+    val chipCount = (if (sourceMode.isRemoteTrackingSource) 2 else 3) +
         (if (verticalProjection.availableGenres.isNotEmpty()) 1 else 0) +
         (if (verticalProjection.availableYears.isNotEmpty()) 1 else 0) + 1
 
@@ -206,6 +206,24 @@ internal fun LibrarySavedControls(
             if (layoutMode == LibraryLayoutMode.VERTICAL && !singleRow) {
                 LibraryFilterRow {
                     facetChips(true)
+                }
+            }
+
+            if (layoutMode == LibraryLayoutMode.VERTICAL &&
+                sourceMode.isRemoteTrackingSource &&
+                verticalProjection.availableSections.isNotEmpty()
+            ) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    verticalProjection.availableSections.forEach { section ->
+                        LibraryChip(
+                            label = localizedLibrarySectionTitle(section.type, section.displayTitle),
+                            selected = section.type == verticalProjection.selectedSectionKey,
+                            onClick = { onSectionSelected(section.type) },
+                        )
+                    }
                 }
             }
         }

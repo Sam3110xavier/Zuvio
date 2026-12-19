@@ -94,6 +94,27 @@ object ProfileRepository {
 
     val activeProfileId: Int get() = activeProfileIndex
 
+    /** Applies a custom background URL received from profile settings sync. */
+    fun applySyncedCustomBackgroundUrl(profileIndex: Int, url: String?) {
+        val current = _state.value
+        val target = current.profiles.firstOrNull { it.profileIndex == profileIndex } ?: return
+        val normalized = normalizedAvatarUrl(url)
+        if (target.profileBackgroundUrl == normalized) return
+        val updatedProfiles = current.profiles.map { profile ->
+            if (profile.profileIndex == profileIndex) {
+                profile.copy(
+                    profileBackgroundId = if (normalized != null) null else profile.profileBackgroundId,
+                    profileBackgroundUrl = normalized,
+                )
+            } else profile
+        }
+        _state.value = current.copy(
+            profiles = updatedProfiles,
+            activeProfile = updatedProfiles.firstOrNull { it.profileIndex == activeProfileIndex },
+        )
+        persist()
+    }
+
     fun setRememberLastProfileEnabled(enabled: Boolean) {
         if (_state.value.rememberLastProfileEnabled == enabled) return
 
@@ -117,6 +138,7 @@ object ProfileRepository {
         if (stored == null) {
             _state.value = ProfileState()
             activeProfileIndex = 1
+            com.nuvio.app.core.ui.background.AppBackgroundRepository.reload()
             return
         }
 
@@ -130,10 +152,12 @@ object ProfileRepository {
             withContext(Dispatchers.IO) {
                 ProfileBiometricAuth.disable(1, stored.userId)
             }
+            com.nuvio.app.core.ui.background.AppBackgroundRepository.reload()
             return
         }
 
         applyStoredPayload(stored)
+        com.nuvio.app.core.ui.background.AppBackgroundRepository.reload()
     }
 
     fun clearInMemory() {
@@ -142,7 +166,11 @@ object ProfileRepository {
         _state.value = ProfileState()
     }
 
-    suspend fun pullProfiles(): List<NuvioProfile>? {
+    suspend fun pullProfiles(): List<NuvioProfile>? = pullProfilesWithBackgroundOverrides(emptyMap())
+
+    private suspend fun pullProfilesWithBackgroundOverrides(
+        backgroundOverrides: Map<Int, Pair<String?, String?>>,
+    ): List<NuvioProfile>? {
         val authState = AuthRepository.state.value
         if (authState.isAnonymous) {
             if (!_state.value.isLoaded) {
@@ -152,20 +180,24 @@ object ProfileRepository {
         }
         return try {
             val result = SupabaseProvider.client.postgrest.rpc("sync_pull_profiles")
-            val profiles = result.decodeList<NuvioProfile>().sortedBy { it.profileIndex }
+            val cachedProfiles = decodeStoredPayload()
+                ?.takeIf { it.userId == (authState as? AuthState.Authenticated)?.userId }
+                ?.profiles.orEmpty()
+            val localProfiles = (cachedProfiles.associateBy { it.profileIndex } +
+                _state.value.profiles.associateBy { it.profileIndex }).values.toList()
+            val profiles = mergeProfileBackgrounds(
+                remoteProfiles = result.decodeList<NuvioProfile>(),
+                localProfiles = localProfiles,
+                backgroundOverrides = backgroundOverrides,
+            ).sortedBy { it.profileIndex }
             if (AuthRepository.state.value != authState) return null
             _state.value = _state.value.copy(
                 profiles = profiles,
                 isLoaded = true,
-                activeProfile = profiles.find { it.profileIndex == activeProfileIndex }
-                    ?: profiles.firstOrNull(),
+                activeProfile = profiles.find { it.profileIndex == activeProfileIndex } ?: profiles.firstOrNull(),
             )
-            if (_state.value.activeProfile != null) {
-                activeProfileIndex = _state.value.activeProfile!!.profileIndex
-            }
-            withContext(Dispatchers.IO) {
-                syncPinCache(profiles.sortedBy { it.profileIndex })
-            }
+            if (_state.value.activeProfile != null) activeProfileIndex = _state.value.activeProfile!!.profileIndex
+            withContext(Dispatchers.IO) { syncPinCache(profiles) }
             persist()
             profiles
         } catch (e: CancellationException) {
@@ -241,14 +273,18 @@ object ProfileRepository {
     }
 
     private suspend fun pushProfiles(profiles: List<ProfilePushPayload>): Boolean {
-        if (AuthRepository.state.value.isAnonymous) {
+        val authState = AuthRepository.state.value
+        if (authState.isAnonymous) {
             applyPayloadsLocally(profiles)
             return true
         }
         try {
             val params = buildJsonObject {
                 put("p_client_max_profiles", MAX_PROFILES)
-                put("p_profiles", json.encodeToJsonElement(profiles))
+                put(
+                    "p_profiles",
+                    json.encodeToJsonElement(profiles.map(ProfilePushPayload::toUpstreamProfilePushPayload)),
+                )
                 putSyncOriginClientId()
             }
             SupabaseProvider.client.postgrest.rpc("sync_push_profiles", params)
@@ -260,8 +296,15 @@ object ProfileRepository {
             }
             return false
         }
-        pullProfiles()
-        return true
+        if (AuthRepository.state.value != authState) return false
+        val backgroundOverrides = profiles.associate {
+            it.profileIndex to (it.profileBackgroundId to it.profileBackgroundUrl)
+        }
+        if (pullProfilesWithBackgroundOverrides(backgroundOverrides) == null) {
+            if (AuthRepository.state.value != authState) return false
+            applyPayloadsLocally(profiles)
+        }
+        return AuthRepository.state.value == authState
     }
 
     suspend fun createProfile(
@@ -269,6 +312,8 @@ object ProfileRepository {
         avatarColorHex: String,
         avatarId: String? = null,
         avatarUrl: String? = null,
+        profileBackgroundId: String? = null,
+        profileBackgroundUrl: String? = null,
         usesPrimaryAddons: Boolean = false,
     ): ProfileCreationResult = profileCreationMutex.withLock {
         val authState = AuthRepository.state.value as? AuthState.Authenticated
@@ -303,6 +348,8 @@ object ProfileRepository {
             usesPrimaryAddons = usesPrimaryAddons,
             avatarId = avatarId,
             avatarUrl = avatarUrl,
+            profileBackgroundId = profileBackgroundId,
+            profileBackgroundUrl = profileBackgroundUrl,
         )
 
         when {
@@ -321,7 +368,8 @@ object ProfileRepository {
         profileBackgroundId: String? = null,
         profileBackgroundUrl: String? = null,
         usesPrimaryAddons: Boolean = false,
-    ) {
+        backgroundEdited: Boolean = false,
+    ): Boolean {
         val allPayloads = _state.value.profiles.map { profile ->
             if (profile.profileIndex == profileIndex) {
                 ProfilePushPayload(
@@ -349,7 +397,8 @@ object ProfileRepository {
             }
         }
 
-        pushProfiles(allPayloads)
+        if (!pushProfiles(allPayloads)) return false
+        return !backgroundEdited || ProfileSettingsSync.pushCustomBackground(profileIndex, profileBackgroundUrl)
     }
 
     suspend fun deleteProfile(profileIndex: Int) {
