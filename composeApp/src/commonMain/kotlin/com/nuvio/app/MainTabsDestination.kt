@@ -283,8 +283,9 @@ internal fun mainFloatingNavigationItems(
     if (YouTubeHost.visible) {
         add(
             FloatingNavigationItem(
-                selected = highlightedTab == AppScreenTab.YouTube,
+                selected = highlightedTab == AppScreenTab.YouTube || (!showLiveTv && highlightedTab == AppScreenTab.LiveTv),
                 onClick = { onTabSelected(AppScreenTab.YouTube) },
+                onLongClick = oneTubeLiveTvMenu(onTabSelected),
                 icon = Icons.Filled.PlayCircle,
                 label = "OneTube",
             ),
@@ -350,8 +351,9 @@ internal fun MainClassicNavigationBar(
         )
         if (YouTubeHost.visible) {
             NavItem(
-                selected = highlightedTab == AppScreenTab.YouTube,
+                selected = highlightedTab == AppScreenTab.YouTube || (!showLiveTv && highlightedTab == AppScreenTab.LiveTv),
                 onClick = { onTabSelected(AppScreenTab.YouTube) },
+                onLongClick = oneTubeLiveTvMenu(onTabSelected),
                 icon = Icons.Filled.PlayCircle,
                 contentDescription = "OneTube",
             )

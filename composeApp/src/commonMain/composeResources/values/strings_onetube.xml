@@ -127,4 +127,8 @@
     <string name="youtube_ui_mute">Mute</string>
     <string name="youtube_ui_unmute">Unmute</string>
     <string name="settings_section_youtube_description">Show the OneTube tab</string>
+    <string name="onetube_more_sections">More sections</string>
+    <string name="onetube_pin">Pin to bar</string>
+    <string name="onetube_unpin">Unpin</string>
+    <string name="onetube_setup">Set up</string>
 </resources>

@@ -15,6 +15,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -378,16 +379,18 @@ internal fun TabletFloatingTopBar(
                     },
                 )
                 if (YouTubeHost.visible) {
+                    val oneTubeSelected = selectedTab == AppScreenTab.YouTube || (!showLiveTv && selectedTab == AppScreenTab.LiveTv)
                     TabletTopPillItem(
                         label = "OneTube",
-                        selected = selectedTab == AppScreenTab.YouTube,
+                        selected = oneTubeSelected,
                         onClick = { onTabSelected(AppScreenTab.YouTube) },
+                        onLongClick = oneTubeLiveTvMenu(onTabSelected),
                         icon = {
                             Icon(
                                 imageVector = Icons.Filled.PlayCircle,
                                 contentDescription = "OneTube",
                                 modifier = Modifier.size(18.dp),
-                                tint = if (selectedTab == AppScreenTab.YouTube) {
+                                tint = if (oneTubeSelected) {
                                     MaterialTheme.colorScheme.onPrimaryContainer
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
@@ -459,6 +462,7 @@ private fun TabletTopPillItem(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     icon: @Composable () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
@@ -466,7 +470,8 @@ private fun TabletTopPillItem(
         color = if (selected) tokens.colors.overlaySelected else tokens.colors.surface,
         shape = tokens.shapes.chip,
         tonalElevation = if (selected) tokens.elevation.raised else tokens.elevation.flat,
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = if (onLongClick == null) Modifier.clickable(onClick = onClick)
+            else Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = tokens.components.chipHorizontalPadding, vertical = NuvioTokens.Space.s10),

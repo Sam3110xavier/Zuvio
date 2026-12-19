@@ -355,10 +355,12 @@ internal fun MainAppContent(
         LaunchedEffect(libraryItems) {
             warmLibraryReleaseSchedule(libraryItems)
         }
-        val showLiveTvInNavigation by remember {
+        val liveTvNavigation by remember {
             LiveTvRepository.ensureLoaded()
             LiveTvRepository.uiState
-        }.collectMappedAsState { it.showInNavigation }
+        }.collectMappedAsState { it.hasPlaylist to it.showInNavigation }
+        val (hasLiveTv, showLiveTvInNavigation) = liveTvNavigation
+        val canOpenLiveTv = showLiveTvInNavigation || (YouTubeHost.visible && hasLiveTv)
         val libraryUiStateForBadge by LibraryRepository.uiState.collectAsStateWithLifecycle()
         val showLibraryBadge by remember {
             PosterCardStyleRepository.ensureLoaded()
@@ -491,7 +493,12 @@ internal fun MainAppContent(
     }
 
     fun activateTab(tab: AppScreenTab) {
-        val destination = if ((tab == AppScreenTab.LiveTv && !showLiveTvInNavigation) ||
+        if (tab == AppScreenTab.LiveTv && !hasLiveTv && YouTubeHost.visible) {
+            requestedSettingsPageName = "LiveTv"
+            selectedTab = AppScreenTab.Settings
+            return
+        }
+        val destination = if ((tab == AppScreenTab.LiveTv && !canOpenLiveTv) ||
             (tab == AppScreenTab.YouTube && !YouTubeHost.visible)
         ) {
             AppScreenTab.Home
@@ -536,8 +543,8 @@ internal fun MainAppContent(
         if (!YouTubeHost.visible && selectedTab == AppScreenTab.YouTube) activateTab(AppScreenTab.Home)
     }
 
-    LaunchedEffect(showLiveTvInNavigation, selectedTab) {
-        if (!showLiveTvInNavigation && selectedTab == AppScreenTab.LiveTv) {
+    LaunchedEffect(canOpenLiveTv, selectedTab) {
+        if (!canOpenLiveTv && selectedTab == AppScreenTab.LiveTv) {
             activateTab(AppScreenTab.Home)
         }
     }
