@@ -78,7 +78,9 @@ fun YouTubePlayerOverlay(
     if (YouTubeSession.chatOn) YouTubeChatOverlay(videoId)
     val vm = YouTubeSession.feed ?: return
     val next by vm.upNext.collectAsStateWithLifecycle()
-    val autoplay = YouTubeSettings.autoplayNext(context)
+    val party by com.nuvio.app.features.party.PartyRepository.state.collectAsStateWithLifecycle()
+    val followingHost = party.party?.let { !it.isHost && it.media.metaId == "youtube:$videoId" } == true
+    val autoplay = !followingHost && YouTubeSettings.autoplayNext(context)
     val remaining = durationMs - positionMs
     // A live stream has no end to run up to.
     val live = YouTubePlayerHandle.player?.isCurrentMediaItemLive == true
@@ -96,7 +98,7 @@ fun YouTubePlayerOverlay(
 
     // Pick the next video early enough that it's ready, and its stream is looked up.
     LaunchedEffect(videoId, inRange, autoplay) { if (inRange && autoplay) vm.prepareNext(videoId) }
-    LaunchedEffect(ended, autoplay) { if (ended && autoplay) start() }
+    LaunchedEffect(ended, autoplay) { if (ended && autoplay && !live) start() }
 
     val item = next
     if (!autoplay || item == null || !inRange || remaining > SHOW_WITHIN_MS || started) return

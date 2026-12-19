@@ -711,7 +711,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             onBack = {
                 exitPlayer()
             },
-            onPartyClick = if (!isOneTube && PartyRepository.available.collectAsStateWithLifecycle().value) {
+            onPartyClick = if (PartyRepository.available.collectAsStateWithLifecycle().value) {
                 { openPartyPanel() }
             } else {
                 null

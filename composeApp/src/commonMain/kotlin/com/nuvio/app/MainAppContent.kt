@@ -160,6 +160,7 @@ import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.features.usenet.UsenetPlayback
 import com.nuvio.app.features.party.PartyEvent
 import com.nuvio.app.features.party.PartyMedia
+import com.nuvio.app.features.party.oneTubeVideoId
 import com.nuvio.app.features.party.PartyRepository
 import com.nuvio.app.features.party.PartyScreen
 import com.nuvio.app.features.party.PartySync
@@ -1254,7 +1255,38 @@ internal fun MainAppContent(
             )
         }
 
+        fun openYouTubeVideo(request: YouTubePlayRequest) {
+            val launch = request.playerLaunch(activePlaybackProfileId)
+            navController.navigate(PlayerRoute(PlayerLaunchStore.put(launch), launch.title)) {
+                if (navController.currentRoute is PlayerRoute) popUpTo<PlayerRoute> { inclusive = true }
+            }
+        }
+
+        var partyVideoJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
         fun openPartyMedia(media: PartyMedia) {
+            partyVideoJob?.cancel()
+            if (media.metaType == "youtube") {
+                val expectedParty = PartyRepository.state.value.party?.id ?: return
+                val route = navController.currentRoute
+                partyVideoJob = coroutineScope.launch {
+                    val id = media.oneTubeVideoId()
+                    val request = id?.let { YouTubeHost.resolve?.invoke(it, media.title, media.poster, false) }
+                    val current = PartyRepository.state.value.party
+                    if (current == null || current.id != expectedParty || current.media.key != media.key ||
+                        navController.currentRoute != route || ProfileRepository.activeProfileId != activePlaybackProfileId
+                    ) return@launch
+                    if (request == null) {
+                        NuvioToastController.show(getString(Res.string.youtube_continue_unavailable))
+                        return@launch
+                    }
+                    // Look up the clock after resolving so time spent loading does not become drift.
+                    val position = PartyRepository.playback.value
+                        ?.takeIf { it.mediaKey == null || it.mediaKey == media.key }
+                        ?.let { PartySync.expectedPositionMs(it, PartyRepository.nowMs()) } ?: 0L
+                    openYouTubeVideo(request.copy(startPositionMs = position))
+                }
+                return
+            }
             if (navController.currentRoute is PlayerRoute) navController.popBackStack()
             val resumePositionMs = PartyRepository.playback.value
                 ?.takeIf { it.mediaKey == null || it.mediaKey == media.key }
@@ -1619,13 +1651,6 @@ internal fun MainAppContent(
             val zoomAnchor = PosterZoomAnchorHolder.consume()
             selectedContinueWatchingZoomAnchor = zoomAnchor
             selectedContinueWatchingForActions = item
-        }
-
-        fun openYouTubeVideo(request: YouTubePlayRequest) {
-            val launch = request.playerLaunch(activePlaybackProfileId)
-            navController.navigate(PlayerRoute(PlayerLaunchStore.put(launch), launch.title)) {
-                if (navController.currentRoute is PlayerRoute) popUpTo<PlayerRoute> { inclusive = true }
-            }
         }
 
         if (YouTubeHost.available) {
