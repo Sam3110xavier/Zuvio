@@ -61,11 +61,29 @@ class AndroidDownloadLifecycleTest {
     }
 
     @Test
-    fun missingSystemJobIsPausedInsteadOfSilentlyRescheduling() {
+    fun missingSystemJobReturnsToQueue() {
         val scheduler = AndroidDownloadScheduler(RuntimeEnvironment.getApplication())
         val transfer = scheduler.store.begin(downloadItem().copy(fileName = "stopped.mkv"))
 
-        assertEquals(DownloadStatus.Paused, scheduler.restore(transfer.item).status)
+        assertEquals(DownloadStatus.Queued, scheduler.restore(transfer.item).status)
+    }
+
+    @Test
+    fun automaticDeferralKeepsProgressAndCannotOverrideManualPauseOrResume() {
+        val scheduler = AndroidDownloadScheduler(RuntimeEnvironment.getApplication())
+        val item = downloadItem().copy(fileName = "interrupted.mkv", downloadedBytes = 42L)
+        val first = scheduler.store.begin(item)
+        scheduler.defer(first)
+        val queued = scheduler.restore(item)
+        assertEquals(DownloadStatus.Queued, queued.status)
+        assertEquals(42L, queued.downloadedBytes)
+
+        val resumed = scheduler.store.begin(queued)
+        scheduler.defer(first)
+        assertTrue(scheduler.isActive(resumed))
+        scheduler.pause(item.fileName)
+        scheduler.defer(resumed)
+        assertEquals(DownloadStatus.Paused, scheduler.restore(item).status)
     }
 
     @Test
