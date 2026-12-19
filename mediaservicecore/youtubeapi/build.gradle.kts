@@ -14,6 +14,7 @@ android {
 }
 
 dependencies {
+    compileOnly("com.google.code.findbugs:jsr305:3.0.2")
     implementation(project(":mediaservicecore:commons-io"))
     implementation(project(":mediaservicecore:sharedutils"))
     api(project(":mediaservicecore:mediaserviceinterfaces"))
