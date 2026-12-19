@@ -23,7 +23,11 @@ import kotlinx.coroutines.withContext
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 
+data class RelatedVideo(val id: String, val title: String, val poster: String?)
+
 data class YtVideoInfo(
+    val description: String?,
+    val related: List<RelatedVideo>,
     val videoId: String,
     val title: String,
     val author: String,
@@ -128,7 +132,13 @@ class YouTubePlayerViewModel (private val context: Context) : ViewModel() {
                 }
             }
             result.fold(
-                onSuccess = { (meta, signed) -> _state.update { it.copy(info = toInfo(id, meta), loading = false, signedIn = signed) } },
+                onSuccess = { (meta, signed) ->
+                    val info = toInfo(id, meta)
+                    if (info.channelId != null && info.authorImage != null) {
+                        YouTubeSession.feed?.avatars?.put(info.channelId, info.authorImage)
+                    }
+                    _state.update { it.copy(info = info, loading = false, signedIn = signed) }
+                },
                 onFailure = {
                     Log.e(TAG, "couldn't load details for $id", it)
                     _state.update { s -> s.copy(loading = false, message = runBlocking { getString(Res.string.youtube_ui_video_details_failed) }) }
@@ -139,6 +149,13 @@ class YouTubePlayerViewModel (private val context: Context) : ViewModel() {
 
     private fun toInfo(id: String, m: MediaItemMetadata) = YtVideoInfo(
         videoId = id,
+        description = m.description?.takeIf { it.isNotBlank() },
+        related = m.suggestions.orEmpty().asSequence().flatMap { it.mediaItems.orEmpty().asSequence() }
+            .mapNotNull { item ->
+                val key = item.videoId ?: return@mapNotNull null
+                val title = item.title ?: return@mapNotNull null
+                if (key == id || item.isUpcoming) null else RelatedVideo(key, title, item.cardImageUrl)
+            }.distinctBy { it.id }.take(10).toList(),
         title = m.title.orEmpty(),
         author = m.author.orEmpty(),
         channelId = m.channelId,

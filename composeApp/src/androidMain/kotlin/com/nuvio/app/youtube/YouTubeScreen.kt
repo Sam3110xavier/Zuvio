@@ -113,7 +113,8 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
         }
     }
     val tabs = remember(tabsVersion) { YouTubeSettings.visibleTabs(context) }
-    val previewsOn = remember(tabsVersion) { YouTubeSettings.feedPreview(context) } &&
+    val partyState by com.nuvio.app.features.party.PartyRepository.state.collectAsStateWithLifecycle()
+    val previewsOn = remember(tabsVersion) { YouTubeSettings.feedPreview(context) } && partyState.party == null &&
         !com.nuvio.app.features.player.MiniPlayerController.isActive
 
     LaunchedEffect(Unit) { accounts.refresh() }
@@ -159,7 +160,7 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
                     }
                 } else null,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { vm.search(query); focusManager.clearFocus() }),
+                keyboardActions = KeyboardActions(onSearch = { vm.search(query); focusManager.clearFocus(); searchOpen = false }),
             )
         }
         val topActions: @Composable () -> Unit = {
@@ -181,7 +182,14 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
             }
         }
         val tabRow: @Composable () -> Unit = {
-            Row(
+            if (state.subTitle != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { focusManager.clearFocus(); vm.back() }) {
+                        Text("‹ " + stringResource(Res.string.action_back))
+                    }
+                    state.query?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                }
+            } else Row(
                 Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -230,7 +238,7 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
                         s,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { query = s; vm.search(s); focusManager.clearFocus() }
+                            .clickable { query = s; vm.search(s); focusManager.clearFocus(); searchOpen = false }
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
@@ -264,6 +272,8 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
                 )
                 state.tab == YtTab.CHANNELS && state.subTitle == null && state.grid.isNotEmpty() ->
                     ChannelsList(state, vm, split = !compact, onItem = { item, from -> play(item, from) })
+                state.tab == YtTab.SHORTS && state.subTitle == null && state.grid.isNotEmpty() ->
+                    ShortsPager(state.grid, active && previewsOn, state.canLoadMore, vm::loadMore) { play(it, state.grid) }
                 state.grid.isNotEmpty() -> FeedGrid(
                     state,
                     previewsOn = previewsOn,

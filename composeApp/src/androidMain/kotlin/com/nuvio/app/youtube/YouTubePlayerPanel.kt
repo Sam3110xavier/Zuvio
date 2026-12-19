@@ -43,6 +43,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import com.nuvio.app.features.party.PartyRepository
+import com.nuvio.app.features.player.MiniPlayerController
+import com.nuvio.app.features.youtube.YouTubeHost
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,13 +74,13 @@ fun YouTubePlayerPanel(videoId: String, onDismiss: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val vm: YouTubePlayerViewModel = viewModel(key = "yt-player-$videoId") { YouTubePlayerViewModel(context) }
     val state by vm.state.collectAsStateWithLifecycle()
-    var mode by remember {
+    var mode by remember(videoId) {
         mutableStateOf(if (YouTubeSession.showComments) PanelMode.COMMENTS else PanelMode.MAIN)
     }
     LaunchedEffect(Unit) { YouTubeSession.showComments = false }
 
     LaunchedEffect(videoId) { vm.load(videoId) }
-    LaunchedEffect(mode) {
+    LaunchedEffect(mode, videoId) {
         when (mode) {
             PanelMode.PLAYLISTS -> vm.loadPlaylists()
             PanelMode.COMMENTS -> if (state.comments.isEmpty()) vm.loadComments()
@@ -115,7 +120,7 @@ fun YouTubePlayerPanel(videoId: String, onDismiss: () -> Unit) {
                     }
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when (mode) {
-                            PanelMode.MAIN -> Main(state, vm, onPlaylists = { mode = PanelMode.PLAYLISTS }, onComments = { mode = PanelMode.COMMENTS }, onQuality = { mode = PanelMode.QUALITY })
+                            PanelMode.MAIN -> Main(state, vm, onDismiss, onPlaylists = { mode = PanelMode.PLAYLISTS }, onComments = { mode = PanelMode.COMMENTS }, onQuality = { mode = PanelMode.QUALITY })
                             PanelMode.QUALITY -> Quality()
                             PanelMode.PLAYLISTS -> Playlists(state, vm)
                             PanelMode.COMMENTS -> Comments(state, vm, onReplies = { key -> vm.loadReplies(key); mode = PanelMode.REPLIES })
@@ -183,13 +188,15 @@ private fun Header(videoId: String, info: YtVideoInfo?, mode: PanelMode, onBack:
 }
 
 @Composable
-private fun Main(state: YtPlayerState, vm: YouTubePlayerViewModel, onPlaylists: () -> Unit, onComments: () -> Unit, onQuality: () -> Unit) {
+private fun Main(state: YtPlayerState, vm: YouTubePlayerViewModel, onDismiss: () -> Unit, onPlaylists: () -> Unit, onComments: () -> Unit, onQuality: () -> Unit) {
     val info = state.info
     if (state.loading && info == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val party by PartyRepository.state.collectAsStateWithLifecycle()
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Action(
                 label = if (info?.likeCount != null) "Like  ${info.likeCount}" else stringResource(Res.string.music_ui_like),
@@ -216,12 +223,71 @@ private fun Main(state: YtPlayerState, vm: YouTubePlayerViewModel, onPlaylists: 
         }
         Action(label = stringResource(Res.string.youtube_ui_save_to_playlist), onClick = onPlaylists)
         if (info?.commentsKey != null) Action(label = stringResource(Res.string.detail_comments_title), onClick = onComments)
+        if (MiniPlayerController.hostedRuntime != null && !MiniPlayerController.isActive && party.party == null) {
+            Action("Minimize player") {
+                if (MiniPlayerController.requestMinimize()) {
+                    onDismiss()
+                    YouTubeHost.closePlayer?.invoke()
+                }
+            }
+        }
+        info?.description?.let { description ->
+            var expanded by remember(info.videoId) { mutableStateOf(false) }
+            Text(description, Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 8.dp),
+                maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Show less" else "Show more") }
+        }
+        if (info != null && party.party?.isHost != false) {
+            if (info.chapters.isNotEmpty()) {
+                var showChapters by remember(info.videoId) { mutableStateOf(false) }
+                Action("Chapters (${info.chapters.size})") { showChapters = !showChapters }
+                if (showChapters) info.chapters.forEach { (name, ms) ->
+                    TextButton(onClick = {
+                        if (PartyRepository.state.value.party?.isHost != false) {
+                            YouTubePlayerHandle.player?.seekTo(ms)
+                            onDismiss()
+                        }
+                    }) { Text("${ms / 60000}:${(ms / 1000 % 60).toString().padStart(2, '0')}  $name") }
+                }
+            }
+            RelatedVideos(info)
+        }
         Action(label = stringResource(Res.string.youtube_ui_hide_this_channel), detail = stringResource(Res.string.youtube_ui_keeps_it_off_the_youtube_page), onClick = vm::hideChannel)
         if (!state.signedIn) {
             Text(
                 stringResource(Res.string.youtube_ui_sign_in_on_the_youtube_page_to_like_subscribe_or_save),
                 style = MaterialTheme.typography.bodySmall, color = Color(0xFFB0B0B0), modifier = Modifier.padding(top = 8.dp),
             )
+        }
+    }
+}
+
+@Composable
+private fun RelatedVideos(info: YtVideoInfo) {
+    if (info.related.isEmpty()) return
+    val context = LocalContext.current.applicationContext
+    var selected by remember(info.videoId) { mutableStateOf<RelatedVideo?>(null) }
+    val party by PartyRepository.state.collectAsStateWithLifecycle()
+    LaunchedEffect(selected, info.videoId, party.party?.isHost) {
+        val video = selected ?: return@LaunchedEffect
+        val request = YouTubeHost.resolve?.invoke(video.id, video.title, video.poster, false)
+        if (PartyRepository.state.value.party?.isHost == false) return@LaunchedEffect
+        if (request != null) {
+            YouTubeProgress.remember(context, video.id, video.title, video.poster)
+            YouTubeHost.openVideo?.invoke(request)
+        } else {
+            android.widget.Toast.makeText(context, "Could not open video", android.widget.Toast.LENGTH_SHORT).show()
+            selected = null
+        }
+    }
+    Text("Recommended", style = MaterialTheme.typography.titleMedium)
+    info.related.forEach { video ->
+        Row(Modifier.fillMaxWidth().clickable { selected = if (selected == video) null else video }
+            .padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            coil3.compose.AsyncImage(video.poster, null, Modifier.size(96.dp, 54.dp).clip(RoundedCornerShape(6.dp)))
+            Text(video.title, Modifier.weight(1f).padding(start = 10.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (selected == video) CircularProgressIndicator(Modifier.size(22.dp))
         }
     }
 }
