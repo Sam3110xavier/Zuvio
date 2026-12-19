@@ -245,10 +245,13 @@ object DownloadsRepository {
             ?.firstOrNull { it.season == seasonNumber && it.episode == episodeNumber }
             ?.thumbnail
 
-        val replacement = replaceExistingDownload(logicalKey)
-        val replacedExisting = replacement != null
         val currentItems = _uiState.value.items.toMutableList()
-        replacement?.let { currentItems.removeAll { item -> item.id == it.id } }
+        val matching = currentItems.filter { it.logicalContentKey == logicalKey }
+        val previous = matching.firstOrNull { it.status == DownloadStatus.Completed }
+        matching.filter { it.status != DownloadStatus.Completed }.forEach {
+            removeDownloadFiles(it)
+            currentItems.remove(it)
+        }
         val downloadId = nextDownloadId(now)
         val fileName = buildFileName(
             title = title,
@@ -263,6 +266,7 @@ object DownloadsRepository {
 
         val queuedItem = DownloadItem(
             id = downloadId,
+            replacesDownloadId = previous?.id,
             contentType = contentType,
             parentMetaId = parentMetaId,
             parentMetaType = parentMetaType,
@@ -307,7 +311,7 @@ object DownloadsRepository {
 
         return if (item.status == DownloadStatus.Queued) {
             DownloadEnqueueResult.Queued
-        } else if (replacedExisting) {
+        } else if (matching.isNotEmpty()) {
             DownloadEnqueueResult.Replaced
         } else {
             DownloadEnqueueResult.Started
@@ -333,12 +337,29 @@ object DownloadsRepository {
         }
     }
 
-    private fun replaceExistingDownload(logicalKey: String): DownloadItem? {
-        val existing = _uiState.value.items.firstOrNull { it.logicalContentKey == logicalKey } ?: return null
-        dropHandle(existing.id)?.cancel()
-        DownloadsPlatformDownloader.removeFile(playableLocalFileUri(existing) ?: existing.localFileUri)
-        DownloadsPlatformDownloader.removePartialFile(existing.fileName)
-        return existing
+    private fun removeDownloadFiles(item: DownloadItem) {
+        dropHandle(item.id)?.cancel()
+        val uri = DownloadsPlatformDownloader.resolveLocalFileUri(item.localFileUri, item.fileName) ?: item.localFileUri
+        DownloadsPlatformDownloader.removeFile(uri)
+        DownloadsPlatformDownloader.removePartialFile(item.fileName)
+    }
+
+    // Keep the old copy playable until the replacement is saved, including background completions.
+    private fun retireReplacedDownloads() {
+        val items = _uiState.value.items
+        val retired = items.mapNotNull { replacement ->
+            val oldId = replacement.replacesDownloadId ?: return@mapNotNull null
+            val old = items.firstOrNull { it.id == oldId } ?: return@mapNotNull null
+            old.takeIf {
+                it.status == DownloadStatus.Completed && it.logicalContentKey == replacement.logicalContentKey &&
+                    it.fileName != replacement.fileName && it.localFileUri != replacement.localFileUri &&
+                    replacement.hasPlayableLocalFile()
+            }
+        }
+        if (retired.isEmpty()) return
+        publish(items - retired.toSet())
+        persist()
+        retired.forEach(::removeDownloadFiles)
     }
 
     /** Starts queued downloads until the concurrency limits or network policy stop it. */
@@ -483,12 +504,7 @@ object DownloadsRepository {
         val current = _uiState.value.items
         val targets = current.filter { it.id in ids }
         if (targets.isEmpty()) return
-        targets.forEach { item ->
-            dropHandle(item.id)?.cancel()
-            val uri = DownloadsPlatformDownloader.resolveLocalFileUri(item.localFileUri, item.fileName) ?: item.localFileUri
-            DownloadsPlatformDownloader.removeFile(uri)
-            DownloadsPlatformDownloader.removePartialFile(item.fileName)
-        }
+        targets.forEach(::removeDownloadFiles)
         val remainingItems = current.filterNot { it.id in ids }
         targets.map { it.parentMetaId }.distinct().forEach { parentId ->
             if (remainingItems.none { it.parentMetaId == parentId }) OfflineMetadataRepository.remove(parentId)
@@ -553,6 +569,7 @@ object DownloadsRepository {
         if (shouldPersistNormalized) {
             persist()
         }
+        retireReplacedDownloads()
         queuedNormalized
             .filter { it.status == DownloadStatus.Downloading && it.id !in activeHandles }
             .forEach(::startDownload)
@@ -598,6 +615,7 @@ object DownloadsRepository {
                             updatedAtEpochMs = DownloadsClock.nowEpochMs(),
                         )
                     }
+                    retireReplacedDownloads()
                     advanceDownloadQueue()
                 }
             },
