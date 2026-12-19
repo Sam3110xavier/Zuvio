@@ -1,7 +1,7 @@
 <resources>
-    <string name="compose_settings_page_youtube">OneTube</string>
+    <string name="compose_settings_page_youtube">YouTube</string>
     <string name="compose_settings_root_youtube_description">Tự động phát, chất lượng, SponsorBlock, nguồn cấp dữ liệu và các kênh ẩn.</string>
-    <string name="youtube_settings_title">OneTube cài đặt</string>
+    <string name="youtube_settings_title">YouTube cài đặt</string>
     <string name="youtube_settings_signed_in_as">Đăng nhập với tên %1$s</string>
     <string name="youtube_settings_your_account">tài khoản của bạn</string>
     <string name="youtube_settings_switch_or_sign_out">Chuyển đổi hoặc đăng xuất</string>
@@ -66,7 +66,7 @@
     <string name="youtube_settings_auto">Tự động</string>
     <string name="youtube_settings_codec_auto">Tự động</string>
     <string name="youtube_settings_codec_avc">H.264 (tương thích nhất)</string>
-    <string name="youtube_empty_signed_out_home">Nhà được chọn cho bạn. OneTube chỉ lấp đầy khi bạn đăng nhập. Hãy thử Trực tiếp, Âm nhạc hoặc Trò chơi ở trên hoặc đăng nhập.</string>
+    <string name="youtube_empty_signed_out_home">Nhà được chọn cho bạn. YouTube chỉ lấp đầy khi bạn đăng nhập. Hãy thử Trực tiếp, Âm nhạc hoặc Trò chơi ở trên hoặc đăng nhập.</string>
     <string name="youtube_empty_nothing">Chưa có gì ở đây.</string>
     <string name="youtube_sign_in">Đăng nhập</string>
     <string name="live_tv_ui_sort_by">Sắp xếp theo</string>
@@ -122,9 +122,9 @@
     <string name="youtube_ui_enter_this_code_on_the_youtube_page_we_opened_signing_in_lin">Nhập mã này trên trang YouTube mà chúng tôi đã mở. Đăng nhập liên kết tài khoản</string>
     <string name="youtube_ui_mute">Tắt tiếng</string>
     <string name="youtube_ui_unmute">Bật tiếng</string>
-    <string name="settings_section_youtube_description">Hiển thị tab OneTube</string>
+    <string name="settings_section_youtube_description">Hiển thị tab YouTube</string>
     <string name="youtube_continue_watching">Tiếp tục xem trên YouTube</string>
     <string name="youtube_settings_continue_watching">Hiển thị trên Trang chủ</string>
-    <string name="youtube_settings_continue_watching_description">Thêm các video bạn đã bắt đầu trên OneTube vào hàng "Tiếp tục xem" trên Trang chủ.</string>
+    <string name="youtube_settings_continue_watching_description">Thêm các video bạn đã bắt đầu trên YouTube vào hàng "Tiếp tục xem" trên Trang chủ.</string>
     <string name="youtube_continue_unavailable">Không thể tiếp tục video này ngay bây giờ.</string>
 </resources>

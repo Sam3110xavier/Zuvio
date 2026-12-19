@@ -1,7 +1,7 @@
 <resources>
-    <string name="compose_settings_page_youtube">OneTube</string>
+    <string name="compose_settings_page_youtube">YouTube</string>
     <string name="compose_settings_root_youtube_description">הפעלה אוטומטית, איכות, SponsorBlock, הזנות וערוצים נסתרים.</string>
-    <string name="youtube_settings_title">הגדרות OneTube</string>
+    <string name="youtube_settings_title">הגדרות YouTube</string>
     <string name="youtube_settings_signed_in_as">מחובר בתור %1$s</string>
     <string name="youtube_settings_your_account">החשבון שלך</string>
     <string name="youtube_settings_switch_or_sign_out">החלף או צא</string>
@@ -66,7 +66,7 @@
     <string name="youtube_settings_auto">אוטומטי</string>
     <string name="youtube_settings_codec_auto">אוטומטי</string>
     <string name="youtube_settings_codec_avc">H.264 (הכי תואם)</string>
-    <string name="youtube_empty_signed_out_home">הבית נבחר בשבילך. OneTube ממלא אותו רק לאחר הכניסה. נסה את Live, Music או Gaming למעלה, או היכנס.</string>
+    <string name="youtube_empty_signed_out_home">הבית נבחר בשבילך. YouTube ממלא אותו רק לאחר הכניסה. נסה את Live, Music או Gaming למעלה, או היכנס.</string>
     <string name="youtube_empty_nothing">שום דבר כאן עדיין.</string>
     <string name="youtube_sign_in">היכנס</string>
     <string name="live_tv_ui_sort_by">מיין לפי</string>
@@ -122,9 +122,9 @@
     <string name="youtube_ui_no_comments_to_show">אין הערות להראות.</string>
     <string name="youtube_ui_no_replies_to_show">אין תשובות להראות.</string>
     <string name="youtube_ui_unlike_comment">בניגוד לתגובה</string>
-    <string name="settings_section_youtube_description">הצג את כרטיסיית OneTube</string>
+    <string name="settings_section_youtube_description">הצג את כרטיסיית YouTube</string>
     <string name="youtube_continue_watching">המשך צפייה ב-YouTube</string>
     <string name="youtube_settings_continue_watching">הצג במסך הבית</string>
-    <string name="youtube_settings_continue_watching_description">הוסף סרטונים שהתחלת ב-OneTube לשורת "המשך צפייה" במסך הבית.</string>
+    <string name="youtube_settings_continue_watching_description">הוסף סרטונים שהתחלת ב-YouTube לשורת "המשך צפייה" במסך הבית.</string>
     <string name="youtube_continue_unavailable">לא ניתן להמשיך את הסרטון הזה כרגע.</string>
 </resources>

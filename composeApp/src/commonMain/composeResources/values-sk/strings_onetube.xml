@@ -1,7 +1,7 @@
 <resources>
-    <string name="compose_settings_page_youtube">OneTube</string>
+    <string name="compose_settings_page_youtube">YouTube</string>
     <string name="compose_settings_root_youtube_description">Automatické prehrávanie, kvalita, SponsorBlock, kanály a skryté kanály.</string>
-    <string name="youtube_settings_title">OneTube nastavenia</string>
+    <string name="youtube_settings_title">YouTube nastavenia</string>
     <string name="youtube_settings_signed_in_as">Prihlásený ako %1$s</string>
     <string name="youtube_settings_your_account">váš účet</string>
     <string name="youtube_settings_switch_or_sign_out">Prepnite alebo sa odhláste</string>
@@ -66,7 +66,7 @@
     <string name="youtube_settings_auto">Auto</string>
     <string name="youtube_settings_codec_auto">Auto</string>
     <string name="youtube_settings_codec_avc">H.264 (najkompatibilnejšie)</string>
-    <string name="youtube_empty_signed_out_home">Domov je vybraný pre vás. OneTube ho vyplní až po prihlásení. Skúste naživo, hudbu alebo hry vyššie alebo sa prihláste.</string>
+    <string name="youtube_empty_signed_out_home">Domov je vybraný pre vás. YouTube ho vyplní až po prihlásení. Skúste naživo, hudbu alebo hry vyššie alebo sa prihláste.</string>
     <string name="youtube_empty_nothing">Zatiaľ tu nič nie je.</string>
     <string name="youtube_sign_in">Prihláste sa</string>
     <string name="live_tv_ui_sort_by">Zoradiť podľa</string>
@@ -122,9 +122,9 @@
     <string name="youtube_ui_enter_this_code_on_the_youtube_page_we_opened_signing_in_lin">Zadajte tento kód na stránke YouTube, ktorú sme otvorili. Prihlásenie prepojí účet</string>
     <string name="youtube_ui_mute">Stlmiť</string>
     <string name="youtube_ui_unmute">Zapnúť zvuk</string>
-    <string name="settings_section_youtube_description">Zobraziť kartu OneTube</string>
+    <string name="settings_section_youtube_description">Zobraziť kartu YouTube</string>
     <string name="youtube_continue_watching">Pokračovať v sledovaní na YouTube</string>
     <string name="youtube_settings_continue_watching">Zobraziť na domovskej obrazovke</string>
-    <string name="youtube_settings_continue_watching_description">Pridávať videá spustené v OneTube do radu „Pokračovať v sledovaní“ na domovskej obrazovke.</string>
+    <string name="youtube_settings_continue_watching_description">Pridávať videá spustené v YouTube do radu „Pokračovať v sledovaní“ na domovskej obrazovke.</string>
     <string name="youtube_continue_unavailable">Toto video teraz nie je možné obnoviť.</string>
 </resources>

@@ -20,7 +20,8 @@ final public class GlobalPreferences extends SharedPreferencesBase {
     public static final String PLAYLIST_TYPE_HISTORY = "playlist_type_history";
     @SuppressLint("StaticFieldLeak")
     public static GlobalPreferences sInstance;
-    private static final String SHARED_PREFERENCES_NAME = GlobalPreferences.class.getName();
+    // Installed clients already store account and region settings under this filename.
+    private static final String SHARED_PREFERENCES_NAME = "com.liskovsoft.sharedutils.prefs.GlobalPreferences";
     private final static String MEDIA_SERVICE_ACCOUNT_DATA = "media_service_account_data";
     private final static String OAUTH2_ACCOUNT_DATA = "oauth2_account_data";
     private final static String MEDIA_SERVICE_DATA = "media_service_data";

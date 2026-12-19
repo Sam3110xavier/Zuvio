@@ -1,13 +1,11 @@
 package com.liskovsoft.sharedutils.okhttp;
 
 import android.os.Build.VERSION;
-import com.liskovsoft.sharedutils.BuildConfig;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.sharedutils.okhttp.interceptors.RateLimitInterceptor;
 import com.liskovsoft.sharedutils.okhttp.interceptors.UnzippingInterceptor;
 import com.liskovsoft.sharedutils.prefs.GlobalPreferences;
-import com.localebro.okhttpprofiler.OkHttpProfilerInterceptor;
 
 import okhttp3.CipherSuite;
 import okhttp3.ConnectionPool;
@@ -17,7 +15,6 @@ import okhttp3.OkHttpClient;
 import okhttp3.OkHttpClient.Builder;
 import okhttp3.Protocol;
 import okhttp3.TlsVersion;
-import okhttp3.logging.HttpLoggingInterceptor;
 
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLSocketFactory;
@@ -293,7 +290,7 @@ final class OkHttpCommons {
         //enableRateLimiter(okBuilder)
 
         //disableCache(okBuilder);
-        debugSetup(okBuilder);
+        HttpDiagnostics.configure(okBuilder, enableProfiler);
 
         return okBuilder;
     }
@@ -309,34 +306,11 @@ final class OkHttpCommons {
      */
     private static void enableDecompression(OkHttpClient.Builder builder) {
         // Add gzip/deflate/br support
-        //builder.addInterceptor(BrotliInterceptor.INSTANCE);
         builder.addInterceptor(new UnzippingInterceptor());
     }
 
     private static void enableRateLimiter(OkHttpClient.Builder builder) {
         builder.addInterceptor(new RateLimitInterceptor());
-    }
-
-    private static void debugSetup(OkHttpClient.Builder okBuilder) {
-        if (BuildConfig.DEBUG) {
-            // Profiler could cause OutOfMemoryError when testing.
-            // Also outputs to logcat tons of info.
-            // If you enable it to all requests - expect slowdowns.
-            if (enableProfiler) {
-                addProfiler(okBuilder);
-            }
-            addLogger(okBuilder);
-        }
-    }
-
-    private static void addProfiler(OkHttpClient.Builder okBuilder) {
-        okBuilder.addInterceptor(new OkHttpProfilerInterceptor());
-    }
-
-    private static void addLogger(OkHttpClient.Builder okBuilder) {
-        HttpLoggingInterceptor logging = new HttpLoggingInterceptor();
-        logging.setLevel(HttpLoggingInterceptor.Level.BODY);
-        okBuilder.addInterceptor(logging);
     }
 
     private static void preferIPv4Dns(OkHttpClient.Builder okBuilder) {

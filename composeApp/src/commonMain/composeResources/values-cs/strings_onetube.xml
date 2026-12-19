@@ -1,7 +1,7 @@
 <resources>
-    <string name="compose_settings_page_youtube">OneTube</string>
+    <string name="compose_settings_page_youtube">YouTube</string>
     <string name="compose_settings_root_youtube_description">Automatické přehrávání, kvalita, SponsorBlock, kanály a skryté kanály.</string>
-    <string name="youtube_settings_title">OneTube nastavení</string>
+    <string name="youtube_settings_title">YouTube nastavení</string>
     <string name="youtube_settings_signed_in_as">Jste přihlášeni jako %1$s</string>
     <string name="youtube_settings_your_account">váš účet</string>
     <string name="youtube_settings_switch_or_sign_out">Přepněte nebo se odhlaste</string>
@@ -66,7 +66,7 @@
     <string name="youtube_settings_auto">Auto</string>
     <string name="youtube_settings_codec_auto">Auto</string>
     <string name="youtube_settings_codec_avc">H.264 (nejkompatibilnější)</string>
-    <string name="youtube_empty_signed_out_home">Domov je vybrán pro vás. OneTube jej vyplní až po přihlášení. Vyzkoušejte Živě, Hudba nebo Hry výše nebo se přihlaste.</string>
+    <string name="youtube_empty_signed_out_home">Domov je vybrán pro vás. YouTube jej vyplní až po přihlášení. Vyzkoušejte Živě, Hudba nebo Hry výše nebo se přihlaste.</string>
     <string name="youtube_empty_nothing">Tady zatím nic.</string>
     <string name="youtube_sign_in">Přihlaste se</string>
     <string name="live_tv_ui_sort_by">Seřadit podle</string>
@@ -122,9 +122,9 @@
     <string name="youtube_ui_enter_this_code_on_the_youtube_page_we_opened_signing_in_lin">Zadejte tento kód na stránku YouTube, kterou jsme otevřeli. Přihlášení propojí účet</string>
     <string name="youtube_ui_mute">Ztlumit</string>
     <string name="youtube_ui_unmute">Zapnout zvuk</string>
-    <string name="settings_section_youtube_description">Zobrazit kartu OneTube</string>
+    <string name="settings_section_youtube_description">Zobrazit kartu YouTube</string>
     <string name="youtube_continue_watching">Pokračovat ve sledování na YouTube</string>
     <string name="youtube_settings_continue_watching">Zobrazit na domovské obrazovce</string>
-    <string name="youtube_settings_continue_watching_description">Přidávejte videa spuštěná v OneTube do řady „Pokračovat ve sledování“ na domovské obrazovce.</string>
+    <string name="youtube_settings_continue_watching_description">Přidávejte videa spuštěná v YouTube do řady „Pokračovat ve sledování“ na domovské obrazovce.</string>
     <string name="youtube_continue_unavailable">V tomto videu teď nelze pokračovat.</string>
 </resources>
