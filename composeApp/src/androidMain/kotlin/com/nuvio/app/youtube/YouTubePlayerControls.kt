@@ -29,6 +29,8 @@ fun rememberYouTubePlayerAction(videoId: String, openPanel: () -> Unit): YouTube
     DisposableEffect(videoId) {
         onDispose {
             YouTubeSession.chatOn = false
+            YouTubeSession.showComments = false
+            YouTubeSession.showCaptions = false
             vm.stopChat()
         }
     }
@@ -45,10 +47,11 @@ fun rememberYouTubePlayerAction(videoId: String, openPanel: () -> Unit): YouTube
     val info = state.info
     return YouTubePlayerAction(
         onClick = openPanel,
-        channelImage = info?.authorImage,
+        channelName = info?.author,
+        channelImage = info?.authorImage ?: info?.channelId?.let { YouTubeSession.feed?.avatars?.get(it) },
         subscribed = info?.subscribed == true,
         onSubscribe = vm::toggleSubscribe,
-        onChannel = info?.channelId?.let { channel ->
+        onChannel = info?.channelId?.takeIf { YouTubeSession.feed != null }?.let { channel ->
             {
                 YouTubeSession.feed?.openChannel(channel, info.author.orEmpty())
                 YouTubeHost.closePlayer?.invoke()

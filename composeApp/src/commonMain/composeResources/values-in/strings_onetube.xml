@@ -1,7 +1,7 @@
 <resources>
-    <string name="compose_settings_page_youtube">OneTube</string>
+    <string name="compose_settings_page_youtube">YouTube</string>
     <string name="compose_settings_root_youtube_description">Putar otomatis, kualitas, SponsorBlock, feed, dan saluran tersembunyi.</string>
-    <string name="youtube_settings_title">pengaturan OneTube</string>
+    <string name="youtube_settings_title">pengaturan YouTube</string>
     <string name="youtube_settings_signed_in_as">Masuk sebagai %1$s</string>
     <string name="youtube_settings_your_account">akun Anda</string>
     <string name="youtube_settings_switch_or_sign_out">Beralih atau keluar</string>
@@ -66,7 +66,7 @@
     <string name="youtube_settings_auto">Mobil</string>
     <string name="youtube_settings_codec_auto">Mobil</string>
     <string name="youtube_settings_codec_avc">H.264 (paling kompatibel)</string>
-    <string name="youtube_empty_signed_out_home">Rumah dipilihkan untuk Anda. OneTube hanya terisi setelah Anda masuk. Coba Siaran Langsung, Musik, atau Permainan di atas, atau masuk.</string>
+    <string name="youtube_empty_signed_out_home">Rumah dipilihkan untuk Anda. YouTube hanya terisi setelah Anda masuk. Coba Siaran Langsung, Musik, atau Permainan di atas, atau masuk.</string>
     <string name="youtube_empty_nothing">Belum ada apa pun di sini.</string>
     <string name="youtube_sign_in">Masuk</string>
     <string name="live_tv_ui_sort_by">Urutkan berdasarkan</string>
@@ -122,9 +122,9 @@
     <string name="youtube_ui_enter_this_code_on_the_youtube_page_we_opened_signing_in_lin">Masukkan kode ini pada halaman YouTube yang kita buka. Masuk menghubungkan akun</string>
     <string name="youtube_ui_mute">Bisu</string>
     <string name="youtube_ui_unmute">Membunyikan</string>
-    <string name="settings_section_youtube_description">Tampilkan tab OneTube</string>
+    <string name="settings_section_youtube_description">Tampilkan tab YouTube</string>
     <string name="youtube_continue_watching">Lanjutkan menonton di YouTube</string>
     <string name="youtube_settings_continue_watching">Tampilkan di Beranda</string>
-    <string name="youtube_settings_continue_watching_description">Tambahkan video yang Anda mulai di OneTube ke baris Lanjutkan Menonton di Beranda.</string>
+    <string name="youtube_settings_continue_watching_description">Tambahkan video yang Anda mulai di YouTube ke baris Lanjutkan Menonton di Beranda.</string>
     <string name="youtube_continue_unavailable">Video ini tidak dapat dilanjutkan saat ini.</string>
 </resources>

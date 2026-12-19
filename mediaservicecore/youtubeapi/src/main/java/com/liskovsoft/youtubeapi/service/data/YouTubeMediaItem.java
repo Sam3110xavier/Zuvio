@@ -47,6 +47,10 @@ public class YouTubeMediaItem implements MediaItem {
     private int mPercentWatched = -1;
     private int mStartTimeSeconds;
     private String mAuthor;
+    private String mChannelAvatarUrl;
+
+    @Override
+    public String getChannelAvatarUrl() { return mChannelAvatarUrl; }
     private String mVideoPreviewUrl;
     private int mPlaylistIndex;
     private String mReloadPageKey;
@@ -173,6 +177,7 @@ public class YouTubeMediaItem implements MediaItem {
         video.mPercentWatched = item.getPercentWatched();
         video.mStartTimeSeconds = item.getStartTimeSeconds();
         video.mAuthor = Helpers.toString(item.getUserName());
+        video.mChannelAvatarUrl = item.getChannelThumbnail();
         video.mVideoPreviewUrl = item.getRichThumbnailUrl();
         video.mIsLive = item.isLive();
         video.mIsUpcoming = item.isUpcoming();

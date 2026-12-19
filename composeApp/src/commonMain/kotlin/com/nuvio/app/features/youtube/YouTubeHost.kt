@@ -20,7 +20,7 @@ data class YouTubePlayRequest(
         sourceHeaders = headers,
         poster = poster,
         streamTitle = title,
-        providerName = "OneTube",
+        providerName = "YouTube",
         contentType = "youtube",
         videoId = videoId,
         parentMetaId = "youtube:$videoId",
@@ -46,6 +46,7 @@ data class YouTubeContinueWatchingItem(
 class YouTubePlayerAction(
     val onClick: () -> Unit,
     val channelImage: String? = null,
+    val channelName: String? = null,
     val subscribed: Boolean = false,
     val onSubscribe: (() -> Unit)? = null,
     val onChannel: (() -> Unit)? = null,

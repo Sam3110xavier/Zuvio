@@ -1,7 +1,7 @@
 <resources>
-    <string name="compose_settings_page_youtube">OneTube</string>
+    <string name="compose_settings_page_youtube">YouTube</string>
     <string name="compose_settings_root_youtube_description">Autoodtwarzanie, jakość, SponsorBlock, kanały i ukryte kanały.</string>
-    <string name="youtube_settings_title">OneTube ustawień</string>
+    <string name="youtube_settings_title">YouTube ustawień</string>
     <string name="youtube_settings_signed_in_as">Zalogowano się jako %1$s</string>
     <string name="youtube_settings_your_account">Twoje konto</string>
     <string name="youtube_settings_switch_or_sign_out">Przełącz lub wyloguj się</string>
@@ -66,7 +66,7 @@
     <string name="youtube_settings_auto">Automatyczny</string>
     <string name="youtube_settings_codec_auto">Automatyczny</string>
     <string name="youtube_settings_codec_avc">H.264 (najbardziej kompatybilny)</string>
-    <string name="youtube_empty_signed_out_home">Dom został wybrany dla Ciebie. OneTube wypełnia je dopiero po zalogowaniu. Wypróbuj opcję Live, Music lub Gaming powyżej lub zaloguj się.</string>
+    <string name="youtube_empty_signed_out_home">Dom został wybrany dla Ciebie. YouTube wypełnia je dopiero po zalogowaniu. Wypróbuj opcję Live, Music lub Gaming powyżej lub zaloguj się.</string>
     <string name="youtube_empty_nothing">Jeszcze nic tu nie ma.</string>
     <string name="youtube_sign_in">Zalogować się</string>
     <string name="live_tv_ui_sort_by">Sortuj według</string>
@@ -122,9 +122,9 @@
     <string name="youtube_ui_no_comments_to_show">Brak komentarzy do pokazania.</string>
     <string name="youtube_ui_no_replies_to_show">Brak odpowiedzi do pokazania.</string>
     <string name="youtube_ui_unlike_comment">Inaczej niż komentarz</string>
-    <string name="settings_section_youtube_description">Pokaż kartę OneTube</string>
+    <string name="settings_section_youtube_description">Pokaż kartę YouTube</string>
     <string name="youtube_continue_watching">Kontynuuj oglądanie w YouTube</string>
     <string name="youtube_settings_continue_watching">Pokaż na ekranie głównym</string>
-    <string name="youtube_settings_continue_watching_description">Dodawaj filmy rozpoczęte w OneTube do wiersza „Kontynuuj oglądanie” na ekranie głównym.</string>
+    <string name="youtube_settings_continue_watching_description">Dodawaj filmy rozpoczęte w YouTube do wiersza „Kontynuuj oglądanie” na ekranie głównym.</string>
     <string name="youtube_continue_unavailable">Nie można teraz wznowić tego filmu.</string>
 </resources>
