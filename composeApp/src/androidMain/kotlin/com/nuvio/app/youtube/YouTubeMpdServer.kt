@@ -57,8 +57,12 @@ object YouTubeMpdServer {
     /** What a Cast device can open instead of [url] (which only this phone can reach), if there is something. */
     fun castUrlFor(url: String): String? = castUrls[url]
 
-    /** The stored manifest for [videoId], for casting (see CastRelay). */
-    fun manifestBytes(videoId: String): ByteArray? = manifests[videoId]
+    /** Only URLs published by this instance may start a Cast relay. */
+    fun castManifest(url: String): ByteArray? {
+        val prefix = "http://127.0.0.1:${server?.localPort ?: return null}/yt/"
+        if (!url.startsWith(prefix) || !url.endsWith(".mpd")) return null
+        return manifests[url.removePrefix(prefix).removeSuffix(".mpd")]
+    }
 
     /** Stores [mpd] and returns the URL to play it from. */
     @Synchronized

@@ -195,6 +195,7 @@ actual fun PlatformPlayerSurface(
             castBridge.bind(
                 source = PlayerCastSource(
                     url = sourceUrl,
+                    userAgent = sourceHeaders.entries.firstOrNull { it.key.equals("User-Agent", true) }?.value,
                     audioUrl = sourceAudioUrl,
                     responseHeaders = sanitizePlaybackResponseHeaders(sourceResponseHeaders),
                     streamType = streamType,
