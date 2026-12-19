@@ -117,7 +117,11 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
 
     LaunchedEffect(Unit) { accounts.refresh() }
     LaunchedEffect(account.checked, account.signedIn) { if (account.checked && account.signedIn != state.signedIn) vm.selectTab(state.tab) }
-    BackHandler(enabled = LocalScreenActive.current && vm.canGoBack) { vm.back() }
+    val active = LocalScreenActive.current
+    androidx.compose.runtime.DisposableEffect(vm, active) {
+        onDispose { if (active) vm.cancelActivation() }
+    }
+    BackHandler(enabled = active && vm.canGoBack) { vm.back() }
 
     fun play(item: YtItem, from: List<YtItem>) {
         vm.activate(item, from) { p ->

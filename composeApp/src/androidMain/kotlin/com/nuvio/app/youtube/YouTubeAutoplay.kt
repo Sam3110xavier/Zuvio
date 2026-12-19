@@ -87,19 +87,21 @@ fun YouTubePlayerOverlay(
     val inRange = !live && durationMs > 0 && remaining in 1..PICK_WITHIN_MS
     var started by remember(videoId) { mutableStateOf(false) }
 
-    fun start() {
-        if (started) return
-        started = true
-        vm.playNext(videoId, { p ->
-            if (com.nuvio.app.features.party.PartyRepository.state.value.party?.isHost == false) return@playNext
-            YouTubeProgress.remember(context, p.videoId, p.title, p.poster)
-            playNext(YouTubePlayRequest(p.url, p.title, p.poster, p.videoId, headers = p.headers))
-        }, { started = false })
+    // Leaving this video cancels the wait even though the feed and its cache survive.
+    LaunchedEffect(videoId, started, autoplay, live) {
+        if (!started) return@LaunchedEffect
+        val p = if (autoplay && !live) vm.nextPlayable(videoId) else null
+        if (p == null || com.nuvio.app.features.party.PartyRepository.state.value.party?.isHost == false) {
+            started = false
+            return@LaunchedEffect
+        }
+        YouTubeProgress.remember(context, p.videoId, p.title, p.poster)
+        playNext(YouTubePlayRequest(p.url, p.title, p.poster, p.videoId, headers = p.headers))
     }
 
     // Pick the next video early enough that it's ready, and its stream is looked up.
     LaunchedEffect(videoId, inRange, autoplay) { if (inRange && autoplay) vm.prepareNext(videoId) }
-    LaunchedEffect(ended, autoplay) { if (ended && autoplay && !live) start() }
+    LaunchedEffect(videoId, ended, autoplay, live) { if (ended && autoplay && !live) started = true }
 
     val item = next
     if (!autoplay || item == null || !inRange || remaining > SHOW_WITHIN_MS || started) return
@@ -114,7 +116,7 @@ fun YouTubePlayerOverlay(
                 .width(170.dp)
                 .clip(RoundedCornerShape(10.dp))
                 .background(Color(0xE6111114))
-                .clickable { start() }
+                .clickable { started = true }
         ) {
             Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
                 AsyncImage(

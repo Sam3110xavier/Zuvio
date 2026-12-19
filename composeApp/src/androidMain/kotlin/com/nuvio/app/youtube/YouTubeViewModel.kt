@@ -161,6 +161,7 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
     // ---- feeds ----
 
     fun selectTab(tab: YtTab) {
+        cancelActivation()
         YouTubeContentRegion.apply(context)
         backStack.clear()
         filtersOn = tab != YtTab.HISTORY && tab != YtTab.SHORTS
@@ -269,6 +270,7 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
 
     /** Takes the top page off. Returns false when there's nothing to go back to. */
     fun back(): Boolean {
+        cancelActivation()
         val page = backStack.removeLastOrNull() ?: return false
         loadJob?.cancel()
         currentGroup = page.group
@@ -625,16 +627,19 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
     private fun lookup(video: YtItem): Deferred<Result<YtPlayable>> {
         val id = video.videoId ?: return CompletableDeferred(Result.failure(IllegalStateException("Not a video")))
         resolved[id]?.takeIf { it.isFresh }?.let { return CompletableDeferred(Result.success(it)) }
-        return inflight.getOrPut(id) {
-            viewModelScope.async(Dispatchers.IO) {
+        synchronized(inflight) {
+            inflight[id]?.let { return it }
+            val task = viewModelScope.async(Dispatchers.IO) {
                 runCatching { OneTubeResolver(context).resolveBlocking(id, video.title, video.thumbnail) }.also { r ->
                     r.getOrNull()?.let {
                         if (resolved.size >= MAX_CACHED) resolved.clear()
                         resolved[id] = it
                     }
-                    inflight.remove(id)
                 }
             }
+            inflight[id] = task
+            task.invokeOnCompletion { inflight.remove(id, task) }
+            return task
         }
     }
 
@@ -665,6 +670,7 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
     /** What will play after the video on now, once it's been picked. Shown as the "up next" card. */
     private val _upNext = MutableStateFlow<YtItem?>(null)
     val upNext: StateFlow<YtItem?> = _upNext.asStateFlow()
+    private var nextJob: Job? = null
     private var upNextFor: String? = null
 
     /**
@@ -673,9 +679,10 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
      */
     fun prepareNext(currentVideoId: String) {
         if (upNextFor == currentVideoId) return
+        nextJob?.cancel()
         upNextFor = currentVideoId
         _upNext.value = null
-        viewModelScope.launch {
+        nextJob = viewModelScope.launch {
             val next = pickNext(currentVideoId)
             if (upNextFor == currentVideoId) _upNext.value = next
             next?.let { lookup(it) }
@@ -687,36 +694,29 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
         played += currentVideoId
         val fromList = queue.dropWhile { it.videoId != currentVideoId }.drop(1)
             .firstOrNull { it.kind == YtKind.VIDEO && !it.isLive && it.videoId !in played }
-        return fromList ?: withContext(Dispatchers.IO) { runCatching { upNext(currentVideoId) }.getOrNull() }
-    }
-
-    /**
-     * Plays the video after [currentVideoId], and calls [onReady] with it on the main thread, or
-     * [onNone] if there isn't one. Used when a video ends and autoplay is on.
-     */
-    fun playNext(currentVideoId: String, onReady: (YtPlayable) -> Unit, onNone: () -> Unit) {
-        viewModelScope.launch {
-            // The one the card showed, if it was picked in time.
-            val next = _upNext.value?.takeIf { upNextFor == currentVideoId } ?: pickNext(currentVideoId)
-            if (next == null) {
-                onNone()
-                return@launch
-            }
-            lookup(next).await().fold(
-                onSuccess = { onReady(it) },
-                onFailure = { onNone() }
-            )
+        if (fromList != null) return fromList
+        val excluded = played.toSet()
+        val suggestions = withContext(Dispatchers.IO) {
+            runCatching { upNext(currentVideoId, excluded) }.getOrDefault(emptyList())
         }
+        queue = suggestions
+        return suggestions.firstOrNull()
     }
 
-    /** YouTube's own "up next", or the first suggestion that hasn't played yet. */
-    private fun upNext(currentVideoId: String): YtItem? {
+    /** Share the card's pending selection, but leave navigation to the active player. */
+    suspend fun nextPlayable(currentVideoId: String): YtPlayable? {
+        prepareNext(currentVideoId)
+        nextJob?.join()
+        if (upNextFor != currentVideoId) return null
+        val next = _upNext.value ?: return null
+        return lookup(next).await().getOrNull()?.takeIf { upNextFor == currentVideoId }
+    }
+
+    private fun upNext(currentVideoId: String, excluded: Set<String>): List<YtItem> {
         val meta = service.mediaItemService.getMetadataObserve(currentVideoId).blockingFirst()
         val candidates = listOfNotNull(meta.nextVideo) + meta.suggestions.orEmpty().flatMap { it.mediaItems.orEmpty() }
-        val items = candidates.filter(::allowed).mapNotNull(::toItem).filter { it.kind == YtKind.VIDEO && !it.isLive && it.videoId !in played }
-        // Whatever follows keeps playing on from this list.
-        queue = listOfNotNull(toItem(candidates.firstOrNull() ?: return null)) + items
-        return items.firstOrNull()
+        return candidates.filter(::allowed).mapNotNull(::toItem)
+            .filter { it.kind == YtKind.VIDEO && !it.isLive && it.videoId !in excluded }
     }
 
     /** Where to start: if your account says you stopped part-way through, resume from there. */
@@ -731,8 +731,14 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
         return durationMs * item.percentWatched / 100
     }
 
+    fun cancelActivation() {
+        activation?.cancel()
+        activation = null
+    }
+
     /** Plays a video, or opens a channel or playlist. [onReady] runs on the main thread. */
     fun activate(item: YtItem, from: List<YtItem>, onReady: (YtPlayable) -> Unit) {
+        cancelActivation()
         if (item.kind != YtKind.VIDEO) {
             open(item)
             return
@@ -742,7 +748,9 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
         queue = from.filter { it.kind == YtKind.VIDEO }
         played.clear()
         prefetchJob?.cancel()
-        activation?.cancel()
+        nextJob?.cancel()
+        upNextFor = null
+        _upNext.value = null
         activation = viewModelScope.launch {
             lookup(item).await().fold(
                 onSuccess = { onReady(it.copy(startPositionMs = startMs)) },
