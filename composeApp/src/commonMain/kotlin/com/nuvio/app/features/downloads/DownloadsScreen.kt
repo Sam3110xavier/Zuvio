@@ -191,12 +191,18 @@ fun DownloadsScreen(
         }
     }
 
+    var previewId by rememberSaveable { mutableStateOf<String?>(null) }
+    val preview = previewId?.let { id -> uiState.items.firstOrNull { it.id == id } }
+    if (preview != null) {
+        DownloadPreview.Show(preview) { previewId = null }
+    }
     val actionsItem = actionsItemId?.let { id -> uiState.items.firstOrNull { it.id == id } }
     DownloadActionSheet(
         item = actionsItem,
         watchStatus = actionsItem?.let(watchStatusOf) ?: DownloadWatchStatus(),
         onDismiss = { actionsItemId = null },
         onPlay = { actionsItem?.let(onOpenDownload) },
+        onPreview = { previewId = actionsItem?.id },
         onToggleTransfer = { actionsItem?.toggleTransfer() },
         onOpenDetails = { actionsItem?.let(onOpenDetails) },
         onDelete = { deleteItemId = actionsItem?.id },
