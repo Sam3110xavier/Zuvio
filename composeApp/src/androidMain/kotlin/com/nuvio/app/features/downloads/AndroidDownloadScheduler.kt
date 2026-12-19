@@ -124,7 +124,10 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 item.copy(status = DownloadStatus.Queued, errorMessage = null)
             } else item
         if (transfer.item.status == DownloadStatus.Completed) return transfer.item
-        if (item.status == DownloadStatus.Queued) return item
+        // A manually paused queued item has no active handle to update the platform record.
+        if (item.status == DownloadStatus.Paused && transfer.item.status != DownloadStatus.Downloading &&
+            item.updatedAtEpochMs >= transfer.item.updatedAtEpochMs) return item
+        if (item.status == DownloadStatus.Queued && transfer.item.status != DownloadStatus.Downloading) return item
         if (transfer.item.status == DownloadStatus.Downloading && Build.VERSION.SDK_INT >= 34 &&
             jobScheduler().getPendingJob(transfer.jobId) == null) {
             // Re-enter the normal queue so network policy and concurrency limits still apply.
@@ -134,17 +137,13 @@ internal class AndroidDownloadScheduler(val context: Context) {
         return transfer.item
     }
 
-    fun reschedule(transfer: AndroidDownloadTransfer) {
-        if (!isActive(transfer)) return
-        val scheduled = if (Build.VERSION.SDK_INT >= 34) {
-            try {
-                jobScheduler().schedule(buildJob(transfer)) == JobScheduler.RESULT_SUCCESS
-            } catch (error: Exception) {
-                Log.w(TAG, "Could not reschedule job ${transfer.jobId}", error)
-                false
-            }
-        } else false
-        if (!scheduled) defer(transfer)
+    fun queueForProfile(transfer: AndroidDownloadTransfer) {
+        val updated = store.update(transfer.item.fileName, transfer.generation) { current ->
+            if (!current.item.isResumable) current else current.copy(item = current.item.copy(
+                status = DownloadStatus.Queued, errorMessage = null, updatedAtEpochMs = System.currentTimeMillis(),
+            ))
+        }
+        if (updated?.item?.status == DownloadStatus.Queued) DownloadsLiveStatusPlatform.removeNotification(updated.item.id)
     }
 
     fun defer(transfer: AndroidDownloadTransfer) = stop(transfer, DownloadStatus.Queued)

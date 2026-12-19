@@ -18,10 +18,10 @@ internal data class DownloadQueuePolicy(
     }
 
     /** The oldest queued download that may start now, or null when none can. */
-    fun nextToStart(items: List<DownloadItem>): DownloadItem? {
+    fun nextToStart(items: List<DownloadItem>, deferred: Set<String> = emptySet()): DownloadItem? {
         val downloading = items.filter { it.status == DownloadStatus.Downloading }
         return items
-            .filter { it.status == DownloadStatus.Queued }
+            .filter { it.status == DownloadStatus.Queued && it.id !in deferred }
             .sortedWith(queueOrder)
             .firstOrNull { canStart(it.showKey, downloading) }
     }
