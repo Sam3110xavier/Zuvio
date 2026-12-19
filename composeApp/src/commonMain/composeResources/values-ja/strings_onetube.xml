@@ -1,7 +1,7 @@
 <resources>
-    <string name="compose_settings_page_youtube">OneTube</string>
+    <string name="compose_settings_page_youtube">YouTube</string>
     <string name="compose_settings_root_youtube_description">自動再生、品質、SponsorBlock、フィード、非表示チャンネル。</string>
-    <string name="youtube_settings_title">OneTube設定</string>
+    <string name="youtube_settings_title">YouTube設定</string>
     <string name="youtube_settings_signed_in_as">%1$sとしてサインインしています</string>
     <string name="youtube_settings_your_account">あなたのアカウント</string>
     <string name="youtube_settings_switch_or_sign_out">切り替えるかサインアウトする</string>
@@ -66,7 +66,7 @@
     <string name="youtube_settings_auto">自動</string>
     <string name="youtube_settings_codec_auto">自動</string>
     <string name="youtube_settings_codec_avc">H.264 (最も互換性のある)</string>
-    <string name="youtube_empty_signed_out_home">家はあなたのために選ばれます。 OneTube はサインイン後にのみ入力されます。上記のライブ、音楽、またはゲームを試すか、サインインしてください。</string>
+    <string name="youtube_empty_signed_out_home">家はあなたのために選ばれます。 YouTube はサインイン後にのみ入力されます。上記のライブ、音楽、またはゲームを試すか、サインインしてください。</string>
     <string name="youtube_empty_nothing">ここにはまだ何もありません。</string>
     <string name="youtube_sign_in">サインイン</string>
     <string name="live_tv_ui_sort_by">並べ替え</string>
@@ -122,9 +122,9 @@
     <string name="youtube_ui_enter_this_code_on_the_youtube_page_we_opened_signing_in_lin">Enter this code on the YouTube page we opened.サインインするとアカウントがリンクされます</string>
     <string name="youtube_ui_mute">ミュート</string>
     <string name="youtube_ui_unmute">ミュートを解除する</string>
-    <string name="settings_section_youtube_description">OneTubeタブを表示</string>
+    <string name="settings_section_youtube_description">YouTubeタブを表示</string>
     <string name="youtube_continue_watching">YouTubeで続きを見る</string>
     <string name="youtube_settings_continue_watching">ホームに表示</string>
-    <string name="youtube_settings_continue_watching_description">OneTubeで再生を始めた動画を、ホームの「続きを見る」行に追加します。</string>
+    <string name="youtube_settings_continue_watching_description">YouTubeで再生を始めた動画を、ホームの「続きを見る」行に追加します。</string>
     <string name="youtube_continue_unavailable">この動画は現在再開できません。</string>
 </resources>

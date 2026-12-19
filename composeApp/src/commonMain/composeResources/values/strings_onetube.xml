@@ -1,7 +1,7 @@
 <resources>
-    <string name="compose_settings_page_youtube">OneTube</string>
+    <string name="compose_settings_page_youtube">YouTube</string>
     <string name="compose_settings_root_youtube_description">Autoplay, quality, SponsorBlock, feeds and hidden channels.</string>
-    <string name="youtube_settings_title">OneTube settings</string>
+    <string name="youtube_settings_title">YouTube settings</string>
     <string name="youtube_settings_signed_in_as">Signed in as %1$s</string>
     <string name="youtube_settings_your_account">your account</string>
     <string name="youtube_settings_switch_or_sign_out">Switch or sign out</string>
@@ -14,7 +14,7 @@
     <string name="youtube_settings_autoplay_description">When a video ends, play the next one</string>
     <string name="youtube_continue_watching">Continue watching on YouTube</string>
     <string name="youtube_settings_continue_watching">Show on Home</string>
-    <string name="youtube_settings_continue_watching_description">Add videos you started in OneTube to a Continue Watching row on Home.</string>
+    <string name="youtube_settings_continue_watching_description">Add videos you started in YouTube to a Continue Watching row on Home.</string>
     <string name="youtube_continue_unavailable">This video can't be resumed right now.</string>
     <string name="youtube_settings_start_at">Start at</string>
     <string name="youtube_settings_preferred_codec">Preferred codec</string>
@@ -70,7 +70,7 @@
     <string name="youtube_settings_auto">Auto</string>
     <string name="youtube_settings_codec_auto">Auto</string>
     <string name="youtube_settings_codec_avc">H.264 (most compatible)</string>
-    <string name="youtube_empty_signed_out_home">Home is picked for you. OneTube only fills it once you sign in. Try Live, Music or Gaming above, or sign in.</string>
+    <string name="youtube_empty_signed_out_home">Home is picked for you. YouTube only fills it once you sign in. Try Live, Music or Gaming above, or sign in.</string>
     <string name="youtube_empty_nothing">Nothing here yet.</string>
     <string name="youtube_sign_in">Sign in</string>
     <string name="live_tv_ui_sort_by">Sort by</string>
@@ -126,7 +126,7 @@
     <string name="youtube_ui_enter_this_code_on_the_youtube_page_we_opened_signing_in_lin">Enter this code on the YouTube page we opened. Signing in links the account </string>
     <string name="youtube_ui_mute">Mute</string>
     <string name="youtube_ui_unmute">Unmute</string>
-    <string name="settings_section_youtube_description">Show OneTube when you long-press Home</string>
+    <string name="settings_section_youtube_description">Show YouTube when you long-press Home</string>
     <string name="onetube_more_sections">More sections</string>
     <string name="onetube_setup">Set up</string>
 </resources>

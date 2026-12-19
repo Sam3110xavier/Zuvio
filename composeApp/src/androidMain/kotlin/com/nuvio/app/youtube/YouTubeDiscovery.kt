@@ -97,7 +97,14 @@ internal fun DiscoveryHeader(state: YtUiState, topic: Int?, select: (Int?) -> Un
         Strip {
             FilterChip(selected = topic == null, onClick = { select(null) }, label = { Text(if (channel == null) "All" else "Home") })
             state.rows.forEachIndexed { i, row ->
-                val label = row.title.ifBlank { if (row.items.firstOrNull()?.isShorts == true) "Shorts" else "Videos" }
+                val label = row.title.ifBlank {
+                    when {
+                        row.items.all { it.isShorts } -> "Shorts"
+                        row.items.all { it.isLive } -> "Live"
+                        row.items.all { it.kind == YtKind.PLAYLIST } -> "Playlists"
+                        else -> "Videos"
+                    }
+                }
                 FilterChip(selected = topic == i, onClick = { select(i) }, label = { Text(label, maxLines = 1) })
             }
         }
@@ -167,12 +174,10 @@ internal fun VideoMenu(item: YtItem) {
         IconButton(onClick = { expanded = true }) { Icon(Icons.Filled.MoreVert, "Video options") }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             val state = vm.state.value
-            item.channelId?.let { channel ->
-                DropdownMenuItem(text = { Text("Open channel") }, onClick = {
-                    expanded = false
-                    vm.openChannel(channel, item.author?.substringBefore(" • ") ?: "Channel")
-                })
-            }
+            DropdownMenuItem(text = { Text("Open channel") }, onClick = {
+                expanded = false
+                vm.openCreator(item)
+            })
             if (!item.isLive) DropdownMenuItem(text = { Text("Add to queue") }, onClick = { expanded = false; vm.queueNext(item) })
             if (state.signedIn) DropdownMenuItem(text = { Text("Watch Later") }, onClick = { expanded = false; vm.watchLater(id) })
             if (state.tab == YtTab.HISTORY && state.subTitle == null) DropdownMenuItem(

@@ -1123,7 +1123,7 @@ private fun ProgressControls(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         extraActions.forEach { action ->
-                            PlayerActionPillButton(action.description, action.onClick, icon = action.icon)
+                            PlayerActionPillButton(action.description.take(24), action.onClick, icon = action.icon, avatar = action.avatar, tint = action.tint)
                         }
                         bottomButtons.visibleButtons.forEach { button ->
                             key(button) {
@@ -1621,6 +1621,8 @@ private fun PlayerActionPillButton(
     onClick: () -> Unit,
     icon: ImageVector? = null,
     painter: Painter? = null,
+    avatar: String? = null,
+    tint: Color = Color.White,
 ) {
     Row(
         modifier = Modifier
@@ -1631,17 +1633,18 @@ private fun PlayerActionPillButton(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         when {
+            avatar != null -> ChannelActionImage(avatar, label, 26.dp)
             painter != null -> Icon(
                 painter = painter,
                 contentDescription = label,
-                tint = Color.White,
+                tint = tint,
                 modifier = Modifier.size(18.dp),
             )
 
             icon != null -> Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = Color.White,
+                tint = tint,
                 modifier = Modifier.size(18.dp),
             )
         }

@@ -1,7 +1,7 @@
 <resources>
-    <string name="compose_settings_page_youtube">OneTube</string>
+    <string name="compose_settings_page_youtube">YouTube</string>
     <string name="compose_settings_root_youtube_description">آٹو پلے، کوالٹی، SponsorBlock، فیڈز اور پوشیدہ چینلز۔</string>
-    <string name="youtube_settings_title">OneTube ترتیبات</string>
+    <string name="youtube_settings_title">YouTube ترتیبات</string>
     <string name="youtube_settings_signed_in_as">%1$s کے بطور سائن ان</string>
     <string name="youtube_settings_your_account">آپ کا اکاؤنٹ</string>
     <string name="youtube_settings_switch_or_sign_out">سوئچ کریں یا سائن آؤٹ کریں۔</string>
@@ -66,7 +66,7 @@
     <string name="youtube_settings_auto">آٹو</string>
     <string name="youtube_settings_codec_auto">آٹو</string>
     <string name="youtube_settings_codec_avc">H.264 (سب سے زیادہ ہم آہنگ)</string>
-    <string name="youtube_empty_signed_out_home">گھر آپ کے لیے چنا گیا ہے۔ OneTube آپ کے سائن ان ہونے کے بعد ہی اسے بھرتا ہے۔ اوپر لائیو، میوزک یا گیمنگ آزمائیں، یا سائن ان کریں۔</string>
+    <string name="youtube_empty_signed_out_home">گھر آپ کے لیے چنا گیا ہے۔ YouTube آپ کے سائن ان ہونے کے بعد ہی اسے بھرتا ہے۔ اوپر لائیو، میوزک یا گیمنگ آزمائیں، یا سائن ان کریں۔</string>
     <string name="youtube_empty_nothing">ابھی تک یہاں کچھ نہیں ہے۔</string>
     <string name="youtube_sign_in">سائن ان کریں۔</string>
     <string name="live_tv_ui_sort_by">ترتیب دیں</string>
@@ -122,9 +122,9 @@
     <string name="youtube_ui_no_comments_to_show">دکھانے کے لیے کوئی تبصرے نہیں۔</string>
     <string name="youtube_ui_no_replies_to_show">دکھانے کے لیے کوئی جواب نہیں۔</string>
     <string name="youtube_ui_unlike_comment">تبصرہ کو ناپسند کریں۔</string>
-    <string name="settings_section_youtube_description">OneTube ٹیب دکھائیں</string>
+    <string name="settings_section_youtube_description">YouTube ٹیب دکھائیں</string>
     <string name="youtube_continue_watching">YouTube پر دیکھنا جاری رکھیں</string>
     <string name="youtube_settings_continue_watching">ہوم پر دکھائیں</string>
-    <string name="youtube_settings_continue_watching_description">OneTube میں شروع کی گئی ویڈیوز کو ہوم پر "دیکھنا جاری رکھیں" قطار میں شامل کریں۔</string>
+    <string name="youtube_settings_continue_watching_description">YouTube میں شروع کی گئی ویڈیوز کو ہوم پر "دیکھنا جاری رکھیں" قطار میں شامل کریں۔</string>
     <string name="youtube_continue_unavailable">یہ ویڈیو ابھی جاری نہیں کی جا سکتی۔</string>
 </resources>

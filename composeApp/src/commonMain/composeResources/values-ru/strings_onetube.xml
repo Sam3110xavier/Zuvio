@@ -1,7 +1,7 @@
 <resources>
-    <string name="compose_settings_page_youtube">OneTube</string>
+    <string name="compose_settings_page_youtube">YouTube</string>
     <string name="compose_settings_root_youtube_description">Автовоспроизведение, качество, SponsorBlock, каналы и скрытые каналы.</string>
-    <string name="youtube_settings_title">OneTube настройки</string>
+    <string name="youtube_settings_title">YouTube настройки</string>
     <string name="youtube_settings_signed_in_as">Выполнен вход как %1$s</string>
     <string name="youtube_settings_your_account">ваш аккаунт</string>
     <string name="youtube_settings_switch_or_sign_out">Переключиться или выйти</string>
@@ -66,7 +66,7 @@
     <string name="youtube_settings_auto">Авто</string>
     <string name="youtube_settings_codec_auto">Авто</string>
     <string name="youtube_settings_codec_avc">H.264 (наиболее совместимый)</string>
-    <string name="youtube_empty_signed_out_home">Дом выбран за вас. OneTube заполняется только после входа в систему. Попробуйте Live, Music или Gaming выше или войдите в систему.</string>
+    <string name="youtube_empty_signed_out_home">Дом выбран за вас. YouTube заполняется только после входа в систему. Попробуйте Live, Music или Gaming выше или войдите в систему.</string>
     <string name="youtube_empty_nothing">Здесь пока ничего.</string>
     <string name="youtube_sign_in">Войти</string>
     <string name="live_tv_ui_sort_by">Сортировать по</string>
@@ -122,9 +122,9 @@
     <string name="youtube_ui_no_comments_to_show">Нет комментариев для отображения.</string>
     <string name="youtube_ui_no_replies_to_show">Нет ответов для отображения.</string>
     <string name="youtube_ui_unlike_comment">В отличие от комментария</string>
-    <string name="settings_section_youtube_description">Показывать вкладку OneTube</string>
+    <string name="settings_section_youtube_description">Показывать вкладку YouTube</string>
     <string name="youtube_continue_watching">Продолжить просмотр на YouTube</string>
     <string name="youtube_settings_continue_watching">Показывать на главной</string>
-    <string name="youtube_settings_continue_watching_description">Добавлять видео, начатые в OneTube, в строку «Продолжить просмотр» на главном экране.</string>
+    <string name="youtube_settings_continue_watching_description">Добавлять видео, начатые в YouTube, в строку «Продолжить просмотр» на главном экране.</string>
     <string name="youtube_continue_unavailable">Сейчас это видео нельзя продолжить.</string>
 </resources>

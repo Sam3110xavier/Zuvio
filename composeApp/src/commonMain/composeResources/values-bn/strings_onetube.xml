@@ -1,7 +1,7 @@
 <resources>
-    <string name="compose_settings_page_youtube">OneTube</string>
+    <string name="compose_settings_page_youtube">YouTube</string>
     <string name="compose_settings_root_youtube_description">অটোপ্লে, গুণমান, SponsorBlock, ফিড এবং লুকানো চ্যানেল।</string>
-    <string name="youtube_settings_title">OneTube সেটিংস</string>
+    <string name="youtube_settings_title">YouTube সেটিংস</string>
     <string name="youtube_settings_signed_in_as">%1$s হিসাবে সাইন ইন করেছেন</string>
     <string name="youtube_settings_your_account">আপনার অ্যাকাউন্ট</string>
     <string name="youtube_settings_switch_or_sign_out">স্যুইচ বা সাইন আউট</string>
@@ -66,7 +66,7 @@
     <string name="youtube_settings_auto">অটো</string>
     <string name="youtube_settings_codec_auto">অটো</string>
     <string name="youtube_settings_codec_avc">H.264 (সবচেয়ে সামঞ্জস্যপূর্ণ)</string>
-    <string name="youtube_empty_signed_out_home">বাড়ি আপনার জন্য বেছে নেওয়া হয়েছে। OneTube শুধুমাত্র একবার আপনি সাইন ইন করার পরে এটি পূরণ করে৷ উপরে লাইভ, মিউজিক বা গেমিং চেষ্টা করুন, বা সাইন ইন করুন৷</string>
+    <string name="youtube_empty_signed_out_home">বাড়ি আপনার জন্য বেছে নেওয়া হয়েছে। YouTube শুধুমাত্র একবার আপনি সাইন ইন করার পরে এটি পূরণ করে৷ উপরে লাইভ, মিউজিক বা গেমিং চেষ্টা করুন, বা সাইন ইন করুন৷</string>
     <string name="youtube_empty_nothing">এখানে এখনও কিছুই নেই.</string>
     <string name="youtube_sign_in">সাইন ইন করুন</string>
     <string name="live_tv_ui_sort_by">অনুসারে সাজান</string>
@@ -122,9 +122,9 @@
     <string name="youtube_ui_enter_this_code_on_the_youtube_page_we_opened_signing_in_lin">আমরা যে ইউটিউব পৃষ্ঠাটি খুলেছি তাতে এই কোডটি লিখুন। সাইন ইন করা অ্যাকাউন্টের সাথে লিঙ্ক করে</string>
     <string name="youtube_ui_mute">নিঃশব্দ</string>
     <string name="youtube_ui_unmute">আনমিউট করুন</string>
-    <string name="settings_section_youtube_description">OneTube ট্যাব দেখান</string>
+    <string name="settings_section_youtube_description">YouTube ট্যাব দেখান</string>
     <string name="youtube_continue_watching">YouTube-এ দেখা চালিয়ে যান</string>
     <string name="youtube_settings_continue_watching">হোমে দেখান</string>
-    <string name="youtube_settings_continue_watching_description">OneTube-এ শুরু করা ভিডিওগুলো হোমের "দেখা চালিয়ে যান" সারিতে যোগ করুন।</string>
+    <string name="youtube_settings_continue_watching_description">YouTube-এ শুরু করা ভিডিওগুলো হোমের "দেখা চালিয়ে যান" সারিতে যোগ করুন।</string>
     <string name="youtube_continue_unavailable">এই ভিডিওটি এখন চালিয়ে যাওয়া যাচ্ছে না।</string>
 </resources>
