@@ -17,6 +17,7 @@ internal fun Application.installOneTube() {
     YouTubeHost.sponsorSegments = { videoId ->
         YouTubeSponsorBlock.segments(this, videoId)
     }
+    YouTubeHost.sponsorNotice = { YouTubeSettings.sponsorNotice(this) }
     YouTubeHost.sponsorAutoSkip = {
         !YouTubeSettings.sponsorAsk(this)
     }

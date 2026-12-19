@@ -599,6 +599,7 @@ private fun ExoPlayerSurface(
         }
     }
 
+    val oneTubeManifest = isLoopbackPlaybackSource(sourceUrl) && sourceUrl.substringBefore('?').contains("/yt/")
     val exoPlayer = remember(
         sourceUrl,
         sourceAudioUrl,
@@ -659,7 +660,10 @@ private fun ExoPlayerSurface(
                     ?.firstOrNull { it.type == C.TRACK_TYPE_TEXT && it.isSelected }
                     ?.getTrackFormat(0)
                 if (sidecarControllerRef?.isSidecarActive() == true) emptyList()
-                else subtitlePresenter.present(cues, format?.sampleMimeType != MimeTypes.TEXT_SSA && format?.codecs != MimeTypes.TEXT_SSA)
+                else subtitlePresenter.present(
+                    if (oneTubeManifest) cues.map(PlayerSubtitleUtils::centerCue) else cues,
+                    format?.sampleMimeType != MimeTypes.TEXT_SSA && format?.codecs != MimeTypes.TEXT_SSA,
+                )
             },
             videoBoundsFractionProvider = {
                 playerViewRef?.videoBoundsFraction(latestVideoAspectRatio.value)
@@ -1069,6 +1073,14 @@ private fun ExoPlayerSurface(
         animeRebuildGeneration += 1
     }
 
+    DisposableEffect(exoPlayer) {
+        com.nuvio.app.youtube.YouTubePlayerHandle.player = exoPlayer
+        onDispose {
+            if (com.nuvio.app.youtube.YouTubePlayerHandle.player === exoPlayer) {
+                com.nuvio.app.youtube.YouTubePlayerHandle.player = null
+            }
+        }
+    }
     DisposableEffect(exoPlayer) {
         PlayerPictureInPictureManager.registerPausePlaybackCallback {
             exoPlayer.pause()

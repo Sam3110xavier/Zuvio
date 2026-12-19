@@ -66,6 +66,7 @@ internal class SeekPreviewController(
     private val headers: Map<String, String>,
     /** The movie/episode (Reuse last link key), so its whole-movie pictures live as long as the link. */
     private val contentKey: String? = null,
+    private val storyboardVideoId: String? = null,
 ) {
     @OptIn(ExperimentalCoroutinesApi::class)
     private val decodeDispatcher = Dispatchers.IO.limitedParallelism(1)
@@ -289,7 +290,7 @@ internal class SeekPreviewController(
     }
 
     private fun openFeed(): SeekPreviewFeed? {
-        if (feedFailed) return null
+        if (feedFailed || storyboardVideoId != null) return null
         if (!feedOpened) {
             feedOpened = true
             feed = openSeekPreviewFeed(url, headers, ::onFeedThumbnail)
@@ -524,7 +525,8 @@ internal class SeekPreviewController(
     private fun decodeFrame(positionMs: Long): ImageBitmap? {
         if (!sourceOpened) {
             sourceOpened = true
-            source = openSeekPreviewFrameSource(url, headers)
+            source = storyboardVideoId?.let { SeekPreviewExtraSource.forVideo?.invoke(it) }
+                ?: openSeekPreviewFrameSource(url, headers)
             InAppLogger.info(
                 LogTag,
                 "source=${source?.let { it::class.simpleName } ?: "none"} headers=${headers.size} " +
@@ -583,9 +585,10 @@ internal fun rememberSeekPreviewController(
     url: String?,
     headers: Map<String, String>,
     contentKey: String? = null,
+    storyboardVideoId: String? = null,
 ): SeekPreviewController? {
-    val controller = remember(url, headers) {
-        url?.let { SeekPreviewController(it, headers, contentKey) }
+    val controller = remember(url, headers, storyboardVideoId) {
+        url?.let { SeekPreviewController(it, headers, contentKey, storyboardVideoId) }
     }
     DisposableEffect(controller) {
         onDispose { controller?.dispose() }

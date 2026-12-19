@@ -86,6 +86,7 @@ object YouTubeHost {
 
     /** True when marked parts should be skipped straight away, false when the Skip button should ask first. */
     var sponsorAutoSkip: (() -> Boolean)? = null
+    var sponsorNotice: (() -> Boolean)? = null
 
     /** Drawn over the player while a YouTube video plays: the up-next card, and starting the next video when this one ends. */
     var playerOverlay: (@Composable (videoId: String, positionMs: Long, durationMs: Long, ended: Boolean, playNext: (YouTubePlayRequest) -> Unit) -> Unit)? = null

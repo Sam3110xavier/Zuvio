@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.youtube.LocalYouTubePlayerAction
+import com.nuvio.app.features.youtube.YouTubeHost
 import com.nuvio.app.features.watching.application.WatchingState
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.player.skip.creditsStartSeconds
@@ -326,12 +328,12 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 country = playerMeta?.country,
             )
         }
-        val resolvedAutoEngine = resolvedAutoEngineState.value
+        val resolvedAutoEngine = if (isOneTube) AndroidPlaybackEngine.ExoPlayer else resolvedAutoEngineState.value
 
         var trackersPrepared by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
             val media = currentTrackingMedia()
-            if (media.hasResolvableIdentity) {
+            if (!isOneTube && media.hasResolvableIdentity) {
                 TrackingScrobbleCoordinator.preparePlayback(
                     media = media,
                     progressPercent = ((initialProgressFraction ?: 0f) * 100f).toDouble(),
@@ -412,7 +414,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                         }
                         // Engine failover is decided here, driven by its own player setting;
                         // the engine's own decoder/MIME retries have already been tried.
-                        if (message != null && maybeFailoverPlaybackEngine(resolvedAutoEngine)) {
+                        if (message != null && !isOneTube && maybeFailoverPlaybackEngine(resolvedAutoEngine)) {
                             return@PlatformPlayerSurface
                         }
                         errorMessage = message
@@ -426,6 +428,14 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             }
         }
 
+        if (isOneTube) {
+            YouTubeHost.playerOverlay?.invoke(
+                activeVideoId ?: videoId.orEmpty(),
+                playbackSnapshot.positionMs,
+                playbackSnapshot.durationMs,
+                playbackSnapshot.isEnded,
+            ) { request -> YouTubeHost.openVideo?.invoke(request) }
+        }
         if (!isMiniPresentation) {
         AnimatedVisibility(
             visible = playerSettingsUiState.pauseOverlayEnabled && pausedOverlayVisible && !controlsVisible && !playerControlsLocked && fold == null,
@@ -447,11 +457,26 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             )
         }
 
-        RenderPlayerControls(
-            isEpisode = isEpisode,
-            folded = fold != null,
-            modifier = panelModifier,
-        )
+        val oneTubeId = activeVideoId ?: videoId.orEmpty()
+        var showOneTubePanel by remember(oneTubeId) { mutableStateOf(false) }
+        val oneTube = if (isOneTube) {
+            YouTubeHost.playerControls?.invoke(oneTubeId) { showOneTubePanel = true }
+        } else null
+        if (oneTube != null) {
+            LaunchedEffect(oneTube.chapters, playerSettingsUiState.androidExoChaptersEnabled) {
+                if (playerSettingsUiState.androidExoChaptersEnabled) {
+                    chapters = PlayerChapters.normalize(oneTube.chapters.map { (name, start) -> PlayerChapter(start, name) })
+                }
+            }
+            if (showOneTubePanel) YouTubeHost.playerPanel?.invoke(oneTubeId) { showOneTubePanel = false }
+        }
+        androidx.compose.runtime.CompositionLocalProvider(LocalYouTubePlayerAction provides oneTube) {
+            RenderPlayerControls(
+                isEpisode = isEpisode,
+                folded = fold != null,
+                modifier = panelModifier,
+            )
+        }
         Box(modifier = videoModifier) {
             RenderPlaybackOverlays(
                 runtime = runtime,
@@ -532,6 +557,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
                 activeTorrentInfoHash == null
         },
         headers = activeSourceHeaders,
+        storyboardVideoId = activeVideoId?.takeIf { isOneTube },
         // Whole-movie seek-bar pictures live as long as this movie/episode's remembered link.
         contentKey = activeVideoId?.let { videoId ->
             com.nuvio.app.features.streams.StreamLinkCacheRepository.contentKey(
@@ -678,7 +704,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             onBack = {
                 exitPlayer()
             },
-            onPartyClick = if (PartyRepository.available.collectAsStateWithLifecycle().value) {
+            onPartyClick = if (!isOneTube && PartyRepository.available.collectAsStateWithLifecycle().value) {
                 { openPartyPanel() }
             } else {
                 null
@@ -707,7 +733,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
                 showSpeedPanel = false
                 controlsActivityTick += 1
             },
-            onSubtitleClick = if (!isLiveTvPlayback) {
+            onSubtitleClick = LocalYouTubePlayerAction.current?.onCaptions ?: if (!isLiveTvPlayback) {
                 {
                     refreshTracks()
                     showSubtitleModal = true
@@ -755,7 +781,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
                 )
                 showStreamInfoModal = true
             },
-            onRateClick = if (canRate) {
+            onRateClick = if (!isOneTube && canRate) {
                 { showUserRatingSheet = true }
             } else null,
             userRating = userRating,
@@ -767,7 +793,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             } else {
                 null
             },
-            onSourcesClick = if (!isLiveTvPlayback && activeVideoId != null) {
+            onSourcesClick = if (!isOneTube && !isLiveTvPlayback && activeVideoId != null) {
                 {
                     openSourcesPanel()
                 }
@@ -799,7 +825,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             },
             onOpenInExternalPlayer = args.onOpenInExternalPlayer
                 // External players cannot be handed ClearKey keys.
-                ?.takeUnless { ServerStreams.isServerSourceId(activeProviderAddonId) || activeStream?.behaviorHints?.clearKeys != null }
+                ?.takeUnless { isOneTube || ServerStreams.isServerSourceId(activeProviderAddonId) || activeStream?.behaviorHints?.clearKeys != null }
                 ?.let { openExternal ->
                 {
                     val loadedSubtitles = addonSubtitles
@@ -849,7 +875,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             } else {
                 null
             },
-            onSwitchEngineClick = if (playerController?.playbackEngine != null) {
+            onSwitchEngineClick = if (!isOneTube && playerController?.playbackEngine != null) {
                 { showSwitchEngineConfirm = true }
             } else {
                 null

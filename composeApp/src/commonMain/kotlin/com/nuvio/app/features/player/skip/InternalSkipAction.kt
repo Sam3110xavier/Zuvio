@@ -11,7 +11,9 @@ internal fun SkipInterval.internalSkipAction(
     intervals: List<SkipInterval>,
     durationMs: Long = 0L,
 ): InternalSkipAction? {
-    if (isShortPlaceholderDuration(durationMs)) return null
+    if (provider == "sponsorblock") {
+        if (!hasValidSeekTimes()) return null
+    } else if (isShortPlaceholderDuration(durationMs)) return null
     val normalizedType = type.trim().lowercase()
     if (normalizedType == "post-credits") return null
     val isMovieCredits = normalizedType == "movie-credits"

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.youtube.YouTubeHost
 import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
@@ -617,6 +618,12 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
         snapshotSignals.isEnded,
         snapshotSignals.durationMs,
     ) {
+        if (isOneTube) {
+            if (playbackSnapshot.isEnded || !playbackSnapshot.isPlaying || playbackSnapshot.positionMs / 1000L % 5L == 0L) {
+                recordOneTubeProgress()
+            }
+            return@LaunchedEffect
+        }
         ServerPlayback.onPlaybackSnapshot(
             url = activeSourceUrl,
             positionMs = playbackSnapshot.positionMs,
@@ -688,6 +695,7 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         playbackStartedForParentalGuide = false
 
         // The guide is only shown when the setting is enabled, and it needs the network.
+        if (isOneTube) return@LaunchedEffect
         if (!playerSettingsUiState.showParentalGuide) return@LaunchedEffect
         if (networkCondition != NetworkCondition.Online) return@LaunchedEffect
 
@@ -725,6 +733,14 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         val season = activeSeasonNumber
         val episode = activeEpisodeNumber
         val vid = activeVideoId
+        if (isOneTube) {
+            if (vid != null) {
+                skipIntervals = withTimeoutOrNull(SKIP_INTERVAL_RESOLVE_TIMEOUT_MS) {
+                    YouTubeHost.sponsorSegments?.invoke(vid)
+                }.orEmpty()
+            }
+            return@LaunchedEffect
+        }
         val isMovie = (contentType ?: parentMetaType).equals("movie", ignoreCase = true)
 
         // The credits marker is resolved whether or not the skip buttons are on, because it also tells
@@ -824,14 +840,15 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
             }
         }
         val controller = playerController
+        val skipSponsors = isOneTube && YouTubeHost.sponsorAutoSkip?.invoke() == true
         val autoSkip = if (controller != null &&
             isControllerOnActivePlayback() &&
-            playerSettingsUiState.skipIntroEnabled && playbackSnapshot.isPlaying &&
+            (playerSettingsUiState.skipIntroEnabled || skipSponsors) && playbackSnapshot.isPlaying &&
             !isScrubbingTimeline && initialSeekApplied && !isPartyControlLocked
         ) {
             eligible.filter { (interval, _) ->
                 positionSec >= maxOf(interval.startTime, interval.skipButtonStartTime(offsetSeconds)) &&
-                    interval.shouldAutoSkip(playerSettingsUiState.autoSkipSegmentTypes) &&
+                    (if (isOneTube) skipSponsors else interval.shouldAutoSkip(playerSettingsUiState.autoSkipSegmentTypes)) &&
                     interval !in autoSkippedIntervals
             }.maxByOrNull { (_, action) -> action.targetMs }
         } else {
