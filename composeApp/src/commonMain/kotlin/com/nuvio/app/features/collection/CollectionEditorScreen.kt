@@ -2297,6 +2297,7 @@ private fun GenrePickerSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     NuvioModalBottomSheet(
+        scrollContent = false,
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
