@@ -93,11 +93,11 @@ internal class OneTubeResolver(context: Context) {
         // Live streams come as HLS. Everything else is separate video and audio streams, which we
         // describe in a DASH manifest so the player can offer every quality. A single combined
         // stream (one low quality) is the last resort.
-        val url = info.hlsManifestUrl?.takeIf { info.isLive }
+        val url = info.hlsManifestUrl?.takeIf { info.isLive && it.isNotBlank() }
             ?: dashUrl(videoId, info)
-            ?: info.hlsManifestUrl
-            ?: info.dashManifestUrl
-            ?: info.urlFormats?.firstOrNull()?.url
+            ?: info.hlsManifestUrl?.takeIf { it.isNotBlank() }
+            ?: info.dashManifestUrl?.takeIf { it.isNotBlank() }
+            ?: info.urlFormats?.filter { !it.url.isNullOrBlank() }?.maxByOrNull { it.height }?.url
             ?: error("YouTube didn't return a stream for this video. Try again in a moment.")
         // For casting: a Cast device can't open the phone's local manifest, so remember the video's own
         // single stream (picture and sound together, the best of them) to send it instead.
@@ -143,7 +143,9 @@ internal class OneTubeResolver(context: Context) {
     }
 
     private fun playable(info: MediaItemFormatInfo): Boolean =
-        !info.isUnplayable && (info.containsDashFormats() || (info.isLive && info.containsHlsUrl()))
+        !info.isUnplayable && (info.containsDashFormats() ||
+            !info.hlsManifestUrl.isNullOrBlank() || !info.dashManifestUrl.isNullOrBlank() ||
+            info.urlFormats?.any { !it.url.isNullOrBlank() } == true)
 
     private fun dashUrl(videoId: String, info: MediaItemFormatInfo): String? {
         if (!info.containsDashFormats()) return null
