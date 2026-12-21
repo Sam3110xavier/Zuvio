@@ -69,14 +69,28 @@ private fun SearchFilters(query: String, options: Int) {
     }
 }
 
+internal val YtRow.topicLabel: String
+    get() = title.trim().ifBlank {
+        when {
+            items.all { it.isShorts } -> "Shorts"
+            items.all { it.isLive } -> "Live"
+            items.all { it.kind == YtKind.PLAYLIST } -> "Playlists"
+            else -> "Videos"
+        }
+    }
+
 @Composable
-internal fun DiscoveryHeader(state: YtUiState, topic: Int?, select: (Int?) -> Unit) {
+internal fun DiscoveryHeader(state: YtUiState, topic: String?, select: (String?) -> Unit) {
     val vm = LocalDiscovery.current
     val channel = state.channel
     val query = state.query
     when {
         channel != null -> ChannelHeader(state, channel)
-        query != null -> SearchFilters(query, state.options)
+        query != null -> {
+            Text(query, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), maxLines = 1,
+                overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+            SearchFilters(query, state.options)
+        }
         state.subTitle != null -> Text(state.subTitle, style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         state.tab == YtTab.SUBSCRIPTIONS && state.creators.isNotEmpty() ->
@@ -89,16 +103,19 @@ internal fun DiscoveryHeader(state: YtUiState, topic: Int?, select: (Int?) -> Un
                 }
             }
         state.signedIn && state.tab == YtTab.PLAYLISTS -> Strip {
-            OutlinedButton(onClick = { vm.libraryPlaylist("WL", "Watch Later") }) { Text("Watch Later") }
-            OutlinedButton(onClick = { vm.libraryPlaylist("LL", "Liked videos") }) { Text("Liked videos") }
+            if (!state.loading && state.grid.none { it.libraryPlaylistId == "WL" }) {
+                OutlinedButton(onClick = { vm.libraryPlaylist("WL", "Watch Later") }) { Text("Watch Later") }
+            }
+            if (!state.loading && state.grid.none { it.libraryPlaylistId == "LL" }) {
+                OutlinedButton(onClick = { vm.libraryPlaylist("LL", "Liked videos") }) { Text("Liked videos") }
+            }
         }
     }
     if (state.rows.size > 1 && (channel != null || state.tab == YtTab.HOME && state.subTitle == null)) {
         Strip {
             FilterChip(selected = topic == null, onClick = { select(null) }, label = { Text(if (channel == null) "All" else "Home") })
-            state.rows.forEachIndexed { i, row ->
-                val label = row.title.ifBlank { if (row.items.firstOrNull()?.isShorts == true) "Shorts" else "Videos" }
-                FilterChip(selected = topic == i, onClick = { select(i) }, label = { Text(label, maxLines = 1) })
+            state.rows.filter { it.items.isNotEmpty() || it.title.isNotBlank() }.map { it.topicLabel }.distinct().forEach { label ->
+                FilterChip(selected = topic == label, onClick = { select(label) }, label = { Text(label, maxLines = 1) })
             }
         }
     }
@@ -117,7 +134,7 @@ private fun ChannelHeader(state: YtUiState, channel: YtChannel) {
         }
     }
     LaunchedEffect(channel.name, channel.id, video?.videoId, state.loading, channel.section) {
-        if (!state.loading && channel.section == null && channel.subscribed == null) vm.channelDetails(channel, video)
+        if (!state.loading && channel.section == null) vm.channelDetails(channel, video)
     }
     Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(16.dp))
         .background(MaterialTheme.colorScheme.surfaceVariant)) {
@@ -132,11 +149,11 @@ private fun ChannelHeader(state: YtUiState, channel: YtChannel) {
                 Text(channel.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
                 channel.subscribers?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
-            if (state.signedIn && channel.subscribed != null) {
+            if (state.signedIn && channel.id != null) {
                 Button(enabled = !busy, onClick = {
                     busy = true
                     scope.launch { try { vm.toggleChannel(channel) } finally { busy = false } }
-                }) { Text(if (channel.subscribed) "Subscribed" else "Subscribe") }
+                }) { Text(if (channel.subscribed == true) "Subscribed" else "Subscribe") }
             }
         }
     }
@@ -167,12 +184,10 @@ internal fun VideoMenu(item: YtItem) {
         IconButton(onClick = { expanded = true }) { Icon(Icons.Filled.MoreVert, "Video options") }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             val state = vm.state.value
-            item.channelId?.let { channel ->
-                DropdownMenuItem(text = { Text("Open channel") }, onClick = {
-                    expanded = false
-                    vm.openChannel(channel, item.author?.substringBefore(" • ") ?: "Channel")
-                })
-            }
+            DropdownMenuItem(text = { Text("Open channel") }, onClick = {
+                expanded = false
+                vm.openCreator(item)
+            })
             if (!item.isLive) DropdownMenuItem(text = { Text("Add to queue") }, onClick = { expanded = false; vm.queueNext(item) })
             if (state.signedIn) DropdownMenuItem(text = { Text("Watch Later") }, onClick = { expanded = false; vm.watchLater(id) })
             if (state.tab == YtTab.HISTORY && state.subTitle == null) DropdownMenuItem(

@@ -30,7 +30,6 @@ package com.liskovsoft.sharedutils.querystringparser;
 import java.io.UnsupportedEncodingException;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -888,7 +887,7 @@ class UrlEncodedQueryStringBase {
 
 				// Decode the name if necessary (i.e. %70age=1 becomes page=1)
 
-				name = URLDecoder.decode( name, "UTF-8" );
+				name = FormComponentDecoder.decode(name);
 
 				// When not appending, the first time we see a given
 				// name it is important to remove it from the existing
@@ -907,7 +906,7 @@ class UrlEncodedQueryStringBase {
 				}
 
 				if ( value != null ) {
-					value = URLDecoder.decode( value, "UTF-8" );
+					value = FormComponentDecoder.decode(value);
 				}
 
 				appendOrSet( name, value, true );

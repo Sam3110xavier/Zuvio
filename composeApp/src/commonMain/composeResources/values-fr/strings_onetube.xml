@@ -1,7 +1,7 @@
 <resources>
-    <string name="compose_settings_page_youtube">OneTube</string>
+    <string name="compose_settings_page_youtube">YouTube</string>
     <string name="compose_settings_root_youtube_description">Lecture automatique, qualité, SponsorBlock, flux et chaînes cachées.</string>
-    <string name="youtube_settings_title">OneTube réglages</string>
+    <string name="youtube_settings_title">YouTube réglages</string>
     <string name="youtube_settings_signed_in_as">Connecté en tant que %1$s</string>
     <string name="youtube_settings_your_account">votre compte</string>
     <string name="youtube_settings_switch_or_sign_out">Changer ou se déconnecter</string>
@@ -66,7 +66,7 @@
     <string name="youtube_settings_auto">Auto</string>
     <string name="youtube_settings_codec_auto">Auto</string>
     <string name="youtube_settings_codec_avc">H.264 (le plus compatible)</string>
-    <string name="youtube_empty_signed_out_home">La maison est choisie pour vous. OneTube ne le remplit qu'une fois connecté. Essayez Live, Music ou Gaming ci-dessus, ou connectez-vous.</string>
+    <string name="youtube_empty_signed_out_home">La maison est choisie pour vous. YouTube ne le remplit qu'une fois connecté. Essayez Live, Music ou Gaming ci-dessus, ou connectez-vous.</string>
     <string name="youtube_empty_nothing">Rien ici encore.</string>
     <string name="youtube_sign_in">Se connecter</string>
     <string name="live_tv_ui_sort_by">Trier par</string>
@@ -122,9 +122,9 @@
     <string name="youtube_ui_no_comments_to_show">Aucun commentaire à afficher.</string>
     <string name="youtube_ui_no_replies_to_show">Aucune réponse à afficher.</string>
     <string name="youtube_ui_unlike_comment">Contrairement au commentaire</string>
-    <string name="settings_section_youtube_description">Afficher l’onglet OneTube</string>
+    <string name="settings_section_youtube_description">Afficher l’onglet YouTube</string>
     <string name="youtube_continue_watching">Reprendre sur YouTube</string>
     <string name="youtube_settings_continue_watching">Afficher sur l'accueil</string>
-    <string name="youtube_settings_continue_watching_description">Ajoutez les vidéos commencées dans OneTube à une rangée « Reprendre » sur l'accueil.</string>
+    <string name="youtube_settings_continue_watching_description">Ajoutez les vidéos commencées dans YouTube à une rangée « Reprendre » sur l'accueil.</string>
     <string name="youtube_continue_unavailable">Impossible de reprendre cette vidéo pour le moment.</string>
 </resources>

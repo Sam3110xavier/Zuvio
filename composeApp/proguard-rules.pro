@@ -75,11 +75,10 @@
 # Desktop-only name service classes referenced by dnsjava (used by the YouTube code); not on Android.
 -dontwarn sun.net.spi.nameservice.**
 
-# YouTube support (MediaServiceCore): Retrofit service interfaces, reflective JSON models and the V8 bridge
-# must keep their names and generic signatures, or sign-in and browsing fail with
-# "Unable to create call adapter for interface ...".
--keep class com.liskovsoft.** { *; }
--keep interface com.liskovsoft.** { *; }
+# Keep MediaServiceCore's reflective wire models, adapters and persisted model names.
+# Its Android helpers, service contracts and directly constructed service implementations
+# are ordinary JVM code. Let R8 trace their actual callers.
+-keep class !com.liskovsoft.sharedutils.**,!com.liskovsoft.mediaserviceinterfaces.**,!com.liskovsoft.youtubeapi.service.*,com.liskovsoft.** { *; }
 -keep class com.eclipsesource.v8.** { *; }
 -keepattributes Signature, Exceptions, RuntimeVisibleParameterAnnotations, AnnotationDefault
 

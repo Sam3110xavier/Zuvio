@@ -3,7 +3,8 @@ package com.nuvio.app.youtube
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,16 +40,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -67,7 +65,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.youtube_empty_nothing
 import nuvio.composeapp.generated.resources.youtube_empty_signed_out_home
@@ -113,12 +110,16 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
         }
     }
     val tabs = remember(tabsVersion) { YouTubeSettings.visibleTabs(context) }
-    val previewsOn = remember(tabsVersion) { YouTubeSettings.feedPreview(context) } &&
+    val partyState by com.nuvio.app.features.party.PartyRepository.state.collectAsStateWithLifecycle()
+    val previewsOn = remember(tabsVersion) { YouTubeSettings.feedPreview(context) } && partyState.party == null &&
         !com.nuvio.app.features.player.MiniPlayerController.isActive
 
     LaunchedEffect(Unit) { accounts.refresh() }
     LaunchedEffect(account.checked, account.signedIn) { if (account.checked && account.signedIn != state.signedIn) vm.selectTab(state.tab) }
     val active = LocalScreenActive.current
+    LaunchedEffect(vm, active, account.accountName, state.signedIn, state.tab, state.subTitle) {
+        if (active && state.signedIn && state.tab == YtTab.HOME && state.subTitle == null) vm.warmCreatorImages()
+    }
     androidx.compose.runtime.DisposableEffect(vm, active) {
         onDispose { if (active) vm.cancelActivation() }
     }
@@ -133,6 +134,7 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
     val compact = maxWidth < 600.dp
+    val useRail = maxWidth >= 1000.dp && maxHeight >= 480.dp
     val navBarStyle by com.nuvio.app.features.settings.ThemeSettingsRepository.navBarStyle.collectAsStateWithLifecycle()
     // Only the CLASSIC tablet top rail needs clearing; the bottom pill doesn't.
     val topRail = maxWidth >= 768.dp && navBarStyle == com.nuvio.app.features.settings.NavBarStyle.CLASSIC
@@ -140,6 +142,17 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
     var searchOpen by remember { mutableStateOf(false) }
     CompositionLocalProvider(LocalDiscovery provides vm, LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
     Column(modifier = Modifier.fillMaxSize().statusBarsPadding().padding(top = if (topRail) 72.dp else 0.dp, bottom = bottomBar)) {
+        fun closeSearch() {
+            focusManager.clearFocus()
+            searchOpen = false
+            searchFocused = false
+        }
+        fun submitSearch(text: String) {
+            if (text.isBlank()) return
+            query = text
+            vm.search(text)
+            closeSearch()
+        }
         val searchField: @Composable (Modifier) -> Unit = { m ->
             OutlinedTextField(
                 value = query,
@@ -159,135 +172,106 @@ fun YouTubeScreen(modifier: Modifier = Modifier, onPlay: (YouTubePlayRequest) ->
                     }
                 } else null,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { vm.search(query); focusManager.clearFocus() }),
+                keyboardActions = KeyboardActions(onSearch = { submitSearch(query) }),
             )
         }
-        val topActions: @Composable () -> Unit = {
-            IconButton(onClick = {
-                searchOpen = !searchOpen
-                if (!searchOpen) { query = ""; focusManager.clearFocus() }
-            }) {
-                Icon(Icons.Filled.Search, contentDescription = if (searchOpen) "Hide search" else stringResource(Res.string.youtube_ui_search_youtube))
-            }
-            IconButton(onClick = { showSettings = true }) {
-                Icon(Icons.Filled.Settings, contentDescription = stringResource(Res.string.compose_settings_page_root))
-            }
-            if (account.signedIn) {
-                OutlinedButton(onClick = { showAccounts = true }) {
-                    Text(account.accountName ?: stringResource(Res.string.compose_settings_page_account), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            } else if (account.checked) {
-                Button(onClick = { accounts.startSignIn() }) { Text(stringResource(Res.string.youtube_sign_in)) }
-            }
+        BackHandler(enabled = active && searchOpen) { closeSearch() }
+        BrowseToolbar(
+            account = account,
+            searching = searchOpen,
+            canGoBack = vm.canGoBack,
+            onBack = { vm.back() },
+            onSearch = { if (searchOpen) closeSearch() else searchOpen = true },
+            onSettings = { showSettings = true },
+            onAccount = { showAccounts = true },
+            onSignIn = { accounts.startSignIn() },
+            searchField = searchField,
+        )
+        val selectSection: (YtTab) -> Unit = { tab ->
+            closeSearch()
+            query = ""
+            if (tab != state.tab || state.subTitle != null) vm.selectTab(tab)
         }
-        val tabRow: @Composable () -> Unit = {
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                tabs.forEach { tab ->
-                    FilterChip(
-                        selected = state.tab == tab && state.subTitle == null,
-                        onClick = { query = ""; searchOpen = false; focusManager.clearFocus(); vm.selectTab(tab) },
-                        label = { Text(stringResource(tab.titleRes)) },
-                    )
-                }
-            }
-        }
-        if (compact) {
-            // Phone: the title and actions on one line, the search box and tabs below.
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("OneTube", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                    topActions()
-                }
-                if (searchOpen) searchField(Modifier.fillMaxWidth())
-                tabRow()
-            }
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text("OneTube", style = MaterialTheme.typography.titleLarge)
-                Box(Modifier.weight(1f)) { tabRow() }
-                topActions()
-            }
-            if (searchOpen) searchField(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
-        }
-
-        if (searchFocused && suggestions.isNotEmpty()) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFF1B1B1F)),
-            ) {
-                suggestions.forEach { s ->
-                    Text(
-                        s,
-                        modifier = Modifier
+        if (!useRail && state.subTitle == null && !searchOpen) BrowseSections(tabs, state.tab, false, selectSection)
+        Row(Modifier.fillMaxSize()) {
+            if (useRail) BrowseSections(tabs, state.tab, true, selectSection)
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                if (searchOpen && searchFocused && suggestions.isNotEmpty()) {
+                    Column(
+                        Modifier
                             .fillMaxWidth()
-                            .clickable { query = s; vm.search(s); focusManager.clearFocus() }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
+                            .padding(horizontal = 16.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .heightIn(max = 192.dp).verticalScroll(rememberScrollState()),
+                    ) {
+                        suggestions.forEach { s ->
+                            Text(
+                                s,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { submitSearch(s) }
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (query.isBlank()) TextButton(onClick = { vm.clearSearchHistory() }) { Text(stringResource(Res.string.youtube_ui_clear_search_history)) }
+                    }
                 }
-                if (query.isBlank()) TextButton(onClick = { vm.clearSearchHistory() }) { Text(stringResource(Res.string.youtube_ui_clear_search_history)) }
-            }
-        }
 
-        var topic by remember(state.tab, state.subTitle, state.channel?.id) { mutableStateOf<Int?>(null) }
-        val selected = topic?.takeIf { it in state.rows.indices }
-        if (!searchFocused) DiscoveryHeader(state, selected) { topic = it }
+                var topic by remember(state.tab, state.subTitle, state.channel?.id) { mutableStateOf<String?>(null) }
+                val selected = topic?.takeIf { label -> state.rows.any { it.topicLabel == label } }
+                if (!searchFocused) DiscoveryHeader(state, selected) { topic = it }
 
-        Box(modifier = Modifier.fillMaxSize()) {
-            when {
-                (state.loading || !account.checked && !state.signedIn && (state.tab.needsSignIn || state.tab == YtTab.HOME)) && state.isEmpty ->
-                    CircularProgressIndicator(Modifier.align(Alignment.Center))
-                state.isEmpty -> Message(
-                    modifier = Modifier.align(Alignment.Center),
-                    text = when {
-                        state.error != null -> state.error!!
-                        state.subTitle == null && state.tab == YtTab.HOME && !state.signedIn ->
-                            stringResource(Res.string.youtube_empty_signed_out_home)
-                        state.subTitle == null && state.tab.needsSignIn && !state.signedIn -> stringResource(
-                            Res.string.youtube_sign_in_to_see,
-                            stringResource(state.tab.titleRes).lowercase(),
+                Box(modifier = Modifier.fillMaxSize()) {
+                    when {
+                        (state.loading || !account.checked && !state.signedIn && (state.tab.needsSignIn || state.tab == YtTab.HOME)) && state.isEmpty ->
+                            CircularProgressIndicator(Modifier.align(Alignment.Center))
+                        state.isEmpty -> Message(
+                            modifier = Modifier.align(Alignment.Center),
+                            text = when {
+                                state.error != null -> state.error!!
+                                state.subTitle == null && state.tab == YtTab.HOME && !state.signedIn ->
+                                    stringResource(Res.string.youtube_empty_signed_out_home)
+                                state.subTitle == null && state.tab.needsSignIn && !state.signedIn -> stringResource(
+                                    Res.string.youtube_sign_in_to_see,
+                                    stringResource(state.tab.titleRes).lowercase(),
+                                )
+                                else -> stringResource(Res.string.youtube_empty_nothing)
+                            },
+                            action = if (state.subTitle == null && (state.tab.needsSignIn || state.tab == YtTab.HOME) && !state.signedIn) stringResource(Res.string.youtube_sign_in) else null,
+                            onAction = { accounts.startSignIn() },
                         )
-                        else -> stringResource(Res.string.youtube_empty_nothing)
-                    },
-                    action = if (state.subTitle == null && (state.tab.needsSignIn || state.tab == YtTab.HOME) && !state.signedIn) stringResource(Res.string.youtube_sign_in) else null,
-                    onAction = { accounts.startSignIn() },
-                )
-                state.tab == YtTab.CHANNELS && state.subTitle == null && state.grid.isNotEmpty() ->
-                    ChannelsList(state, vm, split = !compact, onItem = { item, from -> play(item, from) })
-                state.grid.isNotEmpty() -> FeedGrid(
-                    state,
-                    previewsOn = previewsOn,
-                    resolvePreview = vm::previewStream,
-                    onItem = { play(it, state.grid) },
-                    onMore = vm::loadMore,
-                )
-                else -> androidx.compose.runtime.key(selected, state.subTitle, state.options) {
-                    FeedRows(
-                        state = state,
-                        selected = selected,
-                        previewsOn = previewsOn,
-                        resolvePreview = vm::previewStream,
-                        onItem = { item, row -> play(item, row) },
-                        onMoreRow = vm::loadMoreRow,
-                    )
+                        state.tab == YtTab.CHANNELS && state.subTitle == null && state.grid.isNotEmpty() ->
+                            ChannelsList(state, vm, split = !compact, onItem = { item, from -> play(item, from) })
+                        state.tab == YtTab.SHORTS && state.subTitle == null && state.grid.isNotEmpty() ->
+                            ShortsPager(state.grid, active && previewsOn, state.canLoadMore, vm::loadMore) { play(it, state.grid) }
+                        state.grid.isNotEmpty() -> FeedGrid(
+                            state,
+                            previewsOn = previewsOn,
+                            resolvePreview = vm::previewStream,
+                            onItem = { play(it, state.grid) },
+                            onMore = vm::loadMore,
+                        )
+                        else -> androidx.compose.runtime.key(selected, state.subTitle, state.options) {
+                            FeedRows(
+                                state = state,
+                                selected = selected,
+                                previewsOn = previewsOn,
+                                resolvePreview = vm::previewStream,
+                                onItem = { item, row -> play(item, row) },
+                                onMoreRow = vm::loadMoreRow,
+                            )
+                        }
+                    }
+                    error?.let {
+                        AlertDialog(
+                            onDismissRequest = vm::clearError,
+                            confirmButton = { TextButton(onClick = vm::clearError) { Text(stringResource(Res.string.action_ok)) } },
+                            text = { Text(it) },
+                        )
+                    }
                 }
-            }
-            error?.let {
-                AlertDialog(
-                    onDismissRequest = vm::clearError,
-                    confirmButton = { TextButton(onClick = vm::clearError) { Text(stringResource(Res.string.action_ok)) } },
-                    text = { Text(it) },
-                )
             }
         }
     }
@@ -326,7 +310,7 @@ private fun Message(modifier: Modifier, text: String, action: String?, onAction:
 
 @Composable
 private fun FeedRows(
-    selected: Int?,
+    selected: String?,
     state: YtUiState,
     previewsOn: Boolean,
     resolvePreview: suspend (YtItem) -> YtPlayable?,
@@ -334,7 +318,7 @@ private fun FeedRows(
     onMoreRow: (Int) -> Unit,
 ) {
     var soundOn by remember { mutableStateOf(false) }
-    val previewPlayer = rememberFeedPreviewPlayer()
+    val previewPlayer = if (previewsOn && LocalScreenActive.current) rememberFeedPreviewPlayer() else null
     val gridState = rememberLazyGridState()
     val screenActive = LocalScreenActive.current
     val activeKey by rememberActivePreviewKey(
@@ -345,12 +329,19 @@ private fun FeedRows(
     // One column on a phone, more on a tablet; each row's title spans the full width.
     LazyVerticalGrid(
         state = gridState,
-        columns = GridCells.Adaptive(minSize = 340.dp),
+        columns = GridCells.Adaptive(minSize = 300.dp),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         state.rows.forEachIndexed { rowIndex, row ->
-            if (selected != null && rowIndex != selected) return@forEachIndexed
+            if (selected != null && row.topicLabel != selected) return@forEachIndexed
+            if (row.items.isEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }, key = "more:$rowIndex") {
+                    LaunchedEffect(row.group) { onMoreRow(rowIndex) }
+                    Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                }
+                return@forEachIndexed
+            }
             if (row.title.isNotBlank() && selected == null) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "h:$rowIndex") {
                     Text(
@@ -411,7 +402,7 @@ private fun ChannelsList(state: YtUiState, vm: YouTubeViewModel, split: Boolean,
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                         .background(if (on) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
-                        .clickable { selected = i; if (split) vm.previewChannel(channel) else vm.open(channel) }
+                        .clickable { vm.open(channel) }
                         .padding(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -422,7 +413,7 @@ private fun ChannelsList(state: YtUiState, vm: YouTubeViewModel, split: Boolean,
                         modifier = Modifier.size(44.dp).clip(CircleShape),
                     )
                     Text(channel.title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp).weight(1f))
-                    if (split) TextButton(onClick = { vm.open(channel) }) { Text(stringResource(Res.string.youtube_ui_open)) }
+                    if (split) TextButton(onClick = { selected = i; vm.previewChannel(channel) }) { Text("Preview") }
                 }
             }
         }
@@ -462,7 +453,7 @@ private fun FeedGrid(
     onMore: () -> Unit,
 ) {
     var soundOn by remember { mutableStateOf(false) }
-    val previewPlayer = rememberFeedPreviewPlayer()
+    val previewPlayer = if (previewsOn && LocalScreenActive.current) rememberFeedPreviewPlayer() else null
     val gridState = rememberLazyGridState()
     val screenActive = LocalScreenActive.current
     val activeKey by rememberActivePreviewKey(
@@ -472,7 +463,7 @@ private fun FeedGrid(
     )
     LazyVerticalGrid(
         state = gridState,
-        columns = GridCells.Adaptive(minSize = 340.dp),
+        columns = GridCells.Adaptive(minSize = 300.dp),
         contentPadding = PaddingValues(12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

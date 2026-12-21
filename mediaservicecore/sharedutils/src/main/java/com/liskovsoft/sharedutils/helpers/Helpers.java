@@ -58,7 +58,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Type;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.net.URLDecoder;
+import com.liskovsoft.sharedutils.querystringparser.FormComponentDecoder;
 import java.net.URLEncoder;
 import java.text.DateFormat;
 import java.text.DecimalFormat;
@@ -1796,7 +1796,7 @@ public final class Helpers {
 
     public static String decode(String urlDecoded) {
         try {
-            urlDecoded = URLDecoder.decode(urlDecoded, "UTF-8");
+            urlDecoded = FormComponentDecoder.decode(urlDecoded);
         } catch (UnsupportedEncodingException e) {
             e.printStackTrace();
         }

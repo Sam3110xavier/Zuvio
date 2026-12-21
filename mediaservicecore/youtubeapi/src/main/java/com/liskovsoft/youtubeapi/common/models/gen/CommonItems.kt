@@ -324,6 +324,9 @@ internal data class TileMetadataRenderer(
     }
 }
 
+internal data class ChannelIcon(val channelThumbnailWithLinkRenderer: LinkedThumbnail?)
+internal data class LinkedThumbnail(val thumbnail: ThumbnailItem?)
+
 internal data class VideoItem(
     val thumbnail: ThumbnailItem?,
     val title: TextItem?,
@@ -341,7 +344,9 @@ internal data class VideoItem(
     val richThumbnail: RichThumbnailItem?,
     val thumbnailOverlays: List<ThumbnailOverlayItem?>?,
     val navigationEndpoint: NavigationEndpointItem?,
-    val lengthText: TextItem?
+    val lengthText: TextItem?,
+    val channelThumbnail: ThumbnailItem? = null,
+    val channelThumbnailSupportedRenderers: ChannelIcon? = null
 ) {
     data class BadgeItem(
         val liveBadge: LiveBadge?,

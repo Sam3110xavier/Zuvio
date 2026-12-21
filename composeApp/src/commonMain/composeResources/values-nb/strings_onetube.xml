@@ -1,7 +1,7 @@
 <resources>
-    <string name="compose_settings_page_youtube">OneTube</string>
+    <string name="compose_settings_page_youtube">YouTube</string>
     <string name="compose_settings_root_youtube_description">Autoavspilling, kvalitet, SponsorBlock, feeds og skjulte kanaler.</string>
-    <string name="youtube_settings_title">OneTube innstillinger</string>
+    <string name="youtube_settings_title">YouTube innstillinger</string>
     <string name="youtube_settings_signed_in_as">Pålogget som %1$s</string>
     <string name="youtube_settings_your_account">kontoen din</string>
     <string name="youtube_settings_switch_or_sign_out">Bytt eller logg av</string>
@@ -66,7 +66,7 @@
     <string name="youtube_settings_auto">Auto</string>
     <string name="youtube_settings_codec_auto">Auto</string>
     <string name="youtube_settings_codec_avc">H.264 (mest kompatibel)</string>
-    <string name="youtube_empty_signed_out_home">Hjem er valgt for deg. OneTube fyller den bare ut når du logger på. Prøv Live, Music eller Gaming ovenfor, eller logg på.</string>
+    <string name="youtube_empty_signed_out_home">Hjem er valgt for deg. YouTube fyller den bare ut når du logger på. Prøv Live, Music eller Gaming ovenfor, eller logg på.</string>
     <string name="youtube_empty_nothing">Ingenting her ennå.</string>
     <string name="youtube_sign_in">Logg på</string>
     <string name="live_tv_ui_sort_by">Sorter etter</string>
@@ -122,9 +122,9 @@
     <string name="youtube_ui_enter_this_code_on_the_youtube_page_we_opened_signing_in_lin">Skriv inn denne koden på YouTube-siden vi åpnet. Pålogging kobler kontoen</string>
     <string name="youtube_ui_mute">Stum</string>
     <string name="youtube_ui_unmute">Slå på lyden</string>
-    <string name="settings_section_youtube_description">Vis OneTube-fanen</string>
+    <string name="settings_section_youtube_description">Vis YouTube-fanen</string>
     <string name="youtube_continue_watching">Fortsett å se på YouTube</string>
     <string name="youtube_settings_continue_watching">Vis på Hjem</string>
-    <string name="youtube_settings_continue_watching_description">Legg til videoer du har startet i OneTube i en «Fortsett å se»-rad på Hjem.</string>
+    <string name="youtube_settings_continue_watching_description">Legg til videoer du har startet i YouTube i en «Fortsett å se»-rad på Hjem.</string>
     <string name="youtube_continue_unavailable">Denne videoen kan ikke gjenopptas akkurat nå.</string>
 </resources>

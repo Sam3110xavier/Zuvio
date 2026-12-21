@@ -1,7 +1,7 @@
 <resources>
-    <string name="compose_settings_page_youtube">OneTube</string>
+    <string name="compose_settings_page_youtube">YouTube</string>
     <string name="compose_settings_root_youtube_description">Redare automată, calitate, SponsorBlock, fluxuri și canale ascunse.</string>
-    <string name="youtube_settings_title">OneTube setări</string>
+    <string name="youtube_settings_title">YouTube setări</string>
     <string name="youtube_settings_signed_in_as">Conectat ca %1$s</string>
     <string name="youtube_settings_your_account">contul dvs</string>
     <string name="youtube_settings_switch_or_sign_out">Comutați sau deconectați-vă</string>
@@ -66,7 +66,7 @@
     <string name="youtube_settings_auto">Auto</string>
     <string name="youtube_settings_codec_auto">Auto</string>
     <string name="youtube_settings_codec_avc">H.264 (cel mai compatibil)</string>
-    <string name="youtube_empty_signed_out_home">Casa este aleasă pentru tine. OneTube îl completează numai după ce vă conectați. Încercați Live, Music sau Gaming de mai sus sau conectați-vă.</string>
+    <string name="youtube_empty_signed_out_home">Casa este aleasă pentru tine. YouTube îl completează numai după ce vă conectați. Încercați Live, Music sau Gaming de mai sus sau conectați-vă.</string>
     <string name="youtube_empty_nothing">Nimic aici încă.</string>
     <string name="youtube_sign_in">Conectare</string>
     <string name="live_tv_ui_sort_by">Filtrează după</string>
@@ -122,9 +122,9 @@
     <string name="youtube_ui_no_comments_to_show">Nu există comentarii de afișat.</string>
     <string name="youtube_ui_no_replies_to_show">Nu există răspunsuri de afișat.</string>
     <string name="youtube_ui_unlike_comment">Spre deosebire de comentariu</string>
-    <string name="settings_section_youtube_description">Afișează fila OneTube</string>
+    <string name="settings_section_youtube_description">Afișează fila YouTube</string>
     <string name="youtube_continue_watching">Continuă vizionarea pe YouTube</string>
     <string name="youtube_settings_continue_watching">Afișează pe Acasă</string>
-    <string name="youtube_settings_continue_watching_description">Adaugă videoclipurile începute în OneTube într-un rând „Continuă vizionarea” pe Acasă.</string>
+    <string name="youtube_settings_continue_watching_description">Adaugă videoclipurile începute în YouTube într-un rând „Continuă vizionarea” pe Acasă.</string>
     <string name="youtube_continue_unavailable">Acest videoclip nu poate fi reluat acum.</string>
 </resources>

@@ -46,6 +46,7 @@ data class YtItem(
     val title: String,
     val author: String?,
     val thumbnail: String?,
+    val avatar: String?,
     val details: String?,
     val badge: String?,
     val isLive: Boolean,
@@ -56,6 +57,12 @@ data class YtItem(
     val percentWatched: Int,
     internal val source: MediaItem
 )
+
+internal val YtItem.libraryPlaylistId: String?
+    get() = if (kind == YtKind.PLAYLIST) {
+        (source.playlistId?.takeIf { it.isNotBlank() } ?: channelId?.takeIf { it.startsWith("VL") })
+            ?.removePrefix("VL")
+    } else null
 
 data class YtRow(
     val title: String,
@@ -168,7 +175,7 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
     private val content: ContentService get() = service.contentService
 
     /** The page being shown: pages opened from it go on top, and Back takes them off. */
-    private class Page(val state: YtUiState, val group: MediaGroup?, val channelBlockOn: Boolean, val filtersOn: Boolean)
+    private class Page(var state: YtUiState, val group: MediaGroup?, val channelBlockOn: Boolean, val filtersOn: Boolean)
     private val backStack = ArrayDeque<Page>()
     private var currentGroup: MediaGroup? = null
     private var loadJob: Job? = null
@@ -268,17 +275,69 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
         if (item.kind == YtKind.CHANNEL) {
             val id = item.channelId
             beginPage(item.title, YtChannel(id, item.title, item.thumbnail,
-                item.source.backgroundImageUrl?.takeUnless { it == item.thumbnail }))
+                item.source.backgroundImageUrl?.takeUnless { it == item.thumbnail },
+                subscribed = true.takeIf { _state.value.subTitle == null && _state.value.tab in setOf(YtTab.CHANNELS, YtTab.SUBSCRIPTIONS) }))
             if (id != null || item.source.reloadPageKey == null) {
                 loadRows(item.title) { content.getChannelObserve(item.source) }
                 return
             }
         } else beginPage(item.title)
-        load(item.title) { grid(content.getGroupObserve(item.source).blockingFirst()) }
+        val playlistId = item.libraryPlaylistId
+        load(item.title) {
+            if (playlistId != null && item.source.reloadPageKey.isNullOrBlank()) {
+                grid(content.getPlaylist(playlistId))
+            } else {
+                grid(content.getGroupObserve(item.source).blockingFirst())
+            }
+        }
+    }
+
+    data class Creator(val id: String, val name: String, val avatar: String?)
+    private val videoCreators = android.util.LruCache<String, Creator>(160)
+    private val creatorRequests = kotlinx.coroutines.sync.Semaphore(3)
+
+    suspend fun creatorFor(item: YtItem): Creator? {
+        val id = item.channelId?.takeIf { it.isNotBlank() }
+        val image = item.avatar ?: id?.let { avatars[it] }
+        if (id != null && image != null) return Creator(id, item.author.orEmpty(), image)
+        val video = item.videoId ?: return null
+        videoCreators.get(video)?.let { return it }
+        creatorRequests.acquire()
+        try {
+            videoCreators.get(video)?.let { return it }
+            val creator = withContext(Dispatchers.IO) {
+                runCatching {
+                    val meta = service.mediaItemService.getMetadataObserve(video).blockingFirst()
+                    meta.channelId?.takeIf { it.isNotBlank() }?.let {
+                        Creator(it, meta.author ?: item.author.orEmpty(), meta.authorImageUrl)
+                    }
+                }.getOrNull()
+            } ?: return null
+            videoCreators.put(video, creator)
+            creator.avatar?.let { avatars[creator.id] = it }
+            return creator
+        } finally {
+            creatorRequests.release()
+        }
+    }
+
+    fun openCreator(item: YtItem) {
+        cancelActivation()
+        val cached = item.videoId?.let { videoCreators.get(it) }
+        val id = cached?.id ?: item.channelId
+        if (!id.isNullOrBlank()) {
+            openChannel(id, cached?.name ?: item.author.orEmpty())
+            return
+        }
+        activation = viewModelScope.launch {
+            val creator = creatorFor(item)
+            if (creator == null) _error.value = "Could not load this channel. Try again."
+            else openChannel(creator.id, creator.name)
+        }
     }
 
     fun openChannel(channelId: String, name: String) {
-        beginPage(name, YtChannel(channelId, name))
+        beginPage(name, YtChannel(channelId, name, image = avatars[channelId]))
         loadRows(name) { content.getChannelObserve(channelId) }
     }
 
@@ -291,34 +350,69 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
         }
     }
 
+    // Called on IO only when neither video metadata nor the subscription list already supplied the answer.
+    private fun subscriptionStatus(id: String, request: Job): Boolean? {
+        var group = content.subscribedChannelsObserve.blockingFirst()
+        val seen = mutableSetOf<String>()
+        while (true) {
+            request.ensureActive()
+            if (group.mediaItems.orEmpty().any { it.channelId == id }) return true
+            val next = group.nextPageKey?.takeIf { it.isNotBlank() } ?: return false
+            if (!seen.add(next)) return null
+            group = content.continueGroupObserve(group).blockingFirst()
+        }
+    }
+
     suspend fun channelDetails(channel: YtChannel, video: YtItem?) {
         val id = channel.id ?: video?.channelId ?: return
         if (channel.section != null) return
+        val signedIn = _state.value.signedIn
+        val knownStatus = channel.subscribed ?: true.takeIf { id in knownSubscriptions }
         val details = withContext(Dispatchers.IO) {
             val sorts = runCatching { content.getChannelSortingOptionsObserve(id).blockingFirst() }
                 .getOrNull().orEmpty().filterNotNull().filter { !it.title.isNullOrBlank() && it.nextPageKey != null }
             val meta = video?.videoId?.let { key ->
                 runCatching { service.mediaItemService.getMetadataObserve(key).blockingFirst() }.getOrNull()
             }?.takeIf { it.channelId == id }
+            val request = coroutineContext[Job]!!
+            val subscribed = meta?.isSubscribed ?: knownStatus ?: if (signedIn) {
+                runCatching { subscriptionStatus(id, request) }.getOrNull()
+            } else null
             channel.copy(id = id, image = meta?.authorImageUrl ?: channel.image, subscribers = meta?.subscriberCount,
-                subscribed = meta?.isSubscribed, sorts = sorts)
+                subscribed = subscribed, sorts = sorts)
         }
         details.image?.let { avatars[id] = it }
-        _state.update { if (it.channel === channel) it.copy(channel = details) else it }
+        _state.update { current ->
+            val shown = current.channel
+            when {
+                shown === channel -> current.copy(channel = details)
+                shown != null && shown.id == id && shown.section == channel.section ->
+                    current.copy(channel = details.copy(subscribed = shown.subscribed ?: details.subscribed))
+                else -> current
+            }
+        }
     }
 
     suspend fun toggleChannel(channel: YtChannel) {
         val id = channel.id ?: return
-        val subscribed = channel.subscribed ?: return
+        val subscribed = channel.subscribed == true
         val result = withContext(Dispatchers.IO) {
             runCatching {
                 val media = service.mediaItemService
                 (if (subscribed) media.unsubscribeObserve(id) else media.subscribeObserve(id)).ignoreElements().blockingAwait()
             }
         }
-        if (result.isSuccess) _state.update {
-            if (it.channel?.id == id) it.copy(channel = it.channel.copy(subscribed = !subscribed)) else it
-        } else _error.value = "Could not update subscription"
+        if (result.isFailure) {
+            _error.value = "Could not update subscription"
+            return
+        }
+        if (subscribed) knownSubscriptions.remove(id) else knownSubscriptions.add(id)
+        fun YtUiState.updated(): YtUiState {
+            val current = this.channel ?: return this
+            return if (current.id == id) copy(channel = current.copy(subscribed = !subscribed)) else this
+        }
+        _state.update { it.updated() }
+        backStack.forEach { it.state = it.state.updated() }
     }
 
     fun libraryPlaylist(id: String, title: String) {
@@ -350,6 +444,8 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
 
     fun accountChanged() {
         avatars.clear()
+        creatorsLoaded = false
+        knownSubscriptions.clear()
         pendingQueue.clear()
         queue = emptyList()
         nextJob?.cancel()
@@ -381,24 +477,51 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
 
     private val rowsLoading: MutableSet<MediaGroup> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
+    private data class Continuation(val group: MediaGroup, val items: List<YtItem>, val hasMore: Boolean)
+
+    private suspend fun nextVisiblePage(
+        start: MediaGroup,
+        existing: List<YtItem>,
+        stillVisible: () -> Boolean = { true },
+    ): Continuation {
+        var cursor = start
+        val visited = mutableSetOf<String>()
+        while (true) {
+            val key = cursor.nextPageKey
+            if (!stillVisible() || key.isNullOrBlank() || !visited.add(key)) return Continuation(cursor, emptyList(), false)
+            val next = withContext(Dispatchers.IO) {
+                runCatching { content.continueGroupObserve(cursor).blockingFirst() }.getOrNull()
+            } ?: return Continuation(cursor, emptyList(), false)
+            val items = toItems(next).newItems(existing)
+            val nextKey = next.nextPageKey
+            val hasMore = !nextKey.isNullOrBlank() && nextKey !in visited
+            if (items.isNotEmpty() || !hasMore) return Continuation(next, items, hasMore)
+            cursor = next
+        }
+    }
+
+    private suspend fun firstVisiblePage(group: MediaGroup): Continuation {
+        val items = toItems(group)
+        val hasMore = !group.nextPageKey.isNullOrBlank()
+        return if (items.isEmpty() && hasMore) nextVisiblePage(group, emptyList())
+            else Continuation(group, items, hasMore)
+    }
+
     /** Loads the next page of row [index], when you're getting near its end. */
     fun loadMoreRow(index: Int) {
         val row = _state.value.rows.getOrNull(index) ?: return
         val group = row.group ?: return
         if (!row.canLoadMore || !rowsLoading.add(group)) return
         viewModelScope.launch {
-            val next = withContext(Dispatchers.IO) {
-                runCatching { content.continueGroupObserve(group).blockingFirst() }.getOrNull()
-            }
-            val more = next?.let(::toItems).orEmpty().newItems(row.items)
+            val (next, more, hasMore) = nextVisiblePage(group, row.items) { _state.value.rows.any { it.group === group } }
             _state.update { s ->
                 s.copy(rows = s.rows.map { r ->
                     if (r.group === group) r.copy(
                         items = r.items + more,
-                        group = next ?: group,
-                        canLoadMore = next?.nextPageKey != null && more.isNotEmpty() && r.items.size + more.size < MAX_ROW_ITEMS
+                        group = next,
+                        canLoadMore = hasMore && r.items.size + more.size < MAX_ROW_ITEMS
                     ) else r
-                })
+                }.filter { it.items.isNotEmpty() || it.canLoadMore })
             }
             rowsLoading.remove(group)
             fetchDeArrow()
@@ -433,11 +556,12 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
             val group = withContext(Dispatchers.IO) {
                 runCatching { content.getGroupObserve(channel.source).blockingFirst() }.getOrNull()
             }
+            val page = group?.let { firstVisiblePage(it) }
             val result = ChannelPreview(
                 title = channel.title, cacheKey = key,
-                items = group?.let(::toItems).orEmpty(),
-                canLoadMore = group?.nextPageKey != null,
-                group = group
+                items = page?.items.orEmpty(),
+                canLoadMore = page?.hasMore == true,
+                group = page?.group
             )
             if (group != null) previews[key] = result
             _preview.value = result
@@ -451,15 +575,12 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
         if (cur.loading || !cur.canLoadMore) return
         _preview.value = cur.copy(loading = true)
         viewModelScope.launch {
-            val next = withContext(Dispatchers.IO) {
-                runCatching { content.continueGroupObserve(group).blockingFirst() }.getOrNull()
-            }
-            val more = next?.let(::toItems).orEmpty().newItems(cur.items)
+            val (next, more, hasMore) = nextVisiblePage(group, cur.items) { _preview.value.group === group }
             val merged = cur.copy(
                 items = cur.items + more,
                 loading = false,
-                canLoadMore = next?.nextPageKey != null && more.isNotEmpty() && cur.items.size + more.size < MAX_ROW_ITEMS,
-                group = next ?: group
+                canLoadMore = hasMore && cur.items.size + more.size < MAX_ROW_ITEMS,
+                group = next
             )
             if (_preview.value.group === group) {
                 previews[cur.cacheKey] = merged
@@ -475,17 +596,14 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
         if (s.loading || s.loadingMore || !s.canLoadMore) return
         _state.update { it.copy(loadingMore = true) }
         viewModelScope.launch {
-            val next = withContext(Dispatchers.IO) {
-                runCatching { content.continueGroupObserve(group).blockingFirst() }.getOrNull()
-            }
+            val (next, more, hasMore) = nextVisiblePage(group, s.grid) { currentGroup === group }
             if (currentGroup !== group || !_state.value.loadingMore) return@launch
-            val more = next?.let(::toItems).orEmpty().newItems(s.grid)
-            currentGroup = next ?: group
+            currentGroup = next
             _state.update {
                 it.copy(
                     grid = it.grid + more,
                     loadingMore = false,
-                    canLoadMore = next?.nextPageKey != null && more.isNotEmpty() && it.grid.size + more.size < MAX_GRID_ITEMS
+                    canLoadMore = hasMore && it.grid.size + more.size < MAX_GRID_ITEMS
                 )
             }
             fetchDeArrow()
@@ -498,7 +616,7 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
      * first retry also asks it to refresh that.
      */
     private fun toRows(groups: List<MediaGroup>?): List<YtRow> =
-        groups.orEmpty().map { YtRow(it.title.orEmpty(), toItems(it), it, it.nextPageKey != null) }.filter { it.items.isNotEmpty() }
+        groups.orEmpty().map { YtRow(it.title.orEmpty(), toItems(it), it, it.nextPageKey != null) }.filter { it.items.isNotEmpty() || it.canLoadMore }
 
     /**
      * Loads a page made of rows. YouTube sends it in batches of rows, and SmartTube keeps taking batches until
@@ -582,7 +700,7 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
     }
 
     private fun rows(groups: List<MediaGroup>?): Feed =
-        Feed.Rows(groups.orEmpty().map { YtRow(it.title.orEmpty(), toItems(it), it, it.nextPageKey != null) }.filter { it.items.isNotEmpty() })
+        Feed.Rows(groups.orEmpty().map { YtRow(it.title.orEmpty(), toItems(it), it, it.nextPageKey != null) }.filter { it.items.isNotEmpty() || it.canLoadMore })
 
     private fun grid(group: MediaGroup?): Feed = if (group == null) Feed.Nothing else Feed.Grid(group)
 
@@ -614,15 +732,15 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
                             feed.rows.firstOrNull()?.items?.firstOrNull { it.kind == YtKind.VIDEO }?.let { lookup(it) }
                         }
                         is Feed.Grid -> {
-                            currentGroup = feed.group
-                            val cards = toItems(feed.group)
-                            rememberCreators(cards)
+                            val page = firstVisiblePage(feed.group)
+                            currentGroup = page.group
+                            rememberCreators(page.items)
                             _state.update {
                                 it.copy(
                                     loading = false,
                                     rows = emptyList(),
-                                    grid = cards,
-                                    canLoadMore = feed.group.nextPageKey != null
+                                    grid = page.items,
+                                    canLoadMore = page.hasMore
                                 )
                             }
                         }
@@ -693,20 +811,44 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
     }
 
     private fun List<YtItem>.newItems(previous: List<YtItem>): List<YtItem> {
-        val seen = previous.mapNotNullTo(hashSetOf()) { it.videoId }
-        return filter { it.kind != YtKind.VIDEO || it.videoId == null || seen.add(it.videoId) }
+        fun identity(item: YtItem): Pair<YtKind, String>? {
+            val id = when (item.kind) {
+                YtKind.VIDEO -> item.videoId
+                YtKind.PLAYLIST -> item.libraryPlaylistId ?: item.source.reloadPageKey
+                YtKind.CHANNEL -> null
+            }
+            return id?.takeIf { it.isNotBlank() }?.let { item.kind to it }
+        }
+        val seen = previous.mapNotNullTo(hashSetOf(), ::identity)
+        return filter { identity(it)?.let(seen::add) != false }
+    }
+
+    private val knownSubscriptions = mutableSetOf<String>()
+    private var creatorsLoaded = false
+
+    // Some Home rows omit avatar URLs. Reuse one subscription page instead of fetching each video.
+    suspend fun warmCreatorImages() {
+        if (creatorsLoaded) return
+        val creators = withContext(Dispatchers.IO) {
+            runCatching { toItems(content.subscribedChannelsObserve.blockingFirst()) }.getOrNull()
+        } ?: return
+        rememberCreators(creators)
+        creators.mapNotNullTo(knownSubscriptions) { it.channelId }
+        creatorsLoaded = true
     }
 
     private fun rememberCreators(items: List<YtItem>) {
         for (item in items) {
-            if (item.kind == YtKind.CHANNEL && item.channelId != null && item.thumbnail != null) {
-                avatars[item.channelId] = item.thumbnail
-            }
+            val id = item.channelId ?: continue
+            val url = if (item.kind == YtKind.CHANNEL) item.thumbnail else item.avatar
+            if (!url.isNullOrBlank()) avatars[id] = url
         }
     }
 
     private fun toItems(g: MediaGroup): List<YtItem> =
-        g.mediaItems.orEmpty().filter(::allowed).mapNotNull(::toItem).newItems(emptyList())
+        g.mediaItems.orEmpty().filter(::allowed)
+            .mapNotNull { toItem(it, playlistCard = g.type == MediaGroup.TYPE_USER_PLAYLISTS) }
+            .newItems(emptyList())
 
     /** Whether your filters in Settings let [i] through. Channels and playlists always do. */
     private fun allowed(i: MediaItem): Boolean {
@@ -726,8 +868,11 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
         return true
     }
 
-    private fun toItem(i: MediaItem): YtItem? {
+    private fun toItem(i: MediaItem): YtItem? = toItem(i, playlistCard = false)
+
+    private fun toItem(i: MediaItem, playlistCard: Boolean): YtItem? {
         val kind = when {
+            playlistCard -> YtKind.PLAYLIST
             i.type == MediaItem.TYPE_CHANNEL -> YtKind.CHANNEL
             i.type == MediaItem.TYPE_PLAYLIST -> YtKind.PLAYLIST
             // A subscribed channel in the Channels list: no video, opened through its reload key.
@@ -739,8 +884,9 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
             kind = kind,
             videoId = i.videoId,
             title = i.title.orEmpty(),
-            author = i.author ?: i.secondTitle?.toString(),
+            author = i.author ?: i.secondTitle?.toString()?.substringBefore(" • "),
             thumbnail = i.cardImageUrl,
+            avatar = i.channelAvatarUrl?.let { if (it.startsWith("//")) "https:$it" else it }?.takeIf { it.startsWith("https://") },
             details = i.secondTitle?.toString()?.takeIf { it.isNotBlank() } ?: i.author,
             badge = i.badgeText,
             isLive = i.isLive,

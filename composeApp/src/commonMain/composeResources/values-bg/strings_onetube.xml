@@ -1,7 +1,7 @@
 <resources>
-    <string name="compose_settings_page_youtube">OneTube</string>
+    <string name="compose_settings_page_youtube">YouTube</string>
     <string name="compose_settings_root_youtube_description">Автоматично пускане, качество, SponsorBlock, емисии и скрити канали.</string>
-    <string name="youtube_settings_title">OneTube настройки</string>
+    <string name="youtube_settings_title">YouTube настройки</string>
     <string name="youtube_settings_signed_in_as">Влезли сте като %1$s</string>
     <string name="youtube_settings_your_account">вашия акаунт</string>
     <string name="youtube_settings_switch_or_sign_out">Превключете или излезте</string>
@@ -66,7 +66,7 @@
     <string name="youtube_settings_auto">Авто</string>
     <string name="youtube_settings_codec_auto">Авто</string>
     <string name="youtube_settings_codec_avc">H.264 (най-съвместим)</string>
-    <string name="youtube_empty_signed_out_home">Домът е избран за вас. OneTube го попълва само след като влезете. Опитайте на живо, музика или игри по-горе или влезте.</string>
+    <string name="youtube_empty_signed_out_home">Домът е избран за вас. YouTube го попълва само след като влезете. Опитайте на живо, музика или игри по-горе или влезте.</string>
     <string name="youtube_empty_nothing">Тук още няма нищо.</string>
     <string name="youtube_sign_in">влезте</string>
     <string name="live_tv_ui_sort_by">Сортирай по</string>
@@ -122,9 +122,9 @@
     <string name="youtube_ui_enter_this_code_on_the_youtube_page_we_opened_signing_in_lin">Въведете този код на страницата в YouTube, която отворихме. Влизането свързва акаунта</string>
     <string name="youtube_ui_mute">Без звук</string>
     <string name="youtube_ui_unmute">Включване на звука</string>
-    <string name="settings_section_youtube_description">Показване на раздела OneTube</string>
+    <string name="settings_section_youtube_description">Показване на раздела YouTube</string>
     <string name="youtube_continue_watching">Продължи гледането в YouTube</string>
     <string name="youtube_settings_continue_watching">Показвай в начало</string>
-    <string name="youtube_settings_continue_watching_description">Добавяй видеоклиповете, които си започнал в OneTube, в ред „Продължи гледането“ на началния екран.</string>
+    <string name="youtube_settings_continue_watching_description">Добавяй видеоклиповете, които си започнал в YouTube, в ред „Продължи гледането“ на началния екран.</string>
     <string name="youtube_continue_unavailable">Този видеоклип не може да бъде продължен сега.</string>
 </resources>

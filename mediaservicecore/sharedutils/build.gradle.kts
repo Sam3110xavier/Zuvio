@@ -22,9 +22,9 @@ dependencies {
 
     api("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:4.12.0")
-    implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
-    implementation("com.squareup.okhttp3:okhttp-brotli:4.12.0")
-    implementation("com.localebro:okhttpprofiler:1.0.8") {
+    debugImplementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
+    implementation("org.brotli:dec:0.1.2")
+    debugImplementation("com.localebro:okhttpprofiler:1.0.8") {
         exclude(group = "com.squareup.okhttp3", module = "okhttp")
     }
 

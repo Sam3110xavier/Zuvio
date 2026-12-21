@@ -1,7 +1,7 @@
 <resources>
-    <string name="compose_settings_page_youtube">OneTube</string>
+    <string name="compose_settings_page_youtube">YouTube</string>
     <string name="compose_settings_root_youtube_description">Αυτόματη αναπαραγωγή, ποιότητα, SponsorBlock, τροφοδοσίες και κρυφά κανάλια.</string>
-    <string name="youtube_settings_title">OneTube ρυθμίσεις</string>
+    <string name="youtube_settings_title">YouTube ρυθμίσεις</string>
     <string name="youtube_settings_signed_in_as">Συνδεθήκατε ως %1$s</string>
     <string name="youtube_settings_your_account">τον λογαριασμό σας</string>
     <string name="youtube_settings_switch_or_sign_out">Εναλλαγή ή αποσύνδεση</string>
@@ -66,7 +66,7 @@
     <string name="youtube_settings_auto">Αυτο</string>
     <string name="youtube_settings_codec_auto">Αυτο</string>
     <string name="youtube_settings_codec_avc">H.264 (το πιο συμβατό)</string>
-    <string name="youtube_empty_signed_out_home">Το σπίτι έχει επιλεγεί για εσάς. Το OneTube το γεμίζει μόνο αφού συνδεθείτε. Δοκιμάστε τα παραπάνω Live, Music ή Gaming ή συνδεθείτε.</string>
+    <string name="youtube_empty_signed_out_home">Το σπίτι έχει επιλεγεί για εσάς. Το YouTube το γεμίζει μόνο αφού συνδεθείτε. Δοκιμάστε τα παραπάνω Live, Music ή Gaming ή συνδεθείτε.</string>
     <string name="youtube_empty_nothing">Τίποτα εδώ ακόμα.</string>
     <string name="youtube_sign_in">Συνδεθείτε</string>
     <string name="live_tv_ui_sort_by">Ταξινόμηση κατά</string>
@@ -122,9 +122,9 @@
     <string name="youtube_ui_no_comments_to_show">Δεν υπάρχουν σχόλια για εμφάνιση.</string>
     <string name="youtube_ui_no_replies_to_show">Δεν υπάρχουν απαντήσεις για εμφάνιση.</string>
     <string name="youtube_ui_unlike_comment">Σε αντίθεση με το σχόλιο</string>
-    <string name="settings_section_youtube_description">Εμφάνιση καρτέλας OneTube</string>
+    <string name="settings_section_youtube_description">Εμφάνιση καρτέλας YouTube</string>
     <string name="youtube_continue_watching">Συνέχεια παρακολούθησης στο YouTube</string>
     <string name="youtube_settings_continue_watching">Εμφάνιση στην αρχική</string>
-    <string name="youtube_settings_continue_watching_description">Προσθέστε τα βίντεο που ξεκινήσατε στο OneTube σε μια σειρά «Συνέχεια παρακολούθησης» στην αρχική.</string>
+    <string name="youtube_settings_continue_watching_description">Προσθέστε τα βίντεο που ξεκινήσατε στο YouTube σε μια σειρά «Συνέχεια παρακολούθησης» στην αρχική.</string>
     <string name="youtube_continue_unavailable">Δεν είναι δυνατή η συνέχιση αυτού του βίντεο αυτή τη στιγμή.</string>
 </resources>

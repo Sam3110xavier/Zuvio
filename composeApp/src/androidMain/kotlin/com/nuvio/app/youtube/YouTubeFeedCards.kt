@@ -3,6 +3,11 @@ package com.nuvio.app.youtube
 import android.view.TextureView
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.pager.VerticalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,6 +58,7 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import nuvio.composeapp.generated.resources.*
@@ -87,7 +93,7 @@ internal fun rememberActivePreviewKey(
         } else {
             candidates().filter { it.visibleFraction >= 0.6f }.minByOrNull { it.fromTop }?.key
         }
-    }.distinctUntilChanged().collect { key ->
+    }.distinctUntilChanged().collectLatest { key ->
         value = null
         if (key != null) {
             delay(PREVIEW_DWELL_MS)
@@ -132,7 +138,7 @@ internal fun BigVideoCard(
     item: YtItem,
     active: Boolean,
     resolvePreview: suspend (YtItem) -> YtPlayable?,
-    previewPlayer: FeedPreviewPlayer,
+    previewPlayer: FeedPreviewPlayer?,
     soundOn: Boolean,
     onSoundChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
@@ -144,8 +150,15 @@ internal fun BigVideoCard(
     }
     val details = item.details.orEmpty()
     val vm = LocalDiscovery.current
-    val creator = item.channelId
-    val avatar = creator?.let { vm.avatars[it] }
+    var resolved by remember(item.videoId) { mutableStateOf<YouTubeViewModel.Creator?>(null) }
+    val avatar = item.avatar ?: resolved?.avatar ?: item.channelId?.let { vm.avatars[it] }
+    LaunchedEffect(item.videoId, avatar) {
+        if (item.kind == YtKind.VIDEO && avatar == null) {
+            delay(450)
+            resolved = vm.creatorFor(item)
+        }
+    }
+    val creatorLink = Modifier.clickable(enabled = item.kind == YtKind.VIDEO) { vm.openCreator(item) }
     val channelName = (item.author ?: details).substringBefore(" • ").trim()
     Column(modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Box(
@@ -158,7 +171,7 @@ internal fun BigVideoCard(
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
             )
-            if (active && item.kind == YtKind.VIDEO && !item.isLive) {
+            if (active && previewPlayer != null && item.kind == YtKind.VIDEO && !item.isLive) {
                 var playable by remember(item.videoId) { mutableStateOf<YtPlayable?>(null) }
                 LaunchedEffect(item.videoId) { playable = resolvePreview(item) }
                 playable?.let { PreviewVideo(it, previewPlayer, soundOn, onSoundChange, Modifier.fillMaxSize()) }
@@ -181,20 +194,21 @@ internal fun BigVideoCard(
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 18.dp, start = 4.dp, end = 4.dp)) {
-            Box(
+            if (item.kind == YtKind.VIDEO) Box(
                 Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF3A3A40))
-                    .clickable(enabled = creator != null) { creator?.let { vm.openChannel(it, channelName) } },
+                    .then(creatorLink),
                 contentAlignment = Alignment.Center,
             ) {
-                if (avatar != null) AsyncImage(avatar, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                else Text(channelName.take(1).uppercase().ifBlank { "?" }, style = MaterialTheme.typography.titleSmall, color = Color.White)
+                Text(channelName.take(1).uppercase().ifBlank { "?" }, style = MaterialTheme.typography.titleSmall, color = Color.White)
+                if (avatar != null) AsyncImage(avatar, channelName, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
-            Spacer(Modifier.size(12.dp))
+            if (item.kind == YtKind.VIDEO) Spacer(Modifier.size(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
                 if (details.isNotBlank()) {
                     Text(
                         details,
+                        modifier = creatorLink,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodySmall,
@@ -321,17 +335,19 @@ private fun PreviewVideo(
     soundOn: Boolean,
     onSoundChange: (Boolean) -> Unit,
     modifier: Modifier,
+    loop: Boolean = false,
 ) {
     var finished by remember(playable.videoId) { mutableStateOf(false) }
     LaunchedEffect(playable.videoId) {
         shared.play(playable)
+        if (loop) return@LaunchedEffect
         delay(PREVIEW_LENGTH_MS)
         finished = true
         shared.stop()
     }
     DisposableEffect(playable.videoId) { onDispose { shared.stop() } }
     // Sound is off, and its data is not fetched, until the speaker is tapped.
-    LaunchedEffect(soundOn) { shared.setSound(soundOn) }
+    LaunchedEffect(soundOn, playable.videoId) { shared.setSound(soundOn) }
     if (finished) return
     Box(modifier) {
         AndroidView(
@@ -353,6 +369,49 @@ private fun PreviewVideo(
                     tint = Color.White,
                     modifier = Modifier.size(20.dp),
                 )
+            }
+        }
+    }
+}
+
+/** Only the settled page owns the texture. Neighbouring pages display thumbnails. */
+@Composable
+internal fun ShortsPager(
+    clips: List<YtItem>,
+    enabled: Boolean,
+    canLoadMore: Boolean,
+    more: () -> Unit,
+    open: (YtItem) -> Unit,
+) {
+    val vm = LocalDiscovery.current
+    val pager = rememberPagerState(pageCount = { clips.size })
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val shared = if (enabled && lifecycle == Lifecycle.State.RESUMED) rememberFeedPreviewPlayer() else null
+    var sound by remember { mutableStateOf(false) }
+    LaunchedEffect(pager.settledPage, clips.size, canLoadMore) {
+        if (canLoadMore && pager.settledPage >= clips.size - 3) more()
+    }
+    VerticalPager(state = pager, modifier = Modifier.fillMaxSize()) { index ->
+        val clip = clips[index]
+        val playing = enabled && lifecycle == Lifecycle.State.RESUMED && pager.settledPage == index &&
+            !pager.isScrollInProgress
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(Modifier.aspectRatio(9f / 16f).clip(RoundedCornerShape(16.dp)).background(Color.Black)
+                .clickable { open(clip) }) {
+                AsyncImage(clip.thumbnail, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                if (playing && shared != null) {
+                    var stream by remember(clip.videoId) { mutableStateOf<YtPlayable?>(null) }
+                    LaunchedEffect(clip.videoId) { stream = vm.previewStream(clip) }
+                    stream?.let { PreviewVideo(it, shared, sound, { sound = it }, Modifier.fillMaxSize(), loop = true) }
+                }
+                Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0x99000000)).padding(8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(clip.title, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        clip.author?.let { Text(it, color = Color.White, style = MaterialTheme.typography.bodySmall, maxLines = 1) }
+                    }
+                    VideoMenu(clip)
+                }
             }
         }
     }

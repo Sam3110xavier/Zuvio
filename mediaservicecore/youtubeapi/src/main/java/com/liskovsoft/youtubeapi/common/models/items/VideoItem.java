@@ -25,7 +25,7 @@ public class VideoItem {
     private String mClickTrackingParams;
     @JsonPath("$.thumbnail.thumbnails[*]")
     private List<Thumbnail> mThumbnails;
-    @JsonPath("$.channelThumbnail.thumbnails[0]")
+    @JsonPath("$.channelThumbnail.thumbnails[0].url")
     private String mChannelThumbnail;
     @JsonPath("$.title")
     private TextItem mTitle;

@@ -1,7 +1,7 @@
 <resources>
-    <string name="compose_settings_page_youtube">OneTube</string>
+    <string name="compose_settings_page_youtube">YouTube</string>
     <string name="compose_settings_root_youtube_description">Automatikus lejátszás, minőség, SponsorBlock, feedek és rejtett csatornák.</string>
-    <string name="youtube_settings_title">OneTube beállítások</string>
+    <string name="youtube_settings_title">YouTube beállítások</string>
     <string name="youtube_settings_signed_in_as">%1$s néven jelentkezett be</string>
     <string name="youtube_settings_your_account">fiókját</string>
     <string name="youtube_settings_switch_or_sign_out">Váltson vagy jelentkezzen ki</string>
@@ -66,7 +66,7 @@
     <string name="youtube_settings_auto">Auto</string>
     <string name="youtube_settings_codec_auto">Auto</string>
     <string name="youtube_settings_codec_avc">H.264 (legkompatibilisebb)</string>
-    <string name="youtube_empty_signed_out_home">Az otthont Önnek választották ki. OneTube csak a bejelentkezés után tölti ki. Próbálja ki a fenti Élő, Zene vagy Gaming lehetőséget, vagy jelentkezzen be.</string>
+    <string name="youtube_empty_signed_out_home">Az otthont Önnek választották ki. YouTube csak a bejelentkezés után tölti ki. Próbálja ki a fenti Élő, Zene vagy Gaming lehetőséget, vagy jelentkezzen be.</string>
     <string name="youtube_empty_nothing">Itt még semmi.</string>
     <string name="youtube_sign_in">Jelentkezzen be</string>
     <string name="live_tv_ui_sort_by">Rendezés</string>
@@ -122,9 +122,9 @@
     <string name="youtube_ui_no_comments_to_show">Nincs megjeleníthető megjegyzés.</string>
     <string name="youtube_ui_no_replies_to_show">Nincsenek megjelenítendő válaszok.</string>
     <string name="youtube_ui_unlike_comment">A megjegyzéssel ellentétben</string>
-    <string name="settings_section_youtube_description">OneTube lap megjelenítése</string>
+    <string name="settings_section_youtube_description">YouTube lap megjelenítése</string>
     <string name="youtube_continue_watching">Folytatás a YouTube-on</string>
     <string name="youtube_settings_continue_watching">Megjelenítés a főoldalon</string>
-    <string name="youtube_settings_continue_watching_description">A OneTube-ban elkezdett videók megjelenítése egy „Folytatás” sorban a főoldalon.</string>
+    <string name="youtube_settings_continue_watching_description">A YouTube-ban elkezdett videók megjelenítése egy „Folytatás” sorban a főoldalon.</string>
     <string name="youtube_continue_unavailable">Ez a videó most nem folytatható.</string>
 </resources>
