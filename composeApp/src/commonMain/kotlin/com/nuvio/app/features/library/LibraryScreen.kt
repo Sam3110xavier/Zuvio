@@ -107,6 +107,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -261,6 +263,7 @@ fun LibraryScreen(
         .takeUnless { it == LibraryViewMode.Servers && !hasServers }
         ?: LibraryViewMode.Saved
     var showReleaseCalendar by rememberSaveable { mutableStateOf(false) }
+    var showSavedSourcePicker by rememberSaveable { mutableStateOf(false) }
     val releaseCalendarCacheState by LibraryReleaseCalendarCache.state.collectAsStateWithLifecycle()
     val releaseCalendarCacheKey = remember(uiState.items) {
         LibraryReleaseCalendarCache.cacheKeyFor(uiState.items)
@@ -646,8 +649,15 @@ fun LibraryScreen(
                         }
                         LibrarySourceSwitch(
                             selectedMode = sourceMode,
+                            savedLabel = librarySourceModeLabel(uiState.sourceMode),
                             showServers = hasServers,
-                            onModeSelected = LibraryDisplaySettingsRepository::setViewMode,
+                            onModeSelected = { mode ->
+                                if (mode == LibraryViewMode.Saved && sourceMode == LibraryViewMode.Saved) {
+                                    showSavedSourcePicker = true
+                                } else {
+                                    LibraryDisplaySettingsRepository.setViewMode(mode)
+                                }
+                            },
                             modifier = Modifier.padding(horizontal = 16.dp),
                         )
                         Spacer(modifier = Modifier.height(6.dp))
@@ -823,6 +833,16 @@ fun LibraryScreen(
                 }
             }
         }
+    }
+
+    if (showSavedSourcePicker && sourceMode == LibraryViewMode.Saved) {
+        val window = LocalWindowInfo.current.containerSize
+        LibrarySavedSourcePicker(
+            selectedSource = uiState.sourceMode,
+            isTablet = with(LocalDensity.current) { minOf(window.width, window.height).toDp() >= 600.dp },
+            onConnectClick = onConnectTrackingClick,
+            onDismiss = { showSavedSourcePicker = false },
+        )
     }
 
     if (showReleaseCalendar) {

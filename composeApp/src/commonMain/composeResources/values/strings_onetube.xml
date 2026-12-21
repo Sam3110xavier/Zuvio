@@ -129,4 +129,6 @@
     <string name="settings_section_youtube_description">Show YouTube when you long-press Home</string>
     <string name="onetube_more_sections">More sections</string>
     <string name="onetube_setup">Set up</string>
+    <string name="onetube_channel_preview">Preview</string>
+    <string name="onetube_channel_preview_failed">Couldn’t load this channel’s videos.</string>
 </resources>

@@ -54,8 +54,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -386,9 +388,11 @@ private fun FeedRows(
 @Composable
 private fun ChannelsList(state: YtUiState, vm: YouTubeViewModel, split: Boolean, onItem: (YtItem, List<YtItem>) -> Unit) {
     val preview by vm.preview.collectAsStateWithLifecycle()
-    var selected by remember { mutableStateOf(0) }
-    LaunchedEffect(state.grid.firstOrNull()?.title, split) {
-        if (split) state.grid.getOrNull(selected)?.let(vm::previewChannel)
+    var selectedKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val selectedChannel = state.grid.firstOrNull { it.channelPreviewKey == selectedKey } ?: state.grid.first()
+    val previewKey = selectedChannel.channelPreviewKey
+    LaunchedEffect(previewKey, split) {
+        if (split) vm.previewChannel(selectedChannel)
     }
     val listState = rememberLazyListState()
     LaunchedEffect(listState, state.canLoadMore, state.grid.size) {
@@ -397,8 +401,8 @@ private fun ChannelsList(state: YtUiState, vm: YouTubeViewModel, split: Boolean,
     }
     val channelList: @Composable (Modifier) -> Unit = { m ->
         LazyColumn(m, state = listState, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            itemsIndexed(state.grid) { i, channel ->
-                val on = split && selected == i
+            items(state.grid) { channel ->
+                val on = split && previewKey == channel.channelPreviewKey
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                         .background(if (on) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
@@ -406,14 +410,19 @@ private fun ChannelsList(state: YtUiState, vm: YouTubeViewModel, split: Boolean,
                         .padding(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    AsyncImage(
-                        model = channel.thumbnail,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(44.dp).clip(CircleShape),
-                    )
+                    Box(
+                        modifier = Modifier.size(44.dp).clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.secondaryContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(channel.title.take(1).uppercase(), color = MaterialTheme.colorScheme.onSecondaryContainer)
+                        val image = channel.thumbnail?.takeIf { it.isNotBlank() } ?: channel.avatar
+                        if (image != null) AsyncImage(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    }
                     Text(channel.title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp).weight(1f))
-                    if (split) TextButton(onClick = { selected = i; vm.previewChannel(channel) }) { Text("Preview") }
+                    if (split) TextButton(onClick = { selectedKey = channel.channelPreviewKey }) {
+                        Text(stringResource(Res.string.onetube_channel_preview))
+                    }
                 }
             }
         }
@@ -425,21 +434,36 @@ private fun ChannelsList(state: YtUiState, vm: YouTubeViewModel, split: Boolean,
     Row(Modifier.fillMaxSize()) {
         channelList(Modifier.width(300.dp).fillMaxHeight())
         Box(Modifier.weight(1f).fillMaxHeight()) {
-            val gridState = rememberLazyGridState()
-            LaunchedEffect(gridState, preview.canLoadMore, preview.title) {
-                snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
-                    .collect { last -> if (last >= preview.items.size - 6) vm.previewMore() }
+            when {
+                preview.cacheKey != previewKey || (preview.loading && preview.items.isEmpty()) ->
+                    CircularProgressIndicator(Modifier.align(Alignment.Center))
+                preview.failed -> Message(
+                    modifier = Modifier.align(Alignment.Center),
+                    text = stringResource(Res.string.onetube_channel_preview_failed),
+                    action = stringResource(Res.string.action_retry),
+                    onAction = { vm.previewChannel(selectedChannel) },
+                )
+                preview.items.isEmpty() -> Text(
+                    stringResource(Res.string.youtube_empty_nothing),
+                    modifier = Modifier.align(Alignment.Center),
+                )
+                else -> key(previewKey) {
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 220.dp),
+                        contentPadding = PaddingValues(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        items(preview.items) { item -> VideoCard(item, Modifier.fillMaxWidth()) { onItem(item, preview.items) } }
+                        if (preview.canLoadMore) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                LaunchedEffect(preview.items.size) { vm.previewMore() }
+                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                            }
+                        }
+                    }
+                }
             }
-            LazyVerticalGrid(
-                state = gridState,
-                columns = GridCells.Adaptive(minSize = 220.dp),
-                contentPadding = PaddingValues(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                items(preview.items) { item -> VideoCard(item, Modifier.fillMaxWidth()) { onItem(item, preview.items) } }
-            }
-            if (preview.loading && preview.items.isEmpty()) CircularProgressIndicator(Modifier.align(Alignment.Center))
         }
     }
 }

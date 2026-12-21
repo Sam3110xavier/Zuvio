@@ -58,6 +58,11 @@ data class YtItem(
     internal val source: MediaItem
 )
 
+internal val YtItem.channelPreviewKey: String
+    get() = channelId?.takeIf { it.isNotBlank() }
+        ?: source.reloadPageKey?.takeIf { it.isNotBlank() }
+        ?: title
+
 internal val YtItem.libraryPlaylistId: String?
     get() = if (kind == YtKind.PLAYLIST) {
         (source.playlistId?.takeIf { it.isNotBlank() } ?: channelId?.takeIf { it.startsWith("VL") })
@@ -530,10 +535,10 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
 
     /** The videos of the channel highlighted in the Channels list, shown beside it. */
     data class ChannelPreview(
-        val title: String = "",
         val cacheKey: String = "",
         val items: List<YtItem> = emptyList(),
         val loading: Boolean = false,
+        val failed: Boolean = false,
         val canLoadMore: Boolean = false,
         internal val group: MediaGroup? = null
     )
@@ -548,9 +553,9 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
     /** Shows [channel]'s videos beside the list. Waits a moment, so scrolling past channels doesn't ask for each one. */
     fun previewChannel(channel: YtItem) {
         previewJob?.cancel()
-        val key = channel.channelId ?: channel.source.reloadPageKey ?: channel.title
+        val key = channel.channelPreviewKey
         previews[key]?.let { _preview.value = it; return }
-        _preview.value = ChannelPreview(title = channel.title, loading = true)
+        _preview.value = ChannelPreview(cacheKey = key, loading = true)
         previewJob = viewModelScope.launch {
             delay(350)
             val group = withContext(Dispatchers.IO) {
@@ -558,7 +563,8 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
             }
             val page = group?.let { firstVisiblePage(it) }
             val result = ChannelPreview(
-                title = channel.title, cacheKey = key,
+                cacheKey = key,
+                failed = group == null,
                 items = page?.items.orEmpty(),
                 canLoadMore = page?.hasMore == true,
                 group = page?.group
@@ -780,7 +786,11 @@ class YouTubeViewModel (private val context: Context) : ViewModel() {
     private fun fetchDeArrow() {
         if (!YouTubeSettings.deArrowTitles(context) && !YouTubeSettings.deArrowThumbnails(context)) return
         val s = _state.value
-        val ids = (s.rows.flatMap { it.items } + s.grid).mapNotNull { it.videoId }.filter { deArrowAsked.add(it) }.take(60)
+        val ids = (s.rows.asSequence().flatMap { it.items.asSequence() } + s.grid.asSequence())
+            .mapNotNull { it.videoId }
+            .filter { deArrowAsked.add(it) }
+            .take(60)
+            .toList()
         if (ids.isEmpty()) return
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {
