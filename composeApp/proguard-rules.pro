@@ -71,3 +71,28 @@
 # Audio Sync speech recognition uses JNI to read configuration fields by name.
 -keep class com.k2fsa.sherpa.onnx.** { *; }
 -keep interface com.k2fsa.sherpa.onnx.** { *; }
+
+# Desktop-only name service classes referenced by dnsjava (used by the YouTube code); not on Android.
+-dontwarn sun.net.spi.nameservice.**
+
+# Keep MediaServiceCore's reflective wire models, adapters and persisted model names.
+# Its Android helpers, service contracts and directly constructed service implementations
+# are ordinary JVM code. Let R8 trace their actual callers.
+-keep class !com.liskovsoft.sharedutils.**,!com.liskovsoft.mediaserviceinterfaces.**,!com.liskovsoft.youtubeapi.service.*,com.liskovsoft.** { *; }
+-keep class com.eclipsesource.v8.** { *; }
+-keepattributes Signature, Exceptions, RuntimeVisibleParameterAnnotations, AnnotationDefault
+
+-dontwarn javax.annotation.**
+-dontwarn kotlin.Unit
+-dontwarn retrofit2.KotlinExtensions
+-dontwarn retrofit2.KotlinExtensions$*
+-keepclassmembers,allowshrinking,allowobfuscation interface * {
+    @retrofit2.http.* <methods>;
+}
+-if interface * { @retrofit2.http.* <methods>; }
+-keep,allowobfuscation interface <1>
+-keep,allowobfuscation,allowshrinking class retrofit2.Response
+-keep,allowobfuscation,allowshrinking interface retrofit2.Call
+-keep class retrofit2.** { *; }
+-keep class * extends com.google.gson.reflect.TypeToken
+-keep class com.google.gson.** { *; }

@@ -6,6 +6,7 @@ package com.nuvio.app.features.player
  * feed skip intro, and reach the chapter UI only while "Show Chapters" is on, on either engine.
  */
 internal suspend fun PlayerScreenRuntime.loadChaptersIfNeeded() {
+    if (isOneTube) return
     val controller = playerController ?: return
     val sourceUrl = activeSourceUrl
     if (!isControllerOnActivePlayback() || chaptersLoadedForSourceUrl == sourceUrl) return

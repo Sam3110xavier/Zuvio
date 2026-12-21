@@ -82,14 +82,13 @@ internal fun CatalogDestination(
         target = target,
         onBack = onBack,
         onPosterClick = navController::openPreview,
-        onPosterLongClick = { meta, watchingItem, nativeItem ->
+        onPosterLongClick = { meta: MetaPreview ->
             onPosterLongClick(
                 if (target is CatalogTarget.Library) {
                     PosterActionTarget(
                         preview = meta,
-                        libraryItem = nativeItem ?: meta.toLibraryItem(savedAtEpochMs = 0L),
+                        libraryItem = meta.toLibraryItem(savedAtEpochMs = 0L),
                         libraryListKey = target.sectionType,
-                        continueWatchingItem = watchingItem,
                     )
                 } else {
                     PosterActionTarget(preview = meta)

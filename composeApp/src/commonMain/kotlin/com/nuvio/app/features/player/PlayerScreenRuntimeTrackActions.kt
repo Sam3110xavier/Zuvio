@@ -182,6 +182,8 @@ internal fun PlayerScreenRuntime.refreshTracks() {
         hasScannedTextTracksOnce = true
     }
 
+    // OneTube uses the manifest’s original track and its own captions picker.
+    if (isOneTube) return
     if (selectedAudioIndex != previousAudioIndex && !isUserExplicitSubtitleSelection) {
         preferredSubtitleSelectionApplied = false
     }

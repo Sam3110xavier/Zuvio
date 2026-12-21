@@ -1,5 +1,6 @@
 package com.nuvio.app
 
+import com.nuvio.app.features.youtube.YouTubeHost
 import androidx.compose.runtime.collectAsState
 import com.nuvio.app.core.ui.NativeTabBridge
 import androidx.compose.foundation.layout.Box
@@ -256,8 +257,9 @@ internal fun mainFloatingNavigationItems(
 ): List<FloatingNavigationItem> = buildList {
     add(
         FloatingNavigationItem(
-            selected = highlightedTab == AppScreenTab.Home,
+            selected = highlightedTab.isHomeSection,
             onClick = { onTabSelected(AppScreenTab.Home) },
+            onLongClick = homeSectionsMenu(onTabSelected),
             icon = Icons.Filled.Home,
             label = stringResource(Res.string.compose_nav_home),
         ),
@@ -278,7 +280,7 @@ internal fun mainFloatingNavigationItems(
             label = stringResource(Res.string.compose_nav_library),
         ),
     )
-    if (showLiveTv) {
+    if (showLiveTv && !YouTubeHost.available) {
         add(
             FloatingNavigationItem(
                 selected = highlightedTab == AppScreenTab.LiveTv,
@@ -319,8 +321,9 @@ internal fun MainClassicNavigationBar(
 ) {
     NuvioClassicNavigationBar(modifier) {
         NavItem(
-            selected = highlightedTab == AppScreenTab.Home,
+            selected = highlightedTab.isHomeSection,
             onClick = { onTabSelected(AppScreenTab.Home) },
+            onLongClick = homeSectionsMenu(onTabSelected),
             icon = Icons.Filled.Home,
             contentDescription = stringResource(Res.string.compose_nav_home),
         )
@@ -336,7 +339,7 @@ internal fun MainClassicNavigationBar(
             icon = Res.drawable.sidebar_library,
             contentDescription = stringResource(Res.string.compose_nav_library),
         )
-        if (showLiveTv) {
+        if (showLiveTv && !YouTubeHost.available) {
             NavItem(
                 selected = highlightedTab == AppScreenTab.LiveTv,
                 onClick = { onTabSelected(AppScreenTab.LiveTv) },

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.youtube.YouTubeHost
 import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
@@ -92,6 +93,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
     }
 
     LaunchedEffect(parentMetaType, parentMetaId) {
+        if (isOneTube) return@LaunchedEffect
         playerMeta = MetaDetailsRepository.peek(parentMetaType, parentMetaId)
         playerMetaVideos = playerMeta?.videos.orEmpty()
         if (playerMetaVideos.isEmpty()) {
@@ -296,6 +298,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         useCustomSubtitles,
     ) {
         val controller = playerController ?: return@LaunchedEffect
+        if (isOneTube) return@LaunchedEffect
         val preferenceChanged = lastSubtitlePreferenceKey != null &&
             lastSubtitlePreferenceKey != subtitlePreferenceKey
         lastSubtitlePreferenceKey = subtitlePreferenceKey
@@ -342,6 +345,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         addonSubtitleFetchKey,
         networkCondition,
     ) {
+        if (isOneTube) return@LaunchedEffect
         if (activeSourceUrl.startsWith("file:") && externalSubtitles.isNotEmpty()) return@LaunchedEffect
         val fetchKey = addonSubtitleFetchKey ?: return@LaunchedEffect
         // For P2P streams, wait until the local engine URL is available before
@@ -399,6 +403,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         addonSubtitles,
         isLoadingAddonSubtitles,
     ) {
+        if (isOneTube) return@LaunchedEffect
         if (playerController == null || playbackSnapshot.isLoading) {
             return@LaunchedEffect
         }
@@ -491,7 +496,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
     }
 
     DisposableEffect(Unit) {
-        SmartDownloadsManager.onPlayerEntered(
+        if (!isOneTube) SmartDownloadsManager.onPlayerEntered(
             sourceUrl = activeSourceUrl,
             parentMetaId = playbackSession.parentMetaId,
             season = activeSeasonNumber,
@@ -500,7 +505,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         )
         PlayerStreamsRepository.pauseSearchForPlayback()
         onDispose {
-            SmartDownloadsManager.scheduleExitFlush()
+            if (!isOneTube) SmartDownloadsManager.scheduleExitFlush()
             args.launchId?.let { launchId ->
                 PlayerLaunchStore.update(launchId) { currentLaunch(it) }
                 // The player is gone: release the launch payload once the restore window has
@@ -617,6 +622,12 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
         snapshotSignals.isEnded,
         snapshotSignals.durationMs,
     ) {
+        if (isOneTube) {
+            if (playbackSnapshot.isEnded || !playbackSnapshot.isPlaying || playbackSnapshot.positionMs / 1000L % 5L == 0L) {
+                recordOneTubeProgress()
+            }
+            return@LaunchedEffect
+        }
         ServerPlayback.onPlaybackSnapshot(
             url = activeSourceUrl,
             positionMs = playbackSnapshot.positionMs,
@@ -688,6 +699,7 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         playbackStartedForParentalGuide = false
 
         // The guide is only shown when the setting is enabled, and it needs the network.
+        if (isOneTube) return@LaunchedEffect
         if (!playerSettingsUiState.showParentalGuide) return@LaunchedEffect
         if (networkCondition != NetworkCondition.Online) return@LaunchedEffect
 
@@ -725,6 +737,14 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         val season = activeSeasonNumber
         val episode = activeEpisodeNumber
         val vid = activeVideoId
+        if (isOneTube) {
+            if (vid != null) {
+                skipIntervals = withTimeoutOrNull(SKIP_INTERVAL_RESOLVE_TIMEOUT_MS) {
+                    YouTubeHost.sponsorSegments?.invoke(vid)
+                }.orEmpty()
+            }
+            return@LaunchedEffect
+        }
         val isMovie = (contentType ?: parentMetaType).equals("movie", ignoreCase = true)
 
         // The credits marker is resolved whether or not the skip buttons are on, because it also tells
@@ -824,14 +844,15 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
             }
         }
         val controller = playerController
+        val skipSponsors = isOneTube && YouTubeHost.sponsorAutoSkip?.invoke() == true
         val autoSkip = if (controller != null &&
             isControllerOnActivePlayback() &&
-            playerSettingsUiState.skipIntroEnabled && playbackSnapshot.isPlaying &&
+            (playerSettingsUiState.skipIntroEnabled || skipSponsors) && playbackSnapshot.isPlaying &&
             !isScrubbingTimeline && initialSeekApplied && !isPartyControlLocked
         ) {
             eligible.filter { (interval, _) ->
                 positionSec >= maxOf(interval.startTime, interval.skipButtonStartTime(offsetSeconds)) &&
-                    interval.shouldAutoSkip(playerSettingsUiState.autoSkipSegmentTypes) &&
+                    (if (isOneTube) skipSponsors else interval.shouldAutoSkip(playerSettingsUiState.autoSkipSegmentTypes)) &&
                     interval !in autoSkippedIntervals
             }.maxByOrNull { (_, action) -> action.targetMs }
         } else {

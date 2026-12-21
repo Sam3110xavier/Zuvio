@@ -429,7 +429,9 @@ private fun NowPlayingTile(
 private fun ActionTile(action: PlayerControlAction, onClick: () -> Unit) {
     Tile(onClick = onClick, modifier = Modifier.width(92.dp).height(76.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            if (action.painter != null) {
+            if (action.avatar != null) {
+                ChannelActionImage(action.avatar, action.description, NuvioTokens.Icon.md)
+            } else if (action.painter != null) {
                 Icon(action.painter, null, tint = Color.White, modifier = Modifier.size(NuvioTokens.Icon.md))
             } else if (action.icon != null) {
                 Icon(action.icon, null, tint = Color.White, modifier = Modifier.size(NuvioTokens.Icon.md))

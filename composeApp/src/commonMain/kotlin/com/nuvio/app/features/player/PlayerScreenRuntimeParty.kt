@@ -157,7 +157,7 @@ internal fun PlayerScreenRuntime.currentPartyMedia(): PartyMedia = PartyMedia(
     poster = poster,
     background = background,
     logo = logo,
-    source = PartySource(
+    source = if (isOneTube) null else PartySource(
         infoHash = activeTorrentInfoHash,
         fileIdx = activeTorrentFileIdx,
         filename = activeSourceFilename ?: activeTorrentFilename,
@@ -168,6 +168,7 @@ internal fun PlayerScreenRuntime.currentPartyMedia(): PartyMedia = PartyMedia(
 )
 
 internal fun PlayerScreenRuntime.currentPartyStream(): PartyStream? {
+    if (isOneTube) return null
     val stream = activeStream ?: return null
     if (!isShareableStreamUrl(activeSourceUrl) || activeSourceAudioUrl != null) return null
     // A media server stream that signs in through its headers would hand the server token to every member.
@@ -275,6 +276,7 @@ internal fun PlayerScreenRuntime.BindPartyEffects() {
 
     LaunchedEffect(partyId, partyState.party?.isHost, partyState.party?.media?.key, incomingSharedStream) {
         val party = partyState.party ?: return@LaunchedEffect
+        if (isOneTube) return@LaunchedEffect
         val stream = incomingSharedStream ?: return@LaunchedEffect
         if (!party.isHost && stream.mediaKey == party.media.key && stream.mediaKey == partyKey) {
             switchToSource(stream.toStreamItem(), saveForReuse = false)
@@ -286,7 +288,9 @@ internal fun PlayerScreenRuntime.BindPartyEffects() {
         val previous = partyPreviousKey
         partyPreviousKey = key
         val party = PartyRepository.state.value.party ?: return@LaunchedEffect
-        if (previous != null && previous != key && party.media.key == previous) {
+        if (isOneTube && party.isHost && party.media.key != key) {
+            PartyRepository.publishMedia(currentPartyMedia(), positionMs = activeInitialPositionMs)
+        } else if (previous != null && previous != key && party.media.key == previous) {
             PartyRepository.publishMedia(currentPartyMedia(), positionMs = 0L)
         }
     }

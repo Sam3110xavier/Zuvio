@@ -32,7 +32,7 @@ internal object LibraryStatusRules {
         fullyWatchedSeriesKeys: Set<String>,
     ): TrackingListStatus =
         changes(
-            items = listOf(item.copy(nativeStatus = null, status = null, statusUpdatedAt = 0L)),
+            items = listOf(item.copy(status = null, statusUpdatedAt = 0L)),
             progress = progress,
             watched = watched,
             fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
@@ -44,7 +44,6 @@ internal object LibraryStatusRules {
         watched: List<WatchedItem>,
         isSeriesFullyWatched: Boolean,
     ): LibraryStatusChange? {
-        if (item.nativeStatus == NativeLibraryStatus.ON_HOLD || item.nativeStatus == NativeLibraryStatus.DROPPED) return null
         val isMovie = item.type.equals("movie", ignoreCase = true)
         if (!isMovie && item.type.trim().lowercase() !in LibrarySeriesTypes) return null
 

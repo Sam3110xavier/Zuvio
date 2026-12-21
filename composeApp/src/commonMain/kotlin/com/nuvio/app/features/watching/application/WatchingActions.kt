@@ -4,10 +4,6 @@ import com.nuvio.app.core.media.isEpisodicType
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaVideo
-import com.nuvio.app.features.library.LibraryItem
-import com.nuvio.app.features.library.LibraryRepository
-import com.nuvio.app.features.library.toLibraryItem
-import com.nuvio.app.features.library.withMissingMetadata
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.watched.WatchedItem
 import com.nuvio.app.features.watched.WatchedRepository
@@ -30,17 +26,9 @@ import kotlinx.coroutines.launch
 object WatchingActions {
     private val actionScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    suspend fun togglePosterWatched(preview: MetaPreview, libraryItem: LibraryItem = preview.toLibraryItem(0L)) {
+    suspend fun togglePosterWatched(preview: MetaPreview) {
         if (!preview.type.isEpisodicType()) {
-            val item = preview.toWatchedItem(markedAtEpochMs = 0L)
-            val ids = movieIds(libraryItem) + item.id
-            val marked = ids.filter { WatchedRepository.isWatched(it, item.type) }
-            if (marked.isNotEmpty()) {
-                WatchedRepository.unmarkWatched(marked.map { item.copy(id = it) })
-            } else {
-                WatchedRepository.markWatched(item)
-                WatchProgressRepository.removeMovieProgress(ids, item.type)
-            }
+            WatchedRepository.toggleWatched(preview.toWatchedItem(markedAtEpochMs = 0L))
             return
         }
 
@@ -205,7 +193,8 @@ object WatchingActions {
             else marker.copy(releaseInfo = MetaDetailsRepository.peek(item.parentMetaType, item.parentMetaId)?.releaseInfo)
         }
         if (!item.parentMetaType.isEpisodicType()) {
-            val ids = movieIds(LibraryItem(watched.id, watched.type, watched.name, savedAtEpochMs = 0L))
+            val imdbId = MetaDetailsRepository.peek(watched.type, watched.id)?.imdbId
+            val ids = setOfNotNull(watched.id, imdbId?.takeIf { it.isNotBlank() })
             if (ids.none { WatchedRepository.isWatched(it, watched.type) }) WatchedRepository.markWatched(watched)
             WatchProgressRepository.removeMovieProgress(ids, watched.type)
             return
@@ -219,11 +208,6 @@ object WatchingActions {
             MetaDetailsRepository.fetch(type = item.parentMetaType, id = item.parentMetaId)
                 ?.let { meta -> reconcileSeriesWatchedState(meta) }
         }
-    }
-
-    private fun movieIds(item: LibraryItem): Set<String> {
-        val metadata = MetaDetailsRepository.peek(item.type, item.id)?.toLibraryItem(0L)
-        return LibraryRepository.movieIdentityIds(metadata?.let(item::withMissingMetadata) ?: item)
     }
 
     private fun toggleEpisodesWatched(
@@ -270,4 +254,3 @@ internal fun ContinueWatchingItem.toWatchedItem(markedAtEpochMs: Long = 0L): Wat
         videoId = videoId,
         markedAtEpochMs = markedAtEpochMs,
     )
-

@@ -121,6 +121,7 @@ data class DownloadItem(
     val errorMessage: String? = null,
     val createdAtEpochMs: Long,
     val updatedAtEpochMs: Long,
+    val replacesDownloadId: String? = null,
 ) {
     val contentId: String
         get() = parentMetaId.trim().ifBlank { id }

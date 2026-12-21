@@ -22,8 +22,6 @@ interface LibrarySyncAdapter {
         pageSize: Int,
     ): List<LibraryItem>
 
-    suspend fun pullCompatibilitySnapshot(profileId: Int): List<LibraryItem>? = null
-
     suspend fun getDeltaCursor(profileId: Int): Long
 
     suspend fun pullDelta(
@@ -32,7 +30,6 @@ interface LibrarySyncAdapter {
         limit: Int,
     ): List<LibraryDeltaEvent>
 
-    // Return only after persisted membership and native statuses are confirmed.
     suspend fun pushItems(
         profileId: Int,
         items: Collection<LibraryItem>,

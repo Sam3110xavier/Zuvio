@@ -109,7 +109,7 @@ internal val PlayerScreenRuntime.activePlaybackIdentity: String
         ?: activeSourceUrl
 
 internal val PlayerScreenRuntime.shouldTrackWatchProgress: Boolean
-    get() = !isLiveTvPlayback && !parentMetaType.equals("live", ignoreCase = true) &&
+    get() = !isOneTube && !isLiveTvPlayback && !parentMetaType.equals("live", ignoreCase = true) &&
         !playerSettingsUiState.privateViewingEnabled && !playbackSnapshot.discExtraPlaying
 
 internal val PlayerScreenRuntime.activePlaybackKey: PlaybackKey
@@ -709,10 +709,18 @@ internal fun PlayerScreenRuntime.notifySmartDownloadsProgress() {
     )
 }
 
+internal fun PlayerScreenRuntime.recordOneTubeProgress() {
+    if (playerSettingsUiState.privateViewingEnabled || profileId != com.nuvio.app.features.profiles.ProfileRepository.activeProfileId) return
+    val duration = playbackSnapshot.durationMs.coerceAtLeast(0L)
+    val position = if (playbackSnapshot.isEnded && duration > 0) duration else playbackSnapshot.positionMs
+    com.nuvio.app.features.youtube.YouTubeHost.recordProgress?.invoke(parentMetaId, position, duration)
+}
+
 internal fun PlayerScreenRuntime.flushWatchProgress(
     scrobbleAction: TrackingScrobbleAction = TrackingScrobbleAction.STOP,
     completionPercent: Float? = null,
 ) {
+    if (isOneTube) return recordOneTubeProgress()
     if (!shouldTrackWatchProgress) return
     notifySmartDownloadsProgress()
     when (scrobbleAction) {

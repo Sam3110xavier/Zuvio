@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
@@ -300,7 +301,7 @@ internal fun PlayerControlActions(
     }
     val playerSettings by PlayerSettingsRepository.uiState.collectAsState()
     val toolbarLayout = playerSettings.toolbarLayout
-    val primaryActions = toolbarLayout.visibleButtons.mapNotNull(availableActions::get)
+    val primaryActions = oneTubeActions() + toolbarLayout.visibleButtons.mapNotNull(availableActions::get)
     val overflowActions = toolbarLayout.overflowButtons.mapNotNull(availableActions::get)
     val hasOverflow = overflowActions.isNotEmpty()
     var expanded by remember(hasOverflow) { mutableStateOf(false) }
@@ -346,6 +347,7 @@ internal fun PlayerControlActions(
                                     painter = action.painter,
                                     iconSize = action.iconSize,
                                     tint = action.tint,
+                                    avatar = action.avatar,
                                 )
                                 action.popup?.invoke()
                             }
@@ -406,14 +408,23 @@ private fun PlayerAction(
     painter: Painter? = null,
     iconSize: Dp = 24.dp,
     tint: Color = Color.White,
+    avatar: String? = null,
 ) {
     IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
-        if (painter != null) {
+        if (avatar != null) {
+            ChannelActionImage(avatar, description, 30.dp)
+        } else if (painter != null) {
             Icon(painter, description, tint = tint, modifier = Modifier.size(iconSize))
         } else if (icon != null) {
             Icon(icon, description, tint = tint, modifier = Modifier.size(iconSize))
         }
     }
+}
+
+@Composable
+internal fun ChannelActionImage(url: String, label: String, size: Dp) {
+    coil3.compose.AsyncImage(model = url, contentDescription = label,
+        modifier = Modifier.size(size).clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
 }
 
 internal val PlayerGlassCapsule = RoundedCornerShape(percent = 50)
@@ -437,7 +448,7 @@ internal fun playerControlActions(
     onStreamInfoClick: () -> Unit,
     onSubmitIntroClick: (() -> Unit)?,
 ): List<PlayerControlAction> =
-    listOfNotNull(
+    oneTubeActions() + listOfNotNull(
         onNextEpisodeClick?.let {
             PlayerControlAction(
                 stringResource(Res.string.player_next_episode), it,
@@ -510,4 +521,5 @@ internal data class PlayerControlAction(
     val iconSize: Dp = 24.dp,
     val popup: (@Composable () -> Unit)? = null,
     val tint: Color = Color.White,
+    val avatar: String? = null,
 )
