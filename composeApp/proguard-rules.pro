@@ -75,10 +75,9 @@
 # Desktop-only name service classes referenced by dnsjava (used by the YouTube code); not on Android.
 -dontwarn sun.net.spi.nameservice.**
 
-# Keep MediaServiceCore's reflective wire models, adapters and persisted model names.
-# Its Android helpers, service contracts and directly constructed service implementations
-# are ordinary JVM code. Let R8 trace their actual callers.
--keep class !com.liskovsoft.sharedutils.**,!com.liskovsoft.mediaserviceinterfaces.**,!com.liskovsoft.youtubeapi.service.*,com.liskovsoft.** { *; }
+# Preserve OneTube service implementations and reflective models for release stability.
+-keep class com.liskovsoft.** { *; }
+-keep interface com.liskovsoft.** { *; }
 -keep class com.eclipsesource.v8.** { *; }
 -keepattributes Signature, Exceptions, RuntimeVisibleParameterAnnotations, AnnotationDefault
 
