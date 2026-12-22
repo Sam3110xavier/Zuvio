@@ -10,29 +10,30 @@ class DownloadsNotificationActionReceiver : BroadcastReceiver() {
         val downloadId = intent.getStringExtra(extraDownloadId)?.trim().orEmpty()
         if (downloadId.isBlank()) return
 
-        val scheduler = DownloadsPlatformDownloader.scheduler(context)
-        DownloadsLiveStatusPlatform.initialize(context.applicationContext)
+        val app = context.applicationContext
+        DownloadsStorage.initialize(app)
+        DownloadsSettingsStorage.initialize(app)
+        DownloadNetworkGuard.initialize(app)
+        DownloadsLiveStatusPlatform.initialize(app)
+        val scheduler = DownloadsPlatformDownloader.scheduler(app)
         val fileName = intent.getStringExtra(AndroidDownloadScheduler.FILE_NAME)
-        val transfer = fileName?.let(scheduler.store::get)?.takeIf { it.item.id == downloadId }
-        if (transfer != null) {
+        DownloadsRepository.ensureLoaded()
+        val current = DownloadsRepository.uiState.value.items.firstOrNull {
+            it.id == downloadId && (fileName == null || it.fileName == fileName)
+        }
+        if (current != null) {
             when (action) {
-                actionPause -> scheduler.pause(transfer.item.fileName)
-                actionResume -> if (transfer.item.status == DownloadStatus.Paused || transfer.item.status == DownloadStatus.Failed) {
-                    scheduler.enqueue(transfer.item)
-                    DownloadsRepository.reattachBackgroundDownload(downloadId)
-                }
+                actionPause -> DownloadsRepository.pauseDownload(downloadId)
+                actionResume -> DownloadsRepository.resumeDownload(downloadId)
             }
             return
         }
 
-        DownloadsStorage.initialize(context.applicationContext)
-        DownloadsPlatformDownloader.initialize(context.applicationContext)
-        DownloadsLiveStatusPlatform.initialize(context.applicationContext)
-        DownloadsRepository.ensureLoaded()
-
+        // Another profile owns this notification. Never launch it under this profile's settings.
+        val transfer = fileName?.let(scheduler.store::get)?.takeIf { it.item.id == downloadId } ?: return
         when (action) {
-            actionPause -> DownloadsRepository.pauseDownload(downloadId)
-            actionResume -> DownloadsRepository.resumeDownload(downloadId)
+            actionPause -> scheduler.pause(transfer.item.fileName)
+            actionResume -> scheduler.queueForProfile(transfer)
         }
     }
 

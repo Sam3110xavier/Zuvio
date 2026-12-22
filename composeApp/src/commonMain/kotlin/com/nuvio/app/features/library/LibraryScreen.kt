@@ -12,8 +12,7 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import com.nuvio.app.core.ui.background.isGlassUiActive
 import com.nuvio.app.core.ui.background.appGlassBackdrop
 import com.nuvio.app.core.ui.background.appBackgroundCover
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
+import com.nuvio.app.features.home.components.posterGridColumnCountForWidth
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -108,6 +107,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -123,7 +124,6 @@ import com.nuvio.app.core.i18n.localizedMonthName
 import com.nuvio.app.core.i18n.localizedShortMonthName
 import com.nuvio.app.core.ui.ScreenActivityEffect
 import com.nuvio.app.core.i18n.localizedByteUnit
-import com.nuvio.app.core.format.resolveReleaseInfoForDisplay
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
 import com.nuvio.app.core.ui.DisintegratingContainer
@@ -254,9 +254,7 @@ fun LibraryScreen(
     var downloadPendingDeletionIds by remember { mutableStateOf<List<String>?>(null) }
     var showActiveQueuedDialog by rememberSaveable { mutableStateOf(false) }
     val networkStatusUiState by NetworkStatusRepository.uiState.collectAsStateWithLifecycle()
-    val unknownReleaseLabel = stringResource(Res.string.generic_unknown)
     var observedOfflineState by remember { mutableStateOf(false) }
-    var hydratedReleaseInfo by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val serversUiState by remember {
         ServerRepository.ensureLoaded()
         ServerRepository.uiState
@@ -266,6 +264,7 @@ fun LibraryScreen(
         .takeUnless { it == LibraryViewMode.Servers && !hasServers }
         ?: LibraryViewMode.Saved
     var showReleaseCalendar by rememberSaveable { mutableStateOf(false) }
+    var showSavedSourcePicker by rememberSaveable { mutableStateOf(false) }
     val releaseCalendarCacheState by LibraryReleaseCalendarCache.state.collectAsStateWithLifecycle()
     val releaseCalendarCacheKey = remember(uiState.items) {
         LibraryReleaseCalendarCache.cacheKeyFor(uiState.items)
@@ -410,15 +409,6 @@ fun LibraryScreen(
             )
         }
     }
-    val releaseInfoFor = remember(hydratedReleaseInfo, unknownReleaseLabel) {
-        { item: LibraryItem ->
-            resolveReleaseInfoForDisplay(
-                stored = item.releaseInfo,
-                hydrated = hydratedReleaseInfo[item.libraryReleaseInfoKey()],
-                fallback = unknownReleaseLabel,
-            )
-        }
-    }
     val retryLibraryLoad: () -> Unit = {
         NetworkStatusRepository.requestRefresh(force = true)
         coroutineScope.launch {
@@ -461,48 +451,6 @@ fun LibraryScreen(
         }
     }
 
-    val currentModeItems = remember(sourceMode, uiState.items, currentModeSections) {
-        if (sourceMode == LibraryViewMode.Downloaded) {
-            currentModeSections.flatMap { it.items }.distinctBy(LibraryItem::libraryReleaseInfoKey)
-        } else {
-            uiState.items
-        }
-    }
-
-    LaunchedEffect(sourceMode, currentModeItems) {
-        if (!sourceMode.showsLibrarySections) return@LaunchedEffect
-        val missingItems = currentModeItems
-            .filter { item -> item.releaseInfo.isNullOrBlank() }
-            .distinctBy(LibraryItem::libraryReleaseInfoKey)
-        if (missingItems.isEmpty()) {
-            hydratedReleaseInfo = emptyMap()
-            return@LaunchedEffect
-        }
-
-        val resolved = mutableMapOf<String, String>()
-        missingItems.chunked(4).forEach { chunk ->
-            kotlinx.coroutines.coroutineScope {
-                chunk.map { item ->
-                    async {
-                        val releaseInfo = MetaDetailsRepository.peek(item.type, item.id)
-                            ?.releaseInfo
-                            ?.trim()
-                            ?.takeIf { it.isNotBlank() }
-                            ?: runCatching { MetaDetailsRepository.fetch(item.type, item.id) }
-                                .getOrNull()
-                                ?.releaseInfo
-                                ?.trim()
-                                ?.takeIf { it.isNotBlank() }
-                        releaseInfo?.let { item.libraryReleaseInfoKey() to it }
-                    }
-                }.awaitAll().filterNotNull().forEach { (key, releaseInfo) ->
-                    resolved[key] = releaseInfo
-                }
-            }
-            hydratedReleaseInfo = resolved.toMap()
-        }
-    }
-
     LaunchedEffect(sourceMode, serversUiState.revision, serverShelvesRequest) {
         if (sourceMode == LibraryViewMode.Servers) serverShelves = loadServerShelves()
     }
@@ -538,211 +486,185 @@ fun LibraryScreen(
         emptyList()
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        Box(modifier = Modifier.fillMaxWidth().appBackgroundCover(Color.Transparent)) {
-            androidx.compose.foundation.layout.Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(LocalVerticalBarPadding.current),
-            ) {
-                NuvioScreenHeader(
-                    title = when (sourceMode) {
-                        LibraryViewMode.Saved -> when (uiState.sourceMode) {
-                            LibrarySourceMode.LOCAL -> stringResource(Res.string.library_title)
-                            LibrarySourceMode.TRAKT -> "Trakt"
-                            LibrarySourceMode.SIMKL -> "Simkl"
-                            LibrarySourceMode.MDBLIST -> "MDBList"
-                            LibrarySourceMode.ANILIST -> "AniList"
-                            LibrarySourceMode.WETRAKR -> "WeTrakr"
-                            LibrarySourceMode.PUBLICMETADB -> "PublicMetaDB"
-                        }
-                        LibraryViewMode.Downloaded -> stringResource(Res.string.compose_settings_root_downloads_title)
-                        else -> stringResource(Res.string.library_title)
-                    },
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                ) {
-                    if (sourceMode.showsLibrarySections) {
-                        if (sourceMode == LibraryViewMode.Saved) {
-                            LibraryListManagementButton()
-                        }
-                        val targetLayout = if (displaySettings.layoutMode == LibraryLayoutMode.HORIZONTAL) {
-                            LibraryLayoutMode.VERTICAL
-                        } else {
-                            LibraryLayoutMode.HORIZONTAL
-                        }
-                        IconButton(
-                            onClick = {
-                                LibraryDisplaySettingsRepository.setLayoutMode(targetLayout)
-                            },
-                        ) {
-                            Crossfade(
-                                targetState = targetLayout,
-                                animationSpec = tween(durationMillis = 140),
-                                label = "libraryLayoutAction",
-                            ) { animatedTargetLayout ->
-                                Icon(
-                                    imageVector = if (animatedTargetLayout == LibraryLayoutMode.VERTICAL) {
-                                        Icons.Rounded.GridView
-                                    } else {
-                                        Icons.Rounded.ViewAgenda
-                                    },
-                                    contentDescription = if (animatedTargetLayout == LibraryLayoutMode.VERTICAL) {
-                                        stringResource(Res.string.library_layout_show_vertical)
-                                    } else {
-                                        stringResource(Res.string.library_layout_show_horizontal)
-                                    },
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                    if (sourceMode == LibraryViewMode.Downloaded) {
-                        OpenDownloadsFolderButton()
-                        if (downloadsUiState.activeItems.isNotEmpty()) {
-                            IconButton(
-                                onClick = { showActiveQueuedDialog = true },
-                                modifier = Modifier.size(40.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Schedule,
-                                    contentDescription = stringResource(Res.string.downloads_show_active_queued),
-                                    modifier = Modifier.size(22.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                    if (sourceMode == LibraryViewMode.Saved) {
-                        val openCalendarLabel = stringResource(Res.string.library_calendar_open)
-                        IconButton(
-                            onClick = { showReleaseCalendar = true },
-                            modifier = Modifier
-                                .size(40.dp)
-                                .semantics { contentDescription = openCalendarLabel },
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.CalendarMonth,
-                                contentDescription = null,
-                                modifier = Modifier.size(22.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    if (sourceMode == LibraryViewMode.Cloud) {
-                        val cloudSearchLabel = stringResource(Res.string.cloud_library_search_label)
-                        IconButton(
-                            onClick = {
-                                if (cloudSearchVisible) cloudSearchQuery = ""
-                                cloudSearchVisible = !cloudSearchVisible
-                            },
-                            modifier = Modifier
-                                .size(40.dp)
-                                .semantics { contentDescription = cloudSearchLabel },
-                        ) {
-                            Icon(
-                                imageVector = if (cloudSearchVisible) Icons.Rounded.Close else Icons.Rounded.Search,
-                                contentDescription = null,
-                                modifier = Modifier.size(22.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    if (onDownloadsClick != null) {
-                        LibraryDownloadsButton(onClick = onDownloadsClick)
-                    }
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val gridColumns = remember(maxWidth) { posterGridColumnCountForWidth(maxWidth) }
+
+        val effectivePosterLongClick: ((LibraryItem, LibrarySection) -> Unit)? = if (sourceMode == LibraryViewMode.Downloaded) {
+            { item, _ ->
+                val matchingDownloads = downloadsUiState.items.filter {
+                    it.contentId == item.id
                 }
-                var savedSourcePickerVisible by remember { mutableStateOf(false) }
-                LibrarySourceSwitch(
-                    selectedMode = sourceMode,
-                    savedLabel = librarySourceModeLabel(uiState.sourceMode),
-                    showServers = hasServers,
-                    onModeSelected = { mode ->
-                        if (mode == LibraryViewMode.Saved && sourceMode == LibraryViewMode.Saved) {
-                            savedSourcePickerVisible = true
-                        } else {
-                            LibraryDisplaySettingsRepository.setViewMode(mode)
-                        }
-                    },
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-                if (savedSourcePickerVisible) {
-                    val pickerWindowSize = LocalWindowInfo.current.containerSize
-                    val pickerShortSide = with(LocalDensity.current) {
-                        minOf(pickerWindowSize.width, pickerWindowSize.height).toDp()
-                    }
-                    LibrarySavedSourcePicker(
-                        selectedSource = uiState.sourceMode,
-                        isTablet = pickerShortSide >= 600.dp,
-                        onConnectClick = onConnectTrackingClick,
-                        onDismiss = { savedSourcePickerVisible = false },
-                    )
+                if (matchingDownloads.isNotEmpty()) {
+                    downloadPendingDeletionIds = matchingDownloads.map { it.id }
                 }
-                Spacer(modifier = Modifier.height(6.dp))
+            }
+        } else {
+            onPosterLongClick
+        }
+
+        val activeDownloadItemFor: ((LibraryItem) -> ActiveDownloadCard?)? =
+            if (sourceMode == LibraryViewMode.Downloaded) {
+                remember(downloadsUiState.items) {
+                    { item: LibraryItem -> activeDownloadShelfItem(item, downloadsUiState.items) }
+                }
+            } else {
+                null
+            }
+
+        val onActiveDownloadTogglePause: (ActiveDownloadCard) -> Unit = { activeItem ->
+            val movie = activeItem.movieDownload
+            if (movie != null) {
+                DownloadsRepository.togglePause(movie.id)
+            } else {
+                DownloadsRepository.toggleShowPause(activeItem.contentId)
             }
         }
 
-        BoxWithConstraints(modifier = Modifier.weight(1f)) {
-            val windowSize = LocalWindowInfo.current.containerSize
-            val density = LocalDensity.current
-            val windowShortSide = with(density) { minOf(windowSize.width, windowSize.height).toDp() }
-            val isLandscape = maxWidth > maxHeight
-            val gridColumns = remember(isLandscape, windowShortSide) {
-                libraryGridColumnCount(
-                    isLandscape = isLandscape,
-                    isTablet = windowShortSide >= 600.dp,
-                )
-            }
-
-            val effectivePosterClick: ((LibraryItem) -> Unit)? = if (sourceMode == LibraryViewMode.Downloaded) {
-                { item ->
-                    if (item.isSeries) {
-                        onPosterClick?.invoke(item)
-                    } else {
-                        onPosterClick?.invoke(item)
+        NuvioScreen(
+            modifier = Modifier.fillMaxSize(),
+            horizontalPadding = 0.dp,
+            listState = listState,
+        ) {
+            stickyHeader {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .nuvioHorizontalScrollBleed(LocalVerticalBarPadding.current),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(MaterialTheme.colorScheme.background)
+                            .nuvioConsumePointerEvents(),
+                    )
+                    androidx.compose.foundation.layout.Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(LocalVerticalBarPadding.current),
+                    ) {
+                        NuvioScreenHeader(
+                            title = when (sourceMode) {
+                                LibraryViewMode.Saved -> when (uiState.sourceMode) {
+                                    LibrarySourceMode.LOCAL -> stringResource(Res.string.library_title)
+                                    LibrarySourceMode.TRAKT -> stringResource(Res.string.library_trakt_title)
+                                    LibrarySourceMode.SIMKL -> stringResource(Res.string.library_simkl_title)
+                                    LibrarySourceMode.MDBLIST -> stringResource(Res.string.library_mdblist_title)
+                                    LibrarySourceMode.ANILIST -> stringResource(Res.string.library_anilist_title)
+                                    LibrarySourceMode.WETRAKR -> stringResource(Res.string.library_wetrakr_title)
+                                    LibrarySourceMode.PUBLICMETADB -> stringResource(Res.string.library_publicmetadb_title)
+                                }
+                                LibraryViewMode.Downloaded -> stringResource(Res.string.compose_settings_root_downloads_title)
+                                else -> stringResource(Res.string.library_title)
+                            },
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        ) {
+                            if (sourceMode.showsLibrarySections) {
+                                if (sourceMode == LibraryViewMode.Saved) {
+                                    LibraryListManagementButton()
+                                }
+                                val targetLayout = if (displaySettings.layoutMode == LibraryLayoutMode.HORIZONTAL) {
+                                    LibraryLayoutMode.VERTICAL
+                                } else {
+                                    LibraryLayoutMode.HORIZONTAL
+                                }
+                                IconButton(
+                                    onClick = {
+                                        LibraryDisplaySettingsRepository.setLayoutMode(targetLayout)
+                                    },
+                                ) {
+                                    Crossfade(
+                                        targetState = targetLayout,
+                                        animationSpec = tween(durationMillis = 140),
+                                        label = "libraryLayoutAction",
+                                    ) { animatedTargetLayout ->
+                                        Icon(
+                                            imageVector = if (animatedTargetLayout == LibraryLayoutMode.VERTICAL) {
+                                                Icons.Rounded.GridView
+                                            } else {
+                                                Icons.Rounded.ViewAgenda
+                                            },
+                                            contentDescription = if (animatedTargetLayout == LibraryLayoutMode.VERTICAL) {
+                                                stringResource(Res.string.library_layout_show_vertical)
+                                            } else {
+                                                stringResource(Res.string.library_layout_show_horizontal)
+                                            },
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                            if (sourceMode == LibraryViewMode.Downloaded) {
+                                OpenDownloadsFolderButton()
+                                if (downloadsUiState.activeItems.isNotEmpty()) {
+                                    IconButton(
+                                        onClick = { showActiveQueuedDialog = true },
+                                        modifier = Modifier.size(40.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Schedule,
+                                            contentDescription = stringResource(Res.string.downloads_show_active_queued),
+                                            modifier = Modifier.size(22.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                            if (sourceMode == LibraryViewMode.Saved) {
+                                val openCalendarLabel = stringResource(Res.string.library_calendar_open)
+                                IconButton(
+                                    onClick = { showReleaseCalendar = true },
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .semantics { contentDescription = openCalendarLabel },
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CalendarMonth,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(22.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            if (sourceMode == LibraryViewMode.Cloud) {
+                                val cloudSearchLabel = stringResource(Res.string.cloud_library_search_label)
+                                IconButton(
+                                    onClick = {
+                                        if (cloudSearchVisible) cloudSearchQuery = ""
+                                        cloudSearchVisible = !cloudSearchVisible
+                                    },
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .semantics { contentDescription = cloudSearchLabel },
+                                ) {
+                                    Icon(
+                                        imageVector = if (cloudSearchVisible) Icons.Rounded.Close else Icons.Rounded.Search,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(22.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            if (onDownloadsClick != null) {
+                                LibraryDownloadsButton(onClick = onDownloadsClick)
+                            }
+                        }
+                        LibrarySourceSwitch(
+                            selectedMode = sourceMode,
+                            savedLabel = librarySourceModeLabel(uiState.sourceMode),
+                            showServers = hasServers,
+                            onModeSelected = { mode ->
+                                if (mode == LibraryViewMode.Saved && sourceMode == LibraryViewMode.Saved) {
+                                    showSavedSourcePicker = true
+                                } else {
+                                    LibraryDisplaySettingsRepository.setViewMode(mode)
+                                }
+                            },
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
                     }
                 }
-            } else {
-                onPosterClick
             }
-
-            val effectivePosterLongClick: ((LibraryItem, LibrarySection) -> Unit)? = if (sourceMode == LibraryViewMode.Downloaded) {
-                { item, _ ->
-                    val matchingDownloads = downloadsUiState.items.filter {
-                        it.contentId == item.id
-                    }
-                    if (matchingDownloads.isNotEmpty()) {
-                        downloadPendingDeletionIds = matchingDownloads.map { it.id }
-                    }
-                }
-            } else {
-                onPosterLongClick
-            }
-
-            val activeDownloadItemFor: ((LibraryItem) -> ActiveDownloadCard?)? =
-                if (sourceMode == LibraryViewMode.Downloaded) {
-                    remember(downloadsUiState.items) {
-                        { item: LibraryItem -> activeDownloadShelfItem(item, downloadsUiState.items) }
-                    }
-                } else {
-                    null
-                }
-
-            val onActiveDownloadTogglePause: (ActiveDownloadCard) -> Unit = { activeItem ->
-                val movie = activeItem.movieDownload
-                if (movie != null) {
-                    DownloadsRepository.togglePause(movie.id)
-                } else {
-                    DownloadsRepository.toggleShowPause(activeItem.contentId)
-                }
-            }
-
-            NuvioScreen(
-                modifier = Modifier.fillMaxSize(),
-                horizontalPadding = 0.dp,
-                topPadding = 0.dp,
-                listState = listState,
-                autoHidesNativeTabBar = true,
-            ) {
 
             if (sourceMode == LibraryViewMode.Cloud) {
                 cloudLibraryContent(
@@ -866,44 +788,35 @@ fun LibraryScreen(
                     }
 
                     else -> {
-                        stickyHeader(
-                            key = "library-saved-controls:${sourceMode}:${uiState.sourceMode}:" +
+                        item(
+                            key = "library-saved-controls:${uiState.sourceMode}:" +
                                 "${displaySettings.layoutMode}:$effectiveSortOption",
                         ) {
-                            Box(modifier = Modifier.fillMaxWidth()) {
-                                Box(
-                                    modifier = Modifier
-                                        .matchParentSize()
-                                        .appBackgroundCover(MaterialTheme.colorScheme.background)
-                                        .nuvioConsumePointerEvents(),
-                                )
-                                LibrarySavedControls(
-                                    layoutMode = displaySettings.layoutMode,
-                                    sourceMode = uiState.sourceMode,
-                                    sortOption = effectiveSortOption,
-                                    verticalProjection = verticalProjection,
-                                    watchedFilter = libraryWatchedFilter,
-                                    onSectionSelected = LibraryDisplaySettingsRepository::setSelectedSection,
-                                    onTypeSelected = LibraryDisplaySettingsRepository::setSelectedType,
-                                    onGenreSelected = { genre -> libraryGenre = genre },
-                                    onYearSelected = { year -> libraryYear = year },
-                                    onWatchedFilterSelected = { filter -> libraryWatchedFilterName = filter.name },
-                                    onSortSelected = LibraryDisplaySettingsRepository::setSortOption,
-                                    modifier = libraryContentTransitionModifier()
-                                        .padding(horizontal = 16.dp)
-                                        .padding(top = 8.dp, bottom = 14.dp),
-                                )
-                            }
+                            LibrarySavedControls(
+                                layoutMode = displaySettings.layoutMode,
+                                sourceMode = uiState.sourceMode,
+                                sortOption = effectiveSortOption,
+                                verticalProjection = verticalProjection,
+                                watchedFilter = libraryWatchedFilter,
+                                onSectionSelected = LibraryDisplaySettingsRepository::setSelectedSection,
+                                horizontalStatusTabs = sourceMode == LibraryViewMode.Saved && !isRemoteSource,
+                                onTypeSelected = LibraryDisplaySettingsRepository::setSelectedType,
+                                onGenreSelected = { genre -> libraryGenre = genre },
+                                onYearSelected = { year -> libraryYear = year },
+                                onWatchedFilterSelected = { filter -> libraryWatchedFilterName = filter.name },
+                                onSortSelected = LibraryDisplaySettingsRepository::setSortOption,
+                                modifier = libraryContentTransitionModifier()
+                                    .padding(horizontal = 16.dp),
+                            )
                         }
                         when (displaySettings.layoutMode) {
                             LibraryLayoutMode.HORIZONTAL -> librarySections(
                                 displaySections = librarySectionsDisplay,
-                                releaseInfoFor = releaseInfoFor,
                                 watchedKeys = watchedUiState.watchedKeys,
                                 fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                                 sortOption = effectiveSortOption,
                                 posterPattern = effectivePosterPattern,
-                                onPosterClick = effectivePosterClick,
+                                onPosterClick = onPosterClick,
                                 onSectionViewAllClick = if (sourceMode == LibraryViewMode.Downloaded) null else onSectionViewAllClick,
                                 onPosterLongClick = effectivePosterLongClick,
                                 onDisintegrated = disintegration::onExited,
@@ -913,11 +826,10 @@ fun LibraryScreen(
                             LibraryLayoutMode.VERTICAL -> libraryVerticalContent(
                                 projection = verticalProjection,
                                 columns = gridColumns,
-                                releaseInfoFor = releaseInfoFor,
                                 watchedKeys = watchedUiState.watchedKeys,
                                 fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                                 posterPattern = effectivePosterPattern,
-                                onPosterClick = effectivePosterClick,
+                                onPosterClick = onPosterClick,
                                 onPosterLongClick = effectivePosterLongClick,
                                 activeDownloadItemFor = activeDownloadItemFor,
                                 onActiveDownloadTogglePause = onActiveDownloadTogglePause,
@@ -928,6 +840,15 @@ fun LibraryScreen(
             }
         }
     }
+
+    if (showSavedSourcePicker && sourceMode == LibraryViewMode.Saved) {
+        val window = LocalWindowInfo.current.containerSize
+        LibrarySavedSourcePicker(
+            selectedSource = uiState.sourceMode,
+            isTablet = with(LocalDensity.current) { minOf(window.width, window.height).toDp() >= 600.dp },
+            onConnectClick = onConnectTrackingClick,
+            onDismiss = { showSavedSourcePicker = false },
+        )
     }
 
     if (showReleaseCalendar) {
@@ -1384,7 +1305,7 @@ private fun CloudLibraryToolbar(
 }
 
 @Composable
-private fun LibraryChip(
+internal fun LibraryChip(
     label: String,
     selected: Boolean,
     loading: Boolean = false,
@@ -2255,7 +2176,6 @@ private fun LibraryCalendarGlyph(
 
 private fun LazyListScope.librarySections(
     displaySections: List<LibraryDisplaySection>,
-    releaseInfoFor: (LibraryItem) -> String,
     watchedKeys: Set<String>,
     fullyWatchedSeriesKeys: Set<String>,
     sortOption: LibrarySortOption,
@@ -2299,8 +2219,10 @@ private fun LazyListScope.librarySections(
                         onTogglePause = onActiveDownloadTogglePause?.let { callback -> { callback(activeDownload) } },
                     )
                 } else {
-                    val posterItem = remember(item, posterPattern, releaseInfoFor) {
-                        item.toPosterPreview(releaseInfoFor, posterPattern)
+                    val posterItem = remember(item, posterPattern) {
+                        item.toMetaPreview().let {
+                            if (posterPattern.isNotBlank()) it.withCustomPosterUrl(posterPattern) else it
+                        }
                     }
                     HomePosterCard(
                         item = posterItem,
@@ -2322,8 +2244,6 @@ private fun LazyListScope.librarySections(
         }
     }
 }
-
-private fun LibraryItem.libraryReleaseInfoKey(): String = "${type.lowercase()}:$id"
 
 @Composable
 private fun LibraryCalendarLoadingState() {
@@ -3691,13 +3611,6 @@ private fun libraryCalendarDatePlusDays(date: LibraryCalendarDate, days: Int): L
         }
     }
     return LibraryCalendarDate(year, month, day)
-}
-
-internal fun libraryGridColumnCount(isLandscape: Boolean, isTablet: Boolean): Int = when {
-    isTablet && isLandscape -> 7
-    isTablet -> 5
-    isLandscape -> 6
-    else -> 3
 }
 
 @Composable

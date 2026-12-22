@@ -1,6 +1,7 @@
 package com.nuvio.app.features.watchprogress
 
 import com.nuvio.app.core.memory.PlaybackActivity
+import com.nuvio.app.features.watched.watchedItemTypeAliases
 import com.nuvio.app.features.watching.sync.isNuvioSyncEligible
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
@@ -956,6 +957,7 @@ object WatchProgressRepository {
             parentMetaType = cached?.parentMetaType ?: contentType,
             videoId = videoId,
             title = cached?.title?.takeIf { it.isNotBlank() } ?: contentId,
+            titleReleaseInfo = cached?.titleReleaseInfo,
             logo = cached?.logo,
             poster = cached?.poster,
             background = cached?.background,
@@ -1290,13 +1292,15 @@ object WatchProgressRepository {
         contentId: String,
         seasonNumber: Int? = null,
         episodeNumber: Int? = null,
+        contentType: String? = null,
     ) {
         ensureLoaded()
         val normalizedContentId = contentId.trim()
         if (normalizedContentId.isBlank()) return
 
+        val types = contentType?.let(::watchedItemTypeAliases)
         val entriesToRemove = currentEntries().filter { entry ->
-            if (entry.parentMetaId != normalizedContentId) {
+            if (entry.parentMetaId != normalizedContentId || (types != null && entry.parentMetaType.trim().lowercase() !in types)) {
                 false
             } else if (seasonNumber != null && episodeNumber != null) {
                 entry.seasonNumber == seasonNumber && entry.episodeNumber == episodeNumber
@@ -1304,6 +1308,19 @@ object WatchProgressRepository {
                 true
             }
         }
+        removeProgressEntries(entriesToRemove)
+    }
+
+    internal fun removeMovieProgress(ids: Set<String>, type: String) {
+        ensureLoaded()
+        val types = watchedItemTypeAliases(type)
+        val matches = currentEntries().filter { entry ->
+            matchesMovieProgress(entry.parentMetaId, entry.parentMetaType, ids, types)
+        }
+        removeProgressEntries(matches)
+    }
+
+    private fun removeProgressEntries(entriesToRemove: List<WatchProgressEntry>) {
         if (entriesToRemove.isEmpty()) return
 
         activeProgressProvider()?.let { provider ->
@@ -1410,6 +1427,7 @@ object WatchProgressRepository {
             parentMetaType = session.parentMetaType,
             videoId = session.videoId,
             title = session.title,
+            titleReleaseInfo = session.titleReleaseInfo,
             logo = session.logo,
             poster = session.poster,
             background = session.background,
@@ -1732,6 +1750,7 @@ object WatchProgressRepository {
                 .filterValues { localEntry ->
                     localEntry.resolvedProgressKey() in targetKeys || entries.any { target ->
                         localEntry.parentMetaId == target.parentMetaId &&
+                            localEntry.parentMetaType.trim().lowercase() in watchedItemTypeAliases(target.parentMetaType) &&
                             localEntry.seasonNumber == target.seasonNumber &&
                             localEntry.episodeNumber == target.episodeNumber
                     }
@@ -1956,3 +1975,7 @@ private fun WatchProgressEntry.isLiveTvEntry(): Boolean =
         providerName?.equals("Live TV", ignoreCase = true) == true ||
         providerAddonId?.equals("live-tv", ignoreCase = true) == true
 
+
+
+internal fun matchesMovieProgress(parentId: String, parentType: String, ids: Set<String>, types: Set<String>): Boolean =
+    parentId.trim() in ids && parentType.trim().lowercase() in types

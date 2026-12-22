@@ -62,8 +62,9 @@ class ContinueWatchingMarkWatchedTest {
 
     @Test
     fun episodeBecomesWatchedItemForThatEpisode() {
-        val watched = item().toWatchedItem(markedAtEpochMs = 5L)
+        val watched = item(released = "2025-05-01").copy(titleReleaseInfo = "2017").toWatchedItem(markedAtEpochMs = 5L)
 
+        assertEquals("2017", watched.releaseInfo)
         assertEquals("tt1", watched.id)
         assertEquals("series", watched.type)
         assertEquals("Pilot", watched.name)

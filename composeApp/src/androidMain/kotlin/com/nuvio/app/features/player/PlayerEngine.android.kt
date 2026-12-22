@@ -195,6 +195,7 @@ actual fun PlatformPlayerSurface(
             castBridge.bind(
                 source = PlayerCastSource(
                     url = sourceUrl,
+                    userAgent = sourceHeaders.entries.firstOrNull { it.key.equals("User-Agent", true) }?.value,
                     audioUrl = sourceAudioUrl,
                     responseHeaders = sanitizePlaybackResponseHeaders(sourceResponseHeaders),
                     streamType = streamType,
@@ -504,7 +505,9 @@ private fun ExoPlayerSurface(
             context = context,
             defaultRequestHeaders = sanitizedSourceHeaders,
             defaultResponseHeaders = sanitizedSourceResponseHeaders,
-            useYoutubeChunkedPlayback = useYoutubeChunkedPlayback,
+            // Only the network layer needs bounded requests. Keep Cast and the DASH player enabled.
+            useYoutubeChunkedPlayback = useYoutubeChunkedPlayback ||
+                (loopbackSource && sourceUrl.substringBefore('?').contains("/yt/")),
             useLongReadTimeout = loopbackSource,
             externalSubtitles = externalSubtitles,
         ).let { factory ->
@@ -601,6 +604,7 @@ private fun ExoPlayerSurface(
         }
     }
 
+    val oneTubeManifest = isLoopbackPlaybackSource(sourceUrl) && sourceUrl.substringBefore('?').contains("/yt/")
     val exoPlayer = remember(
         sourceUrl,
         sourceAudioUrl,
@@ -661,7 +665,10 @@ private fun ExoPlayerSurface(
                     ?.firstOrNull { it.type == C.TRACK_TYPE_TEXT && it.isSelected }
                     ?.getTrackFormat(0)
                 if (sidecarControllerRef?.isSidecarActive() == true) emptyList()
-                else subtitlePresenter.present(cues, format?.sampleMimeType != MimeTypes.TEXT_SSA && format?.codecs != MimeTypes.TEXT_SSA)
+                else subtitlePresenter.present(
+                    if (oneTubeManifest) cues.map(PlayerSubtitleUtils::centerCue) else cues,
+                    format?.sampleMimeType != MimeTypes.TEXT_SSA && format?.codecs != MimeTypes.TEXT_SSA,
+                )
             },
             videoBoundsFractionProvider = {
                 playerViewRef?.videoBoundsFraction(latestVideoAspectRatio.value)
@@ -1071,6 +1078,14 @@ private fun ExoPlayerSurface(
         animeRebuildGeneration += 1
     }
 
+    DisposableEffect(exoPlayer) {
+        com.nuvio.app.youtube.YouTubePlayerHandle.player = exoPlayer
+        onDispose {
+            if (com.nuvio.app.youtube.YouTubePlayerHandle.player === exoPlayer) {
+                com.nuvio.app.youtube.YouTubePlayerHandle.player = null
+            }
+        }
+    }
     DisposableEffect(exoPlayer) {
         PlayerPictureInPictureManager.registerPausePlaybackCallback {
             exoPlayer.pause()

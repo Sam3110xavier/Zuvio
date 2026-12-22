@@ -1,5 +1,7 @@
 package com.nuvio.app
 
+import com.nuvio.app.features.youtube.YouTubePlayRequest
+import com.nuvio.app.features.youtube.YouTubeHost
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import com.nuvio.app.core.ui.background.OpaqueAppSurfaces
 import androidx.compose.animation.AnimatedVisibility
@@ -12,6 +14,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -159,6 +162,7 @@ internal data class AppTabActions(
     val onOpenDownload: ((DownloadItem) -> Unit)? = null,
     val onContinueWatchingClick: ((ContinueWatchingItem) -> Unit)? = null,
     val onContinueWatchingLongPress: ((ContinueWatchingItem) -> Unit)? = null,
+    val onYouTubePlay: (YouTubePlayRequest) -> Unit = {},
     val onLiveTvChannelClick: (LiveTvChannel) -> Unit = {},
     val onLiveTvVodClick: (LiveTvVodPlayback) -> Unit = {},
     val onSwitchProfile: (() -> Unit)? = null,
@@ -250,6 +254,10 @@ internal fun AppTabHost(
                 )
             }
 
+            AppScreenTab.YouTube -> {
+                YouTubeHost.screen?.invoke(Modifier.fillMaxSize(), actions.onYouTubePlay)
+            }
+
             AppScreenTab.LiveTv -> {
                 LiveTvScreen(
                     scrollToTopRequests = requests.liveTvScrollToTopRequests,
@@ -323,14 +331,15 @@ internal fun TabletFloatingTopBar(
             ) {
                 TabletTopPillItem(
                     label = stringResource(Res.string.compose_nav_home),
-                    selected = selectedTab == AppScreenTab.Home,
+                    selected = selectedTab.isHomeSection,
                     onClick = { onTabSelected(AppScreenTab.Home) },
+                    onLongClick = homeSectionsMenu(onTabSelected),
                     icon = {
                         Icon(
                             imageVector = Icons.Filled.Home,
                             contentDescription = stringResource(Res.string.compose_nav_home),
                             modifier = Modifier.size(NuvioTokens.Space.s18),
-                            tint = if (selectedTab == AppScreenTab.Home) {
+                            tint = if (selectedTab.isHomeSection) {
                                 tokens.colors.textPrimary
                             } else {
                                 tokens.colors.textMuted
@@ -372,7 +381,7 @@ internal fun TabletFloatingTopBar(
                         )
                     },
                 )
-                if (showLiveTv) {
+                if (showLiveTv && !YouTubeHost.available) {
                     TabletTopPillItem(
                         label = stringResource(Res.string.compose_nav_live_tv),
                         selected = selectedTab == AppScreenTab.LiveTv,
@@ -435,6 +444,7 @@ private fun TabletTopPillItem(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     icon: @Composable () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
@@ -442,7 +452,8 @@ private fun TabletTopPillItem(
         color = if (selected) tokens.colors.overlaySelected else tokens.colors.surface,
         shape = tokens.shapes.chip,
         tonalElevation = if (selected) tokens.elevation.raised else tokens.elevation.flat,
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = if (onLongClick == null) Modifier.clickable(onClick = onClick)
+            else Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = tokens.components.chipHorizontalPadding, vertical = NuvioTokens.Space.s10),

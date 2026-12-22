@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -1109,7 +1111,8 @@ private fun ProgressControls(
                     ),
             )
             val bottomButtons = PlayerSettingsRepository.uiState.collectAsState().value.legacyBottomButtons
-            if (bottomButtons.visibleButtons.isNotEmpty()) {
+            val extraActions = oneTubeActions()
+            if (bottomButtons.visibleButtons.isNotEmpty() || extraActions.isNotEmpty()) {
                 Surface(
                     color = Color.Transparent,
                     shape = RoundedCornerShape(24.dp),
@@ -1120,10 +1123,14 @@ private fun ProgressControls(
                     ),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                            .then(if (extraActions.isEmpty()) Modifier else Modifier.horizontalScroll(rememberScrollState())),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        extraActions.forEach { action ->
+                            PlayerActionPillButton(action.description.take(24), action.onClick, icon = action.icon, avatar = action.avatar, tint = action.tint)
+                        }
                         bottomButtons.visibleButtons.forEach { button ->
                             key(button) {
                                 when (button) {
@@ -1621,6 +1628,8 @@ private fun PlayerActionPillButton(
     onClick: () -> Unit,
     icon: ImageVector? = null,
     painter: Painter? = null,
+    avatar: String? = null,
+    tint: Color = Color.White,
     onLongClick: (() -> Unit)? = null,
 ) {
     Row(
@@ -1638,17 +1647,18 @@ private fun PlayerActionPillButton(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         when {
+            avatar != null -> ChannelActionImage(avatar, label, 26.dp)
             painter != null -> Icon(
                 painter = painter,
                 contentDescription = label,
-                tint = Color.White,
+                tint = tint,
                 modifier = Modifier.size(18.dp),
             )
 
             icon != null -> Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = Color.White,
+                tint = tint,
                 modifier = Modifier.size(18.dp),
             )
         }

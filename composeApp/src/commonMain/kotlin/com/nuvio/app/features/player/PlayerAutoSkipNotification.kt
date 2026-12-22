@@ -8,6 +8,10 @@ import org.jetbrains.compose.resources.getString
 internal const val AUTO_SKIP_NOTIFICATION_DURATION_MS = 1_400L
 
 internal suspend fun SkipInterval.autoSkipNotificationMessage(seekPositionMs: Long): String? {
+    if (provider == "sponsorblock") {
+        if (com.nuvio.app.features.youtube.YouTubeHost.sponsorNotice?.invoke() != true) return null
+        return "SponsorBlock · ${type.substringAfter(':')} → ${formatPlaybackTime(seekPositionMs)}"
+    }
     val resource = when (AutoSkipSegmentType.fromSkipIntervalType(type)) {
         AutoSkipSegmentType.INTRO -> Res.string.player_auto_skip_intro_notification
         AutoSkipSegmentType.RECAP -> Res.string.player_auto_skip_recap_notification
