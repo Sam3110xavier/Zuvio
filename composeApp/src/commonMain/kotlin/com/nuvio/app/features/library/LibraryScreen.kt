@@ -233,6 +233,7 @@ fun LibraryScreen(
     val cloudUiState by CloudLibraryRepository.uiState.collectAsStateWithLifecycle()
     val cloudTitleMetas by CloudMetadataRepository.metas.collectAsStateWithLifecycle()
     val cloudPosterMode by CloudLibraryViewSettings.posterMode.collectAsStateWithLifecycle()
+    val cloudSortOption by CloudLibraryViewSettings.sortOption.collectAsStateWithLifecycle()
     val cloudSettings by remember {
         DebridSettingsRepository.ensureLoaded()
         DebridSettingsRepository.uiState
@@ -689,6 +690,11 @@ fun LibraryScreen(
                         selectedProviderId = it
                         selectedCloudItemKey = null
                     },
+                    sortOption = cloudSortOption,
+                    onSortSelected = { option ->
+                        CloudLibraryViewSettings.setSortOption(option)
+                        coroutineScope.launch { listState.scrollToItem(0) }
+                    },
                     onMetaFilterChange = { filter ->
                         cloudMediaTypeName = filter.mediaType?.name
                         cloudGenreId = filter.genreId
@@ -919,6 +925,8 @@ private fun LazyListScope.cloudLibraryContent(
     searchVisible: Boolean,
     onSearchQueryChange: (String) -> Unit,
     onProviderSelected: (String?) -> Unit,
+    sortOption: LibrarySortOption,
+    onSortSelected: (LibrarySortOption) -> Unit,
     onMetaFilterChange: (CloudLibraryMetaFilter) -> Unit,
     onItemSelected: (CloudLibraryItem) -> Unit,
     onFileSelected: (CloudLibraryItem, CloudLibraryFile) -> Unit,
@@ -969,7 +977,7 @@ private fun LazyListScope.cloudLibraryContent(
             val typeFilteredItems = providerItems.filterByMeta(metasByItem, metaFilter, isWatched)
             val trimmedQuery = searchQuery.trim()
             val hasActiveFilter = selectedProviderId != null || metaFilter.isActive || trimmedQuery.isNotEmpty()
-            val filteredItems = if (trimmedQuery.isEmpty()) {
+            val matchingItems = if (trimmedQuery.isEmpty()) {
                 typeFilteredItems
             } else {
                 typeFilteredItems.filter { item ->
@@ -977,6 +985,11 @@ private fun LazyListScope.cloudLibraryContent(
                         item.files.any { file -> file.name.contains(trimmedQuery, ignoreCase = true) }
                 }
             }
+            val filteredItems = matchingItems.sortedForCloudLibrary(
+                option = sortOption,
+                metasByItem = metasByItem,
+                useMatchedTitles = posterMode,
+            )
             val selectedItem = filteredItems.firstOrNull { it.stableKey == selectedCloudItemKey }
 
             if (selectedItem != null) {
@@ -1002,6 +1015,8 @@ private fun LazyListScope.cloudLibraryContent(
                             facets = facets,
                             genreNames = genreNames,
                             onProviderSelected = onProviderSelected,
+                            sortOption = sortOption,
+                            onSortSelected = onSortSelected,
                             onMetaFilterChange = onMetaFilterChange,
                             onRefresh = onRefresh,
                             posterMode = posterMode,
@@ -1210,6 +1225,8 @@ private fun CloudLibraryToolbar(
     facets: CloudLibraryFacets,
     genreNames: Map<Int, String>,
     onProviderSelected: (String?) -> Unit,
+    sortOption: LibrarySortOption,
+    onSortSelected: (LibrarySortOption) -> Unit,
     onMetaFilterChange: (CloudLibraryMetaFilter) -> Unit,
     onRefresh: () -> Unit,
     posterMode: Boolean,
@@ -1262,6 +1279,8 @@ private fun CloudLibraryToolbar(
                     filter = metaFilter,
                     facets = facets,
                     genreNames = genreNames,
+                    sortOption = sortOption,
+                    onSortSelected = onSortSelected,
                     onFilterChange = onMetaFilterChange,
                 )
             }
