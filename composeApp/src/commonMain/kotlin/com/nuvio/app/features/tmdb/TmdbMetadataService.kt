@@ -58,34 +58,45 @@ object TmdbMetadataService {
     private val entityBrowseCache = mutableMapOf<String, TmdbEntityBrowseData>()
     private val entityHeaderCache = mutableMapOf<String, TmdbEntityHeader>()
     private val entityRailCache = mutableMapOf<String, List<MetaPreview>>()
-    private val backdropCache = linkedMapOf<String, String?>()
-    private val backdropCacheMutex = Mutex()
-    private val backdropRequests = Semaphore(4)
+    private data class LocalizedArtwork(val backdrop: String?, val logo: String?)
+
+    private val artworkCache = linkedMapOf<String, LocalizedArtwork>()
+    private val artworkCacheMutex = Mutex()
+    private val artworkRequests = Semaphore(4)
 
     suspend fun fetchLocalizedBackdrop(id: String, type: String, language: String): String? =
+        fetchLocalizedArtwork(id, type, language)?.backdrop
+
+    internal suspend fun fetchLocalizedLogo(id: String, type: String, language: String): String? =
+        fetchLocalizedArtwork(id, type, language)?.logo
+
+    private suspend fun fetchLocalizedArtwork(id: String, type: String, language: String): LocalizedArtwork? =
         withContext(Dispatchers.Default) {
             val mediaType = TmdbService.normalizeMediaType(type)
             if (mediaType != "movie" && mediaType != "tv") return@withContext null
             val normalizedLanguage = normalizeTmdbLanguage(language)
-            backdropRequests.withPermit {
+            artworkRequests.withPermit {
                 val tmdbId = TmdbService.ensureTmdbId(id, mediaType) ?: return@withPermit null
                 val cacheKey = "$tmdbId:$mediaType:$normalizedLanguage"
-                backdropCacheMutex.withLock {
-                    if (backdropCache.containsKey(cacheKey)) return@withPermit backdropCache[cacheKey]
+                artworkCacheMutex.withLock {
+                    artworkCache[cacheKey]?.let { return@withPermit it }
                 }
                 val images = fetch<TmdbImagesResponse>(
                     endpoint = "$mediaType/$tmdbId/images",
                     query = mapOf("include_image_language" to tmdbImageLanguages(normalizedLanguage)),
                 ) ?: return@withPermit null
-                val backdrop = buildImageUrl(
-                    images.backdrops.selectBestLocalizedImagePath(normalizedLanguage),
-                    "w1280",
+                val artwork = LocalizedArtwork(
+                    backdrop = buildImageUrl(images.backdrops.selectBestLocalizedImagePath(normalizedLanguage), "w1280"),
+                    logo = buildImageUrl(
+                        images.logos.selectTitleLogoPath(normalizedLanguage, originalLanguage = null, preferOriginal = false),
+                        "w300",
+                    ),
                 )
-                backdropCacheMutex.withLock {
-                    backdropCache[cacheKey] = backdrop
-                    if (backdropCache.size > 256) backdropCache.remove(backdropCache.keys.first())
+                artworkCacheMutex.withLock {
+                    artworkCache[cacheKey] = artwork
+                    if (artworkCache.size > 256) artworkCache.remove(artworkCache.keys.first())
                 }
-                backdrop
+                artwork
             }
         }
 
