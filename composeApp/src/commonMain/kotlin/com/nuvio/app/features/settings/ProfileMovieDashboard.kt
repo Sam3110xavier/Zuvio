@@ -86,23 +86,25 @@ internal fun ProfileMovieDashboard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text(
-            review.movies.size.toString(), color = colors.textPrimary, fontWeight = FontWeight.Bold,
-            fontSize = 72.sp, lineHeight = 76.sp, letterSpacing = (-3).sp, maxLines = 1,
-            autoSize = TextAutoSize.StepBased(minFontSize = 30.sp, maxFontSize = 72.sp),
-            modifier = Modifier.widthIn(max = 178.dp),
-        )
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(stringResource(Res.string.profile_stats_all), style = MaterialTheme.typography.titleMedium,
-                color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
-            val subtitle = when {
-                review.movies.isEmpty() -> stringResource(Res.string.profile_stats_empty)
-                firstYear != null && firstMonth != null -> stringResource(
-                    Res.string.profile_stats_since, localizedShortMonthName(firstMonth), firstYear,
-                )
-                else -> stringResource(Res.string.profile_stats_lifetime)
+        BoxWithConstraints(Modifier.weight(1f)) {
+            val stacked = maxWidth / LocalDensity.current.fontScale < 250.dp
+            val countWidth = minOf(178.dp, maxWidth * .52f)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                if (!stacked) MovieTotal(review.movies.size, Modifier.widthIn(max = countWidth))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    if (stacked) MovieTotal(review.movies.size)
+                    Text(stringResource(Res.string.profile_stats_all), style = MaterialTheme.typography.titleMedium,
+                        color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
+                    val subtitle = when {
+                        review.movies.isEmpty() -> stringResource(Res.string.profile_stats_empty)
+                        firstYear != null && firstMonth != null -> stringResource(
+                            Res.string.profile_stats_since, localizedShortMonthName(firstMonth), firstYear,
+                        )
+                        else -> stringResource(Res.string.profile_stats_lifetime)
+                    }
+                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
+                }
             }
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
         }
         if (review.movies.isNotEmpty()) {
             Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = colors.textSecondary, modifier = Modifier.size(22.dp))
@@ -143,11 +145,13 @@ internal fun ProfileMovieDashboard(
             Text(stringResource(Res.string.profile_stats_monthly), modifier = Modifier.weight(1f),
                 color = colors.textPrimary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             IconButton(enabled = index < years.lastIndex, onClick = { selection = years[index + 1] }) {
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, stringResource(Res.string.profile_stats_older))
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, stringResource(Res.string.profile_stats_older),
+                    tint = if (index < years.lastIndex) colors.textPrimary else colors.textMuted.copy(alpha = .35f))
             }
             Text(year.toString(), color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
             IconButton(enabled = index > 0, onClick = { selection = years[index - 1] }) {
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(Res.string.profile_stats_newer))
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(Res.string.profile_stats_newer),
+                    tint = if (index > 0) colors.textPrimary else colors.textMuted.copy(alpha = .35f))
             }
         }
         if (months.isNotEmpty()) {
@@ -199,6 +203,16 @@ internal fun ProfileMovieDashboard(
         }
         Text(stringResource(Res.string.profile_stats_date_note), color = colors.textMuted, style = MaterialTheme.typography.bodySmall)
     }
+}
+
+@Composable
+private fun MovieTotal(count: Int, modifier: Modifier = Modifier) {
+    Text(
+        count.toString(), color = MaterialTheme.nuvio.colors.textPrimary, fontWeight = FontWeight.Bold,
+        fontSize = 72.sp, lineHeight = 76.sp, letterSpacing = (-3).sp, maxLines = 1,
+        autoSize = TextAutoSize.StepBased(minFontSize = 24.sp, maxFontSize = 72.sp),
+        modifier = modifier,
+    )
 }
 
 @Composable
@@ -277,6 +291,7 @@ internal fun ProfileMetricGrid(metrics: List<ProfileMetric>) {
             maxWidth / LocalDensity.current.fontScale >= 260.dp -> 2
             else -> 1
         }
+        val narrowCards = maxWidth / columns / LocalDensity.current.fontScale < 220.dp
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             metrics.chunked(columns).forEach { row ->
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -290,9 +305,11 @@ internal fun ProfileMetricGrid(metrics: List<ProfileMetric>) {
                         ) {
                             Text(metric.label, color = colors.textSecondary, style = MaterialTheme.typography.labelMedium,
                                 maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            val wrap = metric.value.length > (if (narrowCards) 10 else 25)
                             Text(metric.value, color = colors.textPrimary, fontWeight = FontWeight.SemiBold,
-                                style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                autoSize = TextAutoSize.StepBased(minFontSize = 15.sp, maxFontSize = 25.sp))
+                                style = MaterialTheme.typography.headlineSmall, maxLines = if (wrap) 2 else 1,
+                                lineHeight = if (wrap) 23.sp else 32.sp, overflow = TextOverflow.Ellipsis,
+                                autoSize = TextAutoSize.StepBased(minFontSize = 15.sp, maxFontSize = if (wrap) 18.sp else 25.sp))
                             if (metric.detail.isNotEmpty()) {
                                 Text(metric.detail, style = MaterialTheme.typography.bodySmall, color = colors.textMuted,
                                     maxLines = 2, overflow = TextOverflow.Ellipsis)
