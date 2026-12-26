@@ -1,5 +1,8 @@
 package com.nuvio.app.features.settings
 
+import nuvio.composeapp.generated.resources.settings_section_youtube_description
+import nuvio.composeapp.generated.resources.compose_settings_page_youtube
+import com.nuvio.app.features.youtube.YouTubeHost
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -164,6 +167,16 @@ internal fun LazyListScope.layoutSettingsContent(
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
+                if (YouTubeHost.available) {
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.compose_settings_page_youtube),
+                        description = stringResource(Res.string.settings_section_youtube_description),
+                        checked = YouTubeHost.visible,
+                        isTablet = isTablet,
+                        onCheckedChange = YouTubeHost::setTabEnabled,
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
+                }
                 if (liquidGlassNativeTabBarSupported) {
                     SettingsNavigationRow(
                         title = stringResource(Res.string.settings_appearance_tab_bar_behavior),

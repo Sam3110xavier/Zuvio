@@ -259,6 +259,11 @@ internal enum class SettingsPage(
         category = SettingsCategory.Services,
         parentPage = Integrations,
     ),
+    YouTube(
+        titleRes = Res.string.compose_settings_page_youtube,
+        category = SettingsCategory.Watch,
+        parentPage = Root,
+    ),
     LiveTv(
         titleRes = Res.string.compose_settings_page_live_tv,
         category = SettingsCategory.Services,
@@ -360,6 +365,7 @@ internal val SettingsPage.icon: ImageVector
         SettingsPage.DebugLogs -> Icons.Default.BugReport
         SettingsPage.Downloads -> Icons.Default.Download
         SettingsPage.Omdb -> Icons.Default.Link
+        SettingsPage.YouTube -> Icons.Default.SmartDisplay
         SettingsPage.LiveTv -> Icons.Default.LiveTv
         SettingsPage.WebDav -> Icons.Default.FolderShared
         SettingsPage.DiscordRpc -> Icons.Default.Link

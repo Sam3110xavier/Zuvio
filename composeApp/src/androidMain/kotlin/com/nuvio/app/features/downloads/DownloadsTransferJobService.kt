@@ -57,11 +57,9 @@ class DownloadsTransferJobService : JobService() {
         val generation = params.extras.getString(AndroidDownloadScheduler.GENERATION) ?: return false
         runs.remove(generation)?.cancel()
         val transfer = scheduler.store.get(fileName)?.takeIf { it.generation == generation } ?: return false
-        if (params.stopReason == JobParameters.STOP_REASON_USER) {
-            scheduler.reschedule(fileName)
-            return false
-        }
-        return scheduler.isActive(transfer)
+        if (!scheduler.isActive(transfer)) return false
+        android.util.Log.i("NuvioDownloads", "Active job stopped: id=${params.jobId}, reason=${params.stopReason}")
+        return scheduler.onJobStopped(transfer, params.stopReason)
     }
 
     override fun onDestroy() {

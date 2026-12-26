@@ -104,7 +104,7 @@ internal fun LazyListScope.liveTvSettingsContent(
     isTablet: Boolean,
     uiState: LiveTvUiState,
 ) {
-    if (uiState.hasPlaylist) {
+    if (uiState.hasPlaylist && !com.nuvio.app.features.youtube.YouTubeHost.available) {
         item {
             SettingsSection(
                 title = stringResource(Res.string.live_tv_settings_section_navigation),

@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.youtube.OneTubeCastRelay
+import com.nuvio.app.youtube.YouTubeMpdServer
 import com.nuvio.app.features.autosync.AutoSyncPlayerController
 import android.app.Activity
 import android.content.Context
@@ -64,6 +66,7 @@ internal data class PlayerCastSource(
     val responseHeaders: Map<String, String>,
     val streamType: String?,
     val initialPositionMs: Long?,
+    val userAgent: String? = null,
 )
 
 internal class PlayerCastBridge(private val hostContext: Context) {
@@ -184,6 +187,7 @@ internal class PlayerCastBridge(private val hostContext: Context) {
         controllerSink: (PlayerEngineController) -> Unit,
     ) {
         val changed = this.source?.url != source.url
+        if (changed) stopOneTubeRelay()
         this.source = source
         this.snapshotSink = snapshotSink
         this.controllerSink = controllerSink
@@ -324,7 +328,15 @@ internal class PlayerCastBridge(private val hostContext: Context) {
         emitLocal()
     }
 
+    private var oneTubeRelay: OneTubeCastRelay? = null
+
+    private fun stopOneTubeRelay() {
+        oneTubeRelay?.stop()
+        oneTubeRelay = null
+    }
+
     private fun detachClient() {
+        stopOneTubeRelay()
         client?.unregisterCallback(remoteCallback)
         client?.removeProgressListener(progressListener)
         client = null
@@ -377,8 +389,35 @@ internal class PlayerCastBridge(private val hostContext: Context) {
         pendingStartMs = startMs
         loadedUrl = src.url
         lastRemoteEnded = false
+        val manifest = YouTubeMpdServer.castManifest(src.url)
+        val direct = YouTubeMpdServer.castUrlFor(src.url)
+        if (manifest != null && direct == null) {
+            stopOneTubeRelay()
+            val relay = OneTubeCastRelay().also { oneTubeRelay = it }
+            Thread({
+                val url = runCatching { relay.share(manifest, src.userAgent) }.getOrNull()
+                mainHandler.post {
+                    if (oneTubeRelay !== relay) return@post
+                    if (url != null) loadRemote(remote, src, url, startMs)
+                    else {
+                        stopOneTubeRelay()
+                        onRemoteFailure()
+                    }
+                }
+            }, "onetube-cast-prepare").start()
+            return
+        }
+        loadRemote(remote, src, direct ?: src.url, startMs)
+    }
+
+    private fun loadRemote(remote: RemoteMediaClient, src: PlayerCastSource, url: String, startMs: Long) {
+        val remoteSource = if (url == src.url) src else src.copy(
+            url = url,
+            streamType = null,
+            responseHeaders = emptyMap(),
+        )
         val request = MediaLoadRequestData.Builder()
-            .setMediaInfo(buildMediaInfo(src))
+            .setMediaInfo(buildMediaInfo(remoteSource))
             .setAutoplay(true)
             .setCurrentTime(startMs)
             .build()
@@ -480,6 +519,7 @@ internal class PlayerCastBridge(private val hostContext: Context) {
 
     private fun PlayerCastSource.isCastable(): Boolean {
         if (!audioUrl.isNullOrBlank()) return false
+        if (YouTubeMpdServer.castManifest(url) != null) return true
         val parsed = runCatching { Uri.parse(url) }.getOrNull() ?: return false
         val scheme = parsed.scheme?.lowercase()
         if (scheme != "http" && scheme != "https") return false

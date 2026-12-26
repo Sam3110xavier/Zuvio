@@ -2,6 +2,7 @@ package com.nuvio.app
 
 import android.app.Application
 import android.os.Build
+import com.nuvio.app.youtube.installOneTube
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.gif.AnimatedImageDecoder
@@ -31,6 +32,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         DnsPlatform.initialize(this)
+        installOneTube()
     }
 
     override fun newImageLoader(context: android.content.Context): ImageLoader {

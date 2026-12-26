@@ -10,6 +10,8 @@ import com.nuvio.app.features.player.addonSubtitleRequests
 import com.nuvio.app.features.streams.StreamItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.combine
@@ -38,6 +40,7 @@ object DownloadsRepository {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val activeHandles = mutableMapOf<String, DownloadsTaskHandle>()
+    private val recovery = DownloadQueueRecovery(scope, ::advanceDownloadQueue)
     private var hasLoaded = false
     private var isObservingInputs = false
     private var nextDownloadOrdinal = 0L
@@ -71,16 +74,25 @@ object DownloadsRepository {
                         .mapTo(mutableSetOf()) { it.id }
                     setStatus(runningIds, DownloadStatus.Queued)
                 }
+                if (recovery.inForeground) recovery.reset()
                 advanceDownloadQueue()
             }
             .launchIn(scope)
         AppForegroundMonitor.events()
-            .onEach { visibility -> if (visibility == AppVisibility.Foreground && hasLoaded) advanceDownloadQueue() }
+            .onEach { visibility ->
+                recovery.inForeground = visibility == AppVisibility.Foreground
+                if (recovery.inForeground && hasLoaded) {
+                    recovery.reset()
+                    advanceDownloadQueue()
+                }
+            }
             .launchIn(scope)
     }
 
     fun onProfileChanged() {
+        recovery.reset()
         loadFromDisk()
+        observeInputs()
     }
 
     fun markCompletedSeen() {
@@ -93,6 +105,7 @@ object DownloadsRepository {
      * Unfinished records for every profile are removed by the platform storage wipe.
      */
     fun clearLocalState() {
+        recovery.reset()
         activeHandles.values.forEach(DownloadsTaskHandle::cancel)
         activeHandles.clear()
         lastProgressPersistAt.clear()
@@ -245,10 +258,13 @@ object DownloadsRepository {
             ?.firstOrNull { it.season == seasonNumber && it.episode == episodeNumber }
             ?.thumbnail
 
-        val replacement = replaceExistingDownload(logicalKey)
-        val replacedExisting = replacement != null
         val currentItems = _uiState.value.items.toMutableList()
-        replacement?.let { currentItems.removeAll { item -> item.id == it.id } }
+        val matching = currentItems.filter { it.logicalContentKey == logicalKey }
+        val previous = matching.firstOrNull { it.status == DownloadStatus.Completed }
+        matching.filter { it.status != DownloadStatus.Completed }.forEach {
+            removeDownloadFiles(it)
+            currentItems.remove(it)
+        }
         val downloadId = nextDownloadId(now)
         val fileName = buildFileName(
             title = title,
@@ -263,6 +279,7 @@ object DownloadsRepository {
 
         val queuedItem = DownloadItem(
             id = downloadId,
+            replacesDownloadId = previous?.id,
             contentType = contentType,
             parentMetaId = parentMetaId,
             parentMetaType = parentMetaType,
@@ -307,7 +324,7 @@ object DownloadsRepository {
 
         return if (item.status == DownloadStatus.Queued) {
             DownloadEnqueueResult.Queued
-        } else if (replacedExisting) {
+        } else if (matching.isNotEmpty()) {
             DownloadEnqueueResult.Replaced
         } else {
             DownloadEnqueueResult.Started
@@ -333,12 +350,30 @@ object DownloadsRepository {
         }
     }
 
-    private fun replaceExistingDownload(logicalKey: String): DownloadItem? {
-        val existing = _uiState.value.items.firstOrNull { it.logicalContentKey == logicalKey } ?: return null
-        dropHandle(existing.id)?.cancel()
-        DownloadsPlatformDownloader.removeFile(playableLocalFileUri(existing) ?: existing.localFileUri)
-        DownloadsPlatformDownloader.removePartialFile(existing.fileName)
-        return existing
+    private fun removeDownloadFiles(item: DownloadItem) {
+        recovery.forget(item.id)
+        dropHandle(item.id)?.cancel()
+        val uri = DownloadsPlatformDownloader.resolveLocalFileUri(item.localFileUri, item.fileName) ?: item.localFileUri
+        DownloadsPlatformDownloader.removeFile(uri)
+        DownloadsPlatformDownloader.removePartialFile(item.fileName)
+    }
+
+    // Keep the old copy playable until the replacement is saved, including background completions.
+    private fun retireReplacedDownloads() {
+        val items = _uiState.value.items
+        val retired = items.mapNotNull { replacement ->
+            val oldId = replacement.replacesDownloadId ?: return@mapNotNull null
+            val old = items.firstOrNull { it.id == oldId } ?: return@mapNotNull null
+            old.takeIf {
+                it.status == DownloadStatus.Completed && it.logicalContentKey == replacement.logicalContentKey &&
+                    it.fileName != replacement.fileName && it.localFileUri != replacement.localFileUri &&
+                    replacement.hasPlayableLocalFile()
+            }
+        }
+        if (retired.isEmpty()) return
+        publish(items - retired.toSet())
+        persist()
+        retired.forEach(::removeDownloadFiles)
     }
 
     /** Starts queued downloads until the concurrency limits or network policy stop it. */
@@ -348,7 +383,7 @@ object DownloadsRepository {
         val items = _uiState.value.items.toMutableList()
         val started = mutableListOf<DownloadItem>()
         while (true) {
-            val next = policy.nextToStart(items) ?: break
+            val next = policy.nextToStart(items, recovery.deferred) ?: break
             val replacement = next.copy(status = DownloadStatus.Downloading, updatedAtEpochMs = DownloadsClock.nowEpochMs(), errorMessage = null)
             val index = items.indexOfFirst { it.id == next.id }
             if (index < 0) break
@@ -397,7 +432,11 @@ object DownloadsRepository {
     private fun setStatus(ids: Set<String>, status: DownloadStatus) {
         if (ids.isEmpty()) return
         val current = _uiState.value.items
-        ids.forEach { dropHandle(it)?.cancel() }
+        ids.forEach { id ->
+            recovery.forget(id)
+            val handle = dropHandle(id) ?: return@forEach
+            if (status == DownloadStatus.Queued) handle.requeue() else handle.cancel()
+        }
         val now = DownloadsClock.nowEpochMs()
         publish(current.map { item ->
             if (item.id in ids) item.copy(status = status, updatedAtEpochMs = now, errorMessage = null) else item
@@ -463,16 +502,6 @@ object DownloadsRepository {
         pauseActiveDownloadsMatching { it.id in downloadIds }
     }
 
-    internal fun reattachBackgroundDownload(downloadId: String) {
-        if (!hasLoaded) return
-        val item = _uiState.value.items.firstOrNull { it.id == downloadId } ?: return
-        dropHandle(downloadId)?.cancel()
-        val restored = DownloadsPlatformDownloader.restoreItem(item)
-        replaceItem(restored)
-        persist()
-        if (restored.status == DownloadStatus.Downloading) startDownload(restored)
-    }
-
     fun cancelDownload(downloadId: String) {
         cancelDownloads(listOf(downloadId))
     }
@@ -483,12 +512,7 @@ object DownloadsRepository {
         val current = _uiState.value.items
         val targets = current.filter { it.id in ids }
         if (targets.isEmpty()) return
-        targets.forEach { item ->
-            dropHandle(item.id)?.cancel()
-            val uri = DownloadsPlatformDownloader.resolveLocalFileUri(item.localFileUri, item.fileName) ?: item.localFileUri
-            DownloadsPlatformDownloader.removeFile(uri)
-            DownloadsPlatformDownloader.removePartialFile(item.fileName)
-        }
+        targets.forEach(::removeDownloadFiles)
         val remainingItems = current.filterNot { it.id in ids }
         targets.map { it.parentMetaId }.distinct().forEach { parentId ->
             if (remainingItems.none { it.parentMetaId == parentId }) OfflineMetadataRepository.remove(parentId)
@@ -553,6 +577,7 @@ object DownloadsRepository {
         if (shouldPersistNormalized) {
             persist()
         }
+        retireReplacedDownloads()
         queuedNormalized
             .filter { it.status == DownloadStatus.Downloading && it.id !in activeHandles }
             .forEach(::startDownload)
@@ -566,6 +591,7 @@ object DownloadsRepository {
             request = request,
             onProgress = { downloadedBytes, totalBytes ->
                 scope.launch {
+                    if (downloadedBytes > item.downloadedBytes) recovery.forget(item.id)
                     mutateItem(item.id) { current ->
                         if (current.status != DownloadStatus.Downloading) {
                             current
@@ -582,6 +608,7 @@ object DownloadsRepository {
             },
             onSuccess = { localFileUri, totalBytes ->
                 scope.launch {
+                    recovery.forget(item.id)
                     dropHandle(item.id)
                     mutateItem(item.id) { current ->
                         if (current.status != DownloadStatus.Downloading) return@mutateItem current
@@ -598,11 +625,13 @@ object DownloadsRepository {
                             updatedAtEpochMs = DownloadsClock.nowEpochMs(),
                         )
                     }
+                    retireReplacedDownloads()
                     advanceDownloadQueue()
                 }
             },
             onFailure = { message ->
                 scope.launch {
+                    recovery.forget(item.id)
                     dropHandle(item.id)
                     mutateItem(item.id) { current ->
                         if (current.status != DownloadStatus.Downloading) {
@@ -620,6 +649,7 @@ object DownloadsRepository {
             },
             onPaused = {
                 scope.launch {
+                    recovery.forget(item.id)
                     dropHandle(item.id)
                     mutateItem(item.id) { current ->
                         if (current.status != DownloadStatus.Downloading) return@mutateItem current
@@ -630,10 +660,13 @@ object DownloadsRepository {
             },
             onQueued = {
                 scope.launch {
+                    if (_uiState.value.items.none { it.id == item.id && it.status == DownloadStatus.Downloading }) return@launch
                     dropHandle(item.id)
+                    recovery.defer(item.id)
                     mutateItem(item.id) { current ->
-                        if (current.status == DownloadStatus.Downloading) current.copy(status = DownloadStatus.Queued, errorMessage = null) else current
+                        current.copy(status = DownloadStatus.Queued, errorMessage = null)
                     }
+                    advanceDownloadQueue()
                 }
             },
         )
@@ -671,13 +704,6 @@ object DownloadsRepository {
         if (now - previous < PROGRESS_PERSIST_INTERVAL_MS) return false
         lastProgressPersistAt[item.id] = now
         return true
-    }
-
-    private fun replaceItem(item: DownloadItem) {
-        val updated = _uiState.value.items.map { existing ->
-            if (existing.id == item.id) item else existing
-        }
-        publish(updated)
     }
 
     private fun publish(items: List<DownloadItem>) {
@@ -722,6 +748,44 @@ object DownloadsRepository {
         } else {
             item
         }
+    }
+}
+
+/** Back off only the rejected item. Other eligible downloads can use the free slot. */
+internal class DownloadQueueRecovery(private val scope: CoroutineScope, private val advance: () -> Unit) {
+    private val delays = longArrayOf(2_000, 5_000, 15_000, 30_000)
+    private val attempts = mutableMapOf<String, Int>()
+    private val timers = mutableMapOf<String, Job>()
+    private val blocked = mutableSetOf<String>()
+    val deferred: Set<String> get() = blocked
+    var inForeground = true
+
+    fun defer(id: String) {
+        if (!blocked.add(id) || !inForeground) return
+        val attempt = attempts[id] ?: 0
+        // After the last attempt, wait for a network, settings or foreground change.
+        val wait = delays.getOrNull(attempt) ?: return
+        attempts[id] = attempt + 1
+        timers[id] = scope.launch {
+            delay(wait)
+            timers.remove(id)
+            if (!inForeground) return@launch
+            blocked.remove(id)
+            advance()
+        }
+    }
+
+    fun forget(id: String) {
+        timers.remove(id)?.cancel()
+        attempts.remove(id)
+        blocked.remove(id)
+    }
+
+    fun reset() {
+        timers.values.forEach { it.cancel() }
+        timers.clear()
+        attempts.clear()
+        blocked.clear()
     }
 }
 

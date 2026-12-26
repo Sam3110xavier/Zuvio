@@ -1,5 +1,7 @@
 package com.nuvio.app
 
+import com.nuvio.app.features.youtube.YouTubePlayRequest
+import com.nuvio.app.features.youtube.YouTubeHost
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.MutableTransitionState
@@ -117,6 +119,7 @@ import com.nuvio.app.features.collection.CollectionSyncService
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import com.nuvio.app.features.downloads.DownloadItem
+import com.nuvio.app.features.downloads.DownloadPreview
 import com.nuvio.app.features.downloads.DownloadSubtitles
 import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.home.ContinueWatchingRewatchMarks
@@ -157,6 +160,7 @@ import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.features.usenet.UsenetPlayback
 import com.nuvio.app.features.party.PartyEvent
 import com.nuvio.app.features.party.PartyMedia
+import com.nuvio.app.features.party.oneTubeVideoId
 import com.nuvio.app.features.party.PartyRepository
 import com.nuvio.app.features.party.PartyScreen
 import com.nuvio.app.features.party.PartySync
@@ -351,10 +355,12 @@ internal fun MainAppContent(
         LaunchedEffect(libraryItems) {
             warmLibraryReleaseSchedule(libraryItems)
         }
-        val showLiveTvInNavigation by remember {
+        val liveTvNavigation by remember {
             LiveTvRepository.ensureLoaded()
             LiveTvRepository.uiState
-        }.collectMappedAsState { it.showInNavigation }
+        }.collectMappedAsState { it.hasPlaylist to it.showInNavigation }
+        val (hasLiveTv, showLiveTvInNavigation) = liveTvNavigation
+        val canOpenLiveTv = showLiveTvInNavigation || (YouTubeHost.available && hasLiveTv)
         val libraryUiStateForBadge by LibraryRepository.uiState.collectAsStateWithLifecycle()
         val showLibraryBadge by remember {
             PosterCardStyleRepository.ensureLoaded()
@@ -488,7 +494,14 @@ internal fun MainAppContent(
     }
 
     fun activateTab(tab: AppScreenTab) {
-        val destination = if (tab == AppScreenTab.LiveTv && !showLiveTvInNavigation) {
+        if (tab == AppScreenTab.LiveTv && !hasLiveTv && YouTubeHost.available) {
+            requestedSettingsPageName = "LiveTv"
+            selectedTab = AppScreenTab.Settings
+            return
+        }
+        val destination = if ((tab == AppScreenTab.LiveTv && !canOpenLiveTv) ||
+            (tab == AppScreenTab.YouTube && !YouTubeHost.visible)
+        ) {
             AppScreenTab.Home
         } else {
             tab
@@ -521,13 +534,18 @@ internal fun MainAppContent(
                 searchScrollToTopRequests.tryEmit(Unit)
             }
             AppScreenTab.Library -> libraryScrollToTopRequests.tryEmit(Unit)
+            AppScreenTab.YouTube -> Unit
             AppScreenTab.LiveTv -> liveTvScrollToTopRequests.tryEmit(Unit)
             AppScreenTab.Settings -> settingsRootActionRequests.tryEmit(Unit)
         }
     }
 
-    LaunchedEffect(showLiveTvInNavigation, selectedTab) {
-        if (!showLiveTvInNavigation && selectedTab == AppScreenTab.LiveTv) {
+    LaunchedEffect(YouTubeHost.visible, selectedTab) {
+        if (!YouTubeHost.visible && selectedTab == AppScreenTab.YouTube) activateTab(AppScreenTab.Home)
+    }
+
+    LaunchedEffect(canOpenLiveTv, selectedTab) {
+        if (!canOpenLiveTv && selectedTab == AppScreenTab.LiveTv) {
             activateTab(AppScreenTab.Home)
         }
     }
@@ -1046,10 +1064,9 @@ internal fun MainAppContent(
 
         fun openDownloadedItem(item: DownloadItem) {
             val sourceUrl = DownloadsRepository.playableLocalFileUri(item) ?: return
-            val resumeEntry = item.videoId
-                .takeIf { it.isNotBlank() }
-                ?.let(WatchProgressRepository::progressForVideo)
-                ?.takeIf { it.isResumable }
+            val history = item.videoId.takeIf { it.isNotBlank() }?.let(WatchProgressRepository::progressForVideo)
+            val previewPosition = DownloadPreview.position(item, history?.lastUpdatedEpochMs ?: 0L)
+            val resumeEntry = history?.takeIf { previewPosition == null && it.isResumable }
 
             val playerLaunch = PlayerLaunch(
                 profileId = activePlaybackProfileId,
@@ -1074,7 +1091,7 @@ internal fun MainAppContent(
                 videoId = item.videoId,
                 parentMetaId = item.parentMetaId,
                 parentMetaType = item.parentMetaType,
-                initialPositionMs = resumeEntry?.lastPositionMs?.takeIf { it > 0L } ?: 0L,
+                initialPositionMs = previewPosition ?: resumeEntry?.lastPositionMs?.takeIf { it > 0L } ?: 0L,
                 initialProgressFraction = resumeEntry?.progressFraction?.takeIf { it > 0f },
             )
             if (playerSettingsUiState.externalPlayerEnabled) {
@@ -1246,7 +1263,38 @@ internal fun MainAppContent(
             )
         }
 
+        fun openYouTubeVideo(request: YouTubePlayRequest) {
+            val launch = request.playerLaunch(activePlaybackProfileId)
+            navController.navigate(PlayerRoute(PlayerLaunchStore.put(launch), launch.title)) {
+                if (navController.currentRoute is PlayerRoute) popUpTo<PlayerRoute> { inclusive = true }
+            }
+        }
+
+        var partyVideoJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
         fun openPartyMedia(media: PartyMedia) {
+            partyVideoJob?.cancel()
+            if (media.metaType == "youtube") {
+                val expectedParty = PartyRepository.state.value.party?.id ?: return
+                val route = navController.currentRoute
+                partyVideoJob = coroutineScope.launch {
+                    val id = media.oneTubeVideoId()
+                    val request = id?.let { YouTubeHost.resolve?.invoke(it, media.title, media.poster, false) }
+                    val current = PartyRepository.state.value.party
+                    if (current == null || current.id != expectedParty || current.media.key != media.key ||
+                        navController.currentRoute != route || ProfileRepository.activeProfileId != activePlaybackProfileId
+                    ) return@launch
+                    if (request == null) {
+                        NuvioToastController.show(getString(Res.string.youtube_continue_unavailable))
+                        return@launch
+                    }
+                    // Look up the clock after resolving so time spent loading does not become drift.
+                    val position = PartyRepository.playback.value
+                        ?.takeIf { it.mediaKey == null || it.mediaKey == media.key }
+                        ?.let { PartySync.expectedPositionMs(it, PartyRepository.nowMs()) } ?: 0L
+                    openYouTubeVideo(request.copy(startPositionMs = position))
+                }
+                return
+            }
             if (navController.currentRoute is PlayerRoute) navController.popBackStack()
             val resumePositionMs = PartyRepository.playback.value
                 ?.takeIf { it.mediaKey == null || it.mediaKey == media.key }
@@ -1613,6 +1661,19 @@ internal fun MainAppContent(
             selectedContinueWatchingForActions = item
         }
 
+        if (YouTubeHost.available) {
+            DisposableEffect(navController, activePlaybackProfileId) {
+                YouTubeHost.openVideo = ::openYouTubeVideo
+                YouTubeHost.closePlayer = {
+                    if (navController.currentRoute is PlayerRoute) navController.popBackStack()
+                }
+                onDispose {
+                    YouTubeHost.openVideo = null
+                    YouTubeHost.closePlayer = null
+                }
+            }
+        }
+
         val onLiveTvChannelClick: (LiveTvChannel) -> Unit = { channel ->
             coroutineScope.launch {
                 val playableChannel = runCatching {
@@ -1840,6 +1901,7 @@ internal fun MainAppContent(
                                 onOpenDownload = ::openDownloadedItem,
                                 onContinueWatchingClick = onContinueWatchingClick,
                                 onContinueWatchingLongPress = onContinueWatchingLongPress,
+                                onYouTubePlay = ::openYouTubeVideo,
                                 onLiveTvChannelClick = onLiveTvChannelClick,
                                 onLiveTvVodClick = onLiveTvVodClick,
                                 onSwitchProfile = onSwitchProfile,

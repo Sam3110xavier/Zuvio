@@ -109,6 +109,15 @@ internal fun LazyListScope.settingsRootContent(
                             isTablet = isTablet,
                             onPageClick = onPageClick,
                         )
+                        if (com.nuvio.app.features.youtube.YouTubeHost.settingsContent != null) {
+                            SettingsGroupDivider(isTablet = isTablet)
+                            SettingsPageRow(
+                                page = SettingsPage.YouTube,
+                                description = Res.string.compose_settings_root_youtube_description,
+                                isTablet = isTablet,
+                                onPageClick = onPageClick,
+                            )
+                        }
                     }
                     SettingsCategory.Services -> {
                         SettingsPageRow(
