@@ -16,10 +16,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioBottomSheetActionRow
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
-import com.nuvio.app.features.livetv.LiveTvRepository
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -33,7 +31,7 @@ internal fun homeSectionsMenu(onTabSelected: (AppScreenTab) -> Unit): (() -> Uni
     if (!YouTubeHost.available) return null
     var open by remember { mutableStateOf(false) }
     if (open) {
-        val tv by LiveTvRepository.uiState.collectAsStateWithLifecycle()
+        val liveTvTab = rememberLiveTvNavigationTab()
         NuvioModalBottomSheet(
             onDismissRequest = { open = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -54,14 +52,11 @@ internal fun homeSectionsMenu(onTabSelected: (AppScreenTab) -> Unit): (() -> Uni
                 )
             }
             NuvioBottomSheetActionRow(
-                title = stringResource(Res.string.compose_nav_live_tv),
+                title = liveTvTab.label,
                 icon = Icons.Filled.Tv,
                 onClick = {
                     open = false
                     onTabSelected(AppScreenTab.LiveTv)
-                },
-                trailingContent = {
-                    if (!tv.hasPlaylist) Text(stringResource(Res.string.onetube_setup))
                 },
             )
         }

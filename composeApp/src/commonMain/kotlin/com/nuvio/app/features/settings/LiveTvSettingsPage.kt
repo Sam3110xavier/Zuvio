@@ -94,8 +94,11 @@ import nuvio.composeapp.generated.resources.live_tv_xtream_server
 import nuvio.composeapp.generated.resources.live_tv_xtream_title
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.livetv.LiveTvSportsAddonRepository
+import com.nuvio.app.features.youtube.YouTubeHost
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import nuvio.composeapp.generated.resources.live_tv_settings_section_sports_sources
+import nuvio.composeapp.generated.resources.live_tv_sports_hub_navigation_description
+import nuvio.composeapp.generated.resources.live_tv_sports_hub_navigation_title
 import nuvio.composeapp.generated.resources.live_tv_sports_sources_description
 import nuvio.composeapp.generated.resources.live_tv_sports_sources_empty
 import org.jetbrains.compose.resources.stringResource
@@ -104,7 +107,7 @@ internal fun LazyListScope.liveTvSettingsContent(
     isTablet: Boolean,
     uiState: LiveTvUiState,
 ) {
-    if (uiState.hasPlaylist && !com.nuvio.app.features.youtube.YouTubeHost.available) {
+    if (!YouTubeHost.available) {
         item {
             SettingsSection(
                 title = stringResource(Res.string.live_tv_settings_section_navigation),
@@ -113,6 +116,7 @@ internal fun LazyListScope.liveTvSettingsContent(
                 SettingsGroup(isTablet = isTablet) {
                     LiveTvNavigationVisibilityRow(
                         isTablet = isTablet,
+                        isSportsHubOnly = uiState.isSportsHubOnly,
                         enabled = uiState.isNavigationEnabled,
                         onEnabledChanged = LiveTvRepository::setNavigationEnabled,
                     )
@@ -150,17 +154,6 @@ internal fun LazyListScope.liveTvSettingsContent(
 
     item {
         SettingsSection(
-            title = stringResource(Res.string.live_tv_settings_section_sports_sources),
-            isTablet = isTablet,
-        ) {
-            SettingsGroup(isTablet = isTablet) {
-                LiveTvSportsSourcesRows(isTablet)
-            }
-        }
-    }
-
-    item {
-        SettingsSection(
             title = stringResource(Res.string.live_tv_settings_section_playlist),
             isTablet = isTablet,
         ) {
@@ -188,6 +181,17 @@ internal fun LazyListScope.liveTvSettingsContent(
                     isTablet = isTablet,
                     uiState = uiState,
                 )
+            }
+        }
+    }
+
+    item {
+        SettingsSection(
+            title = stringResource(Res.string.live_tv_settings_section_sports_sources),
+            isTablet = isTablet,
+        ) {
+            SettingsGroup(isTablet = isTablet) {
+                LiveTvSportsSourcesRows(isTablet)
             }
         }
     }
@@ -542,6 +546,7 @@ private fun LiveTvProviderSettingsRow(isTablet: Boolean, uiState: LiveTvUiState)
 @Composable
 private fun LiveTvNavigationVisibilityRow(
     isTablet: Boolean,
+    isSportsHubOnly: Boolean,
     enabled: Boolean,
     onEnabledChanged: (Boolean) -> Unit,
 ) {
@@ -560,13 +565,25 @@ private fun LiveTvNavigationVisibilityRow(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
-                text = stringResource(Res.string.live_tv_settings_navigation_title),
+                text = stringResource(
+                    if (isSportsHubOnly) {
+                        Res.string.live_tv_sports_hub_navigation_title
+                    } else {
+                        Res.string.live_tv_settings_navigation_title
+                    },
+                ),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.Medium,
             )
             Text(
-                text = stringResource(Res.string.live_tv_settings_navigation_description),
+                text = stringResource(
+                    if (isSportsHubOnly) {
+                        Res.string.live_tv_sports_hub_navigation_description
+                    } else {
+                        Res.string.live_tv_settings_navigation_description
+                    },
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -861,26 +878,31 @@ private fun LiveTvSportsSourcesRows(isTablet: Boolean) {
     val addonsState by AddonRepository.uiState.collectAsStateWithLifecycle()
     val state by LiveTvSportsAddonRepository.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(addonsState.addons) {
-        LiveTvSportsAddonRepository.syncCatalogs()
+        LiveTvSportsAddonRepository.syncSources()
     }
     val horizontalPadding = if (isTablet) 20.dp else 16.dp
     Text(
         text = stringResource(
-            if (state.catalogs.isEmpty()) Res.string.live_tv_sports_sources_empty
+            if (state.sources.isEmpty()) Res.string.live_tv_sports_sources_empty
             else Res.string.live_tv_sports_sources_description,
         ),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = horizontalPadding, vertical = 14.dp),
     )
-    state.catalogs.forEach { catalog ->
+    val repeatedNames = state.sources.groupingBy { it.name }.eachCount().filterValues { it > 1 }.keys
+    state.sources.forEach { source ->
         SettingsGroupDivider(isTablet = isTablet)
         SettingsSwitchRow(
-            title = catalog.catalogName,
-            description = catalog.addonName,
-            checked = catalog.key in state.enabledKeys,
+            title = source.name,
+            description = if (source.name in repeatedNames) {
+                source.manifestUrl.substringAfter("://").substringBefore('/')
+            } else {
+                ""
+            },
+            checked = source.enabled,
             isTablet = isTablet,
-            onCheckedChange = { enabled -> LiveTvSportsAddonRepository.setEnabled(catalog, enabled) },
+            onCheckedChange = { enabled -> LiveTvSportsAddonRepository.setEnabled(source, enabled) },
         )
     }
 }
