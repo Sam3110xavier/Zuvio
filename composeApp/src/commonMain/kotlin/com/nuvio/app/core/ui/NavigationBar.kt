@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected as tabSelected
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -189,6 +192,7 @@ interface NuvioNavigationBarScope {
         contentDescription: String?,
         modifier: Modifier = Modifier,
         label: String? = null,
+        onLongClick: (() -> Unit)? = null,
     )
 
     @Composable
@@ -227,6 +231,7 @@ private class NuvioNavigationBarScopeImpl(
         contentDescription: String?,
         modifier: Modifier,
         label: String?,
+        onLongClick: (() -> Unit)?,
     ) {
         val tokens = MaterialTheme.nuvio
         val palette = MaterialTheme.themePalette
@@ -247,12 +252,7 @@ private class NuvioNavigationBarScopeImpl(
                     .weight(1f)
                     .clip(RoundedCornerShape(NuvioTokens.Radius.full))
                     .background(selectedBgColor)
-                    .selectable(
-                        selected = selected,
-                        enabled = true,
-                        role = Role.Tab,
-                        onClick = onClick,
-                    )
+                    .navTabAction(selected, onClick, onLongClick)
                     .padding(vertical = itemVerticalPadding),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -432,6 +432,7 @@ private class NuvioClassicNavigationBarScopeImpl(
         contentDescription: String?,
         modifier: Modifier,
         label: String?,
+        onLongClick: (() -> Unit)?,
     ) {
         val tokens = MaterialTheme.nuvio
         val palette = MaterialTheme.themePalette
@@ -446,12 +447,7 @@ private class NuvioClassicNavigationBarScopeImpl(
                     .fillMaxWidth()
                     .weight(1f, fill = false)
                     .clip(tokens.components.navItemShape)
-                    .selectable(
-                        selected = selected,
-                        enabled = true,
-                        role = Role.Tab,
-                        onClick = onClick,
-                    )
+                    .navTabAction(selected, onClick, onLongClick)
                     .padding(NuvioTokens.Space.s10)
                     .size(tokens.components.navIconSize)
                     .then(if (selected) Modifier.gradientMask(palette.accentBrush()) else Modifier),
@@ -530,3 +526,7 @@ private class NuvioClassicNavigationBarScopeImpl(
         }
     }
 }
+
+private fun Modifier.navTabAction(selected: Boolean, click: () -> Unit, hold: (() -> Unit)?): Modifier =
+    if (hold == null) selectable(selected = selected, role = Role.Tab, onClick = click)
+    else semantics { tabSelected = selected }.combinedClickable(role = Role.Tab, onLongClick = hold, onClick = click)

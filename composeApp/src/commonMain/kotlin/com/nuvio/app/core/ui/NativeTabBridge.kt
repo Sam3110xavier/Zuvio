@@ -28,6 +28,7 @@ internal enum class NativeNavigationTab {
     Home,
     Search,
     Library,
+    YouTube,
     LiveTv,
     Settings,
     ;

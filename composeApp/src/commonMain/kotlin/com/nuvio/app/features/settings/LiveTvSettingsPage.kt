@@ -94,6 +94,7 @@ import nuvio.composeapp.generated.resources.live_tv_xtream_server
 import nuvio.composeapp.generated.resources.live_tv_xtream_title
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.livetv.LiveTvSportsAddonRepository
+import com.nuvio.app.features.youtube.YouTubeHost
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import nuvio.composeapp.generated.resources.live_tv_settings_section_sports_sources
 import nuvio.composeapp.generated.resources.live_tv_sports_hub_navigation_description
@@ -106,18 +107,20 @@ internal fun LazyListScope.liveTvSettingsContent(
     isTablet: Boolean,
     uiState: LiveTvUiState,
 ) {
-    item {
-        SettingsSection(
-            title = stringResource(Res.string.live_tv_settings_section_navigation),
-            isTablet = isTablet,
-        ) {
-            SettingsGroup(isTablet = isTablet) {
-                LiveTvNavigationVisibilityRow(
-                    isTablet = isTablet,
-                    isSportsHubOnly = uiState.isSportsHubOnly,
-                    enabled = uiState.isNavigationEnabled,
-                    onEnabledChanged = LiveTvRepository::setNavigationEnabled,
-                )
+    if (!YouTubeHost.available) {
+        item {
+            SettingsSection(
+                title = stringResource(Res.string.live_tv_settings_section_navigation),
+                isTablet = isTablet,
+            ) {
+                SettingsGroup(isTablet = isTablet) {
+                    LiveTvNavigationVisibilityRow(
+                        isTablet = isTablet,
+                        isSportsHubOnly = uiState.isSportsHubOnly,
+                        enabled = uiState.isNavigationEnabled,
+                        onEnabledChanged = LiveTvRepository::setNavigationEnabled,
+                    )
+                }
             }
         }
     }

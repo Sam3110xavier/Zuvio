@@ -1,0 +1,9 @@
+<resources>
+    <string name="download_preview_play">Play downloaded portion</string>
+    <string name="download_preview_wait">Waiting for more video. Playback will continue when more data arrives.</string>
+    <string name="download_preview_paused">End of the available video. Resume the download to keep watching.</string>
+    <string name="download_preview_index">This video may need more data or the complete file to start.</string>
+    <string name="download_preview_unavailable">Cannot preview this file. Try again after more of it downloads.</string>
+    <string name="download_preview_end">End of preview</string>
+    <string name="download_preview_resume">Resume download</string>
+</resources>

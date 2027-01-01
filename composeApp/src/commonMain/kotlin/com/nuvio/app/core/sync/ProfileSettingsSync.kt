@@ -17,6 +17,7 @@ import com.nuvio.app.features.notifications.EpisodeReleaseNotificationsRepositor
 import com.nuvio.app.features.player.PlayerSettingsStorage
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.youtube.YouTubeAccountLinkHost
 import com.nuvio.app.core.ui.CardDepthStyleRepository
 import com.nuvio.app.core.ui.CardDepthStyleStorage
 import com.nuvio.app.core.ui.PosterCardStyleRepository
@@ -38,6 +39,7 @@ import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepositor
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.rpc
 import kotlin.concurrent.Volatile
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -54,13 +56,16 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 
 private const val PUSH_DEBOUNCE_MS = 1500L
+private const val CUSTOM_BACKGROUND_KEY = "custom_profile_background_url"
 
 object ProfileSettingsSync {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -140,13 +145,15 @@ object ProfileSettingsSync {
                         return@withLock false
                     }
                     val remoteSignature = buildSignature(remoteBlob)
+                    val hasCustomBackground = (remoteJson["features"] as? JsonObject)
+                        ?.containsKey(CUSTOM_BACKGROUND_KEY) == true
                     if (remoteSignature == localSignature) {
                         log.d { "pull(profileId=$profileId) — remote matches local" }
                         return@withLock false
                     }
 
                     if (ProfileRepository.activeProfileId != profileId) return@withLock false
-                    applyRemoteBlob(remoteBlob)
+                    applyRemoteBlob(remoteBlob, hasCustomBackground)
                     skipNextPushSignature = currentObservedStateSignature()
                 } finally {
                     isApplyingRemoteBlob = false
@@ -178,6 +185,51 @@ object ProfileSettingsSync {
         }
     }
 
+    suspend fun pushCustomBackground(profileId: Int, url: String?): Boolean {
+        val account = AuthRepository.state.value as? AuthState.Authenticated ?: return false
+        if (account.isAnonymous) return true
+
+        return syncMutex.withLock {
+            if (AuthRepository.state.value != account) return@withLock false
+            try {
+                val params = buildJsonObject {
+                    put("p_profile_id", profileId)
+                    put("p_platform", MOBILE_SYNC_PLATFORM)
+                }
+                val response = SupabaseProvider.client.postgrest
+                    .rpc("sync_pull_profile_settings_blob", params)
+                    .decodeList<SettingsBlobResponse>()
+                    .firstOrNull()
+                if (AuthRepository.state.value != account) return@withLock false
+
+                // Preserve the edited profile's settings even when a different profile is active.
+                val remote = response?.settingsJson.orEmpty()
+                val features = (remote["features"] as? JsonObject).orEmpty()
+                val background = url?.let { JsonPrimitive(it) } ?: JsonNull
+                val settings = JsonObject(
+                    remote + ("features" to JsonObject(features + (CUSTOM_BACKGROUND_KEY to background))),
+                )
+                SupabaseProvider.client.postgrest.rpc(
+                    "sync_push_profile_settings_blob",
+                    buildJsonObject {
+                        params.forEach { (key, value) -> put(key, value) }
+                        put("p_settings_json", settings)
+                        putSyncOriginClientId()
+                    },
+                )
+                if (AuthRepository.state.value == account) {
+                    ProfileRepository.applySyncedCustomBackgroundUrl(profileId, url)
+                }
+                true
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                log.e(error) { "pushCustomBackground(profileId=$profileId) failed" }
+                false
+            }
+        }
+    }
+
     @OptIn(FlowPreview::class)
     private fun observeLocalChangesAndPush() {
         val signatureFlows = listOf(
@@ -201,6 +253,7 @@ object ProfileSettingsSync {
             TrackingSettingsRepository.uiState.map { "trakt_settings" },
             TraktCommentsSettings.enabled.map { "trakt_comments" },
             EpisodeReleaseNotificationsRepository.uiState.map { "episode_release_alerts" },
+            ProfileRepository.state.map { "custom_profile_background_url" },
         )
 
         observeJob = scope.launch {
@@ -239,6 +292,7 @@ object ProfileSettingsSync {
         ensureRepositoriesLoaded()
         return MobileProfileSettingsBlob(
             features = MobileProfileSettingsFeatures(
+                youtubeAccountLink = YouTubeAccountLinkHost.export?.invoke(),
                 themeSettings = ThemeSettingsStorage.exportToSyncPayload(),
                 posterCardStyleSettingsPayload = PosterCardStyleStorage.loadPayload().orEmpty().trim(),
                 customPosterUrlPattern = CustomPosterUrlStorage.loadPattern().orEmpty().trim(),
@@ -270,11 +324,18 @@ object ProfileSettingsSync {
                 notificationsSettings = NotificationsSettingsPayload(
                     episodeReleaseAlertsEnabled = EpisodeReleaseNotificationsRepository.uiState.value.isEnabled,
                 ),
+                customProfileBackgroundUrl = ProfileRepository.state.value.activeProfile?.profileBackgroundUrl,
             ),
         )
     }
 
-    private fun applyRemoteBlob(blob: MobileProfileSettingsBlob) {
+    private fun applyRemoteBlob(blob: MobileProfileSettingsBlob, hasCustomBackground: Boolean) {
+        if (hasCustomBackground) {
+            ProfileRepository.applySyncedCustomBackgroundUrl(
+                profileIndex = ProfileRepository.activeProfileId,
+                url = blob.features.customProfileBackgroundUrl,
+            )
+        }
         ThemeSettingsStorage.replaceFromSyncPayload(blob.features.themeSettings)
         ThemeSettingsRepository.onProfileChanged()
 
@@ -351,6 +412,8 @@ object ProfileSettingsSync {
         TraktCommentsStorage.replaceFromSyncPayload(blob.features.traktCommentsSettings)
         TraktCommentsSettings.onProfileChanged()
 
+        blob.features.youtubeAccountLink?.let { YouTubeAccountLinkHost.apply?.invoke(it) }
+
         EpisodeReleaseNotificationsRepository.applyFromSyncEnabled(blob.features.notificationsSettings.episodeReleaseAlertsEnabled)
     }
 
@@ -381,12 +444,13 @@ object ProfileSettingsSync {
 
 @Serializable
 private data class MobileProfileSettingsBlob(
-    val version: Int = 4,
+    val version: Int = 5,
     val features: MobileProfileSettingsFeatures = MobileProfileSettingsFeatures(),
 )
 
 @Serializable
 private data class MobileProfileSettingsFeatures(
+    @SerialName("youtube_account_link") val youtubeAccountLink: String? = null,
     @SerialName("theme_settings") val themeSettings: JsonObject = JsonObject(emptyMap()),
     @SerialName("poster_card_style_settings_payload") val posterCardStyleSettingsPayload: String = "",
     @SerialName("custom_poster_url_pattern") val customPosterUrlPattern: String = "",
@@ -403,6 +467,7 @@ private data class MobileProfileSettingsFeatures(
     @SerialName("trakt_settings_payload") val traktSettingsPayload: String = "",
     @SerialName("trakt_comments_settings") val traktCommentsSettings: JsonObject = JsonObject(emptyMap()),
     @SerialName("notifications_settings") val notificationsSettings: NotificationsSettingsPayload = NotificationsSettingsPayload(),
+    @SerialName(CUSTOM_BACKGROUND_KEY) val customProfileBackgroundUrl: String? = null,
 )
 
 @Serializable

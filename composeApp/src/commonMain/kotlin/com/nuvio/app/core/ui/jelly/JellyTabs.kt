@@ -1,5 +1,7 @@
 package com.nuvio.app.core.ui.jelly
 
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -164,20 +166,30 @@ internal fun JellyTabTargets(
                 motion.select(visualIndex)
                 item.onClick()
             }
+            val hold = item.onLongClick
+            val target = if (hold == null) {
+                Modifier.selectable(item.selected, interactionSource = null, indication = null, role = Role.Tab, onClick = onClick)
+            } else {
+                Modifier.combinedClickable(
+                    interactionSource = null,
+                    indication = null,
+                    role = Role.Tab,
+                    onLongClick = {
+                        // Stop the parent drag detector from committing a tap on release.
+                        motion.cancel(visualNavIndex(items.indexOfFirst { it.selected }, items.size, isRtl))
+                        hold()
+                    },
+                    onClick = onClick,
+                )
+            }
             Box(
-                modifier = Modifier.weight(1f).fillMaxHeight()
-                    .selectable(
-                        selected = item.selected,
-                        role = Role.Tab,
-                        interactionSource = null,
-                        indication = null,
-                        onClick = onClick,
-                    )
+                modifier = Modifier.weight(1f).fillMaxHeight().then(target)
                     .clearAndSetSemantics {
                         role = Role.Tab
                         selected = item.selected
                         contentDescription = item.label
                         onClick { onClick(); true }
+                        if (hold != null) onLongClick { hold(); true }
                     },
                 contentAlignment = Alignment.Center,
             ) {

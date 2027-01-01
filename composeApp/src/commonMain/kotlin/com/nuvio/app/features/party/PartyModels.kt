@@ -20,6 +20,12 @@ data class PartySource(
     val name: String? = null,
 )
 
+internal fun PartyMedia.oneTubeVideoId(): String? {
+    if (type != "youtube" || metaType != "youtube" || season != null || episode != null) return null
+    val id = videoId ?: metaId.removePrefix("youtube:")
+    return id.takeIf { metaId == "youtube:$it" && it.matches(Regex("[A-Za-z0-9_-]{11}")) }
+}
+
 @Serializable
 data class PartyMedia(
     val type: String,

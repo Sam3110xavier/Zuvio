@@ -165,6 +165,7 @@ object WatchingActions {
             id = entry.parentMetaId,
             type = entry.parentMetaType,
             name = entry.title,
+            releaseInfo = entry.titleReleaseInfo,
             poster = entry.poster,
             season = entry.seasonNumber,
             episode = entry.episodeNumber,
@@ -187,12 +188,22 @@ object WatchingActions {
 
     fun markContinueWatchingWatched(item: ContinueWatchingItem) {
         if (!item.canMarkWatched()) return
-        WatchedRepository.markWatched(item.toWatchedItem())
+        val watched = item.toWatchedItem().let { marker ->
+            if (!marker.releaseInfo.isNullOrBlank()) marker
+            else marker.copy(releaseInfo = MetaDetailsRepository.peek(item.parentMetaType, item.parentMetaId)?.releaseInfo)
+        }
+        if (!item.parentMetaType.isEpisodicType()) {
+            val imdbId = MetaDetailsRepository.peek(watched.type, watched.id)?.imdbId
+            val ids = setOfNotNull(watched.id, imdbId?.takeIf { it.isNotBlank() })
+            if (ids.none { WatchedRepository.isWatched(it, watched.type) }) WatchedRepository.markWatched(watched)
+            WatchProgressRepository.removeMovieProgress(ids, watched.type)
+            return
+        }
+        WatchedRepository.markWatched(watched)
         WatchProgressRepository.clearProgress(
             videoId = item.videoId,
             parentMetaId = item.parentMetaId,
         )
-        if (!item.parentMetaType.isEpisodicType()) return
         actionScope.launch {
             MetaDetailsRepository.fetch(type = item.parentMetaType, id = item.parentMetaId)
                 ?.let { meta -> reconcileSeriesWatchedState(meta) }
@@ -235,6 +246,7 @@ internal fun ContinueWatchingItem.toWatchedItem(markedAtEpochMs: Long = 0L): Wat
     WatchedItem(
         id = parentMetaId,
         type = parentMetaType,
+        releaseInfo = titleReleaseInfo,
         name = episodeTitle?.takeIf { it.isNotBlank() } ?: title,
         poster = episodeThumbnail ?: background ?: poster,
         season = seasonNumber,

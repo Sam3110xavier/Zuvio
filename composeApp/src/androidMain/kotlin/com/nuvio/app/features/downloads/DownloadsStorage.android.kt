@@ -17,6 +17,25 @@ internal actual object DownloadsStorage {
         preferences = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
     }
 
+    // Preview bookmarks never enter watched history or cloud sync.
+    private fun bookmark(fileName: String) = "preview_$fileName"
+
+    fun previewPosition(fileName: String, after: Long): Long? {
+        val prefs = preferences ?: return null
+        val key = bookmark(fileName)
+        return prefs.getLong(key, 0L).takeIf { it > 0 && prefs.getLong(key + "_at", 0L) > after }
+    }
+
+    fun savePreview(fileName: String, position: Long) {
+        val key = bookmark(fileName)
+        preferences?.edit()?.putLong(key, position)?.putLong(key + "_at", System.currentTimeMillis())?.apply()
+    }
+
+    fun clearPreview(fileName: String) {
+        val key = bookmark(fileName)
+        preferences?.edit()?.remove(key)?.remove(key + "_at")?.apply()
+    }
+
     actual fun loadPayload(): String? =
         preferences?.getString(ProfileScopedKey.of(payloadKey), null)
 

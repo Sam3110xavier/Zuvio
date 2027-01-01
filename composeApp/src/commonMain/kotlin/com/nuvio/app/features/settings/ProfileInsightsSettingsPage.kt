@@ -2,47 +2,26 @@
 
 package com.nuvio.app.features.settings
 
-import com.nuvio.app.core.ui.background.LocalAppBackgroundActive
-import com.nuvio.app.core.ui.background.appBackgroundCover
-import com.nuvio.app.core.ui.background.appGlassBackdrop
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.WindowInsets
-import com.nuvio.app.navigation.LocalUseNativeNavigation
-import co.touchlab.kermit.Logger
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.requiredHeight
-import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -51,99 +30,88 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.CollectionsBookmark
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.People
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Sync
-import androidx.compose.material.icons.rounded.Tv
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.foundation.Canvas
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import co.touchlab.kermit.Logger
+import coil3.compose.AsyncImage
 import com.nuvio.app.core.format.resolveReleaseInfoForDisplay
-import com.nuvio.app.core.ui.platformPhysicalTopInset
-import com.nuvio.app.core.ui.NuvioPrimaryButton
-import com.nuvio.app.core.ui.NuvioSurfaceCard
+import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
+import com.nuvio.app.core.ui.NuvioSurfaceCard
 import com.nuvio.app.core.ui.accentBrush
 import com.nuvio.app.core.ui.gradientMask
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.themePalette
-import coil3.compose.AsyncImage
-import com.nuvio.app.core.ui.NuvioAsyncImage
+import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaLookupOutcome
-import com.nuvio.app.features.details.MetaDetails
-import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.details.parseRuntimeMinutes
 import com.nuvio.app.features.downloads.DownloadNetworkGuard
+import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.library.LibraryItem
 import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.library.LibraryUiState
 import com.nuvio.app.features.library.LibraryUpcomingEpisode
-import com.nuvio.app.features.library.libraryUpcomingEpisodesFlow
 import com.nuvio.app.features.library.forceRefreshLibraryReleaseSchedule
+import com.nuvio.app.features.library.libraryUpcomingEpisodesFlow
 import com.nuvio.app.features.library.warmLibraryReleaseSchedule
-import com.nuvio.app.features.profiles.AvatarCatalogItem
 import com.nuvio.app.features.profiles.AvatarRepository
 import com.nuvio.app.features.profiles.NuvioProfile
-import com.nuvio.app.features.profiles.ProfileBackgroundBackdrop
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.profiles.parseHexColor
 import com.nuvio.app.features.profiles.profileAvatarImageUrl
+import com.nuvio.app.features.tracking.TrackingSettingsRepository
 import com.nuvio.app.features.watched.WatchedClock
 import com.nuvio.app.features.watched.WatchedItem
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watched.WatchedUiState
-import com.nuvio.app.features.watched.watchedItemKey
+import com.nuvio.app.features.watched.watchedItemKeys
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.features.watchprogress.WatchProgressUiState
+import com.nuvio.app.features.watchprogress.continueWatchingEntries
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
@@ -152,28 +120,28 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.*
+import nuvio.composeapp.generated.resources.Res
 import org.jetbrains.compose.resources.stringResource
 
 private val profileInsightsLog = Logger.withTag("ProfileInsights")
@@ -186,27 +154,33 @@ internal fun LazyListScope.profileInsightsContent(
     onBack: (() -> Unit)? = null,
 ) {
     item {
-        ProfileInsightsBody(
-            isTablet = isTablet,
-            onSwitchProfile = onSwitchProfile,
-            onEditProfile = onEditProfile,
-            onPosterClick = onPosterClick,
-            onBack = onBack,
-        )
+        val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
+        val profile = profileState.activeProfile
+        key(profile?.userId, profile?.id, profile?.profileIndex) {
+            ProfileInsightsBody(
+                activeProfile = profile,
+                isTablet = isTablet,
+                onSwitchProfile = onSwitchProfile,
+                onEditProfile = onEditProfile,
+                onPosterClick = onPosterClick,
+                onBack = onBack,
+            )
+        }
     }
 }
 
 @Composable
 private fun ProfileInsightsBody(
+    activeProfile: NuvioProfile?,
     isTablet: Boolean,
     onSwitchProfile: (() -> Unit)?,
     onEditProfile: (() -> Unit)?,
     onPosterClick: ((MetaPreview) -> Unit)?,
     onBack: (() -> Unit)? = null,
 ) {
-    val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
     val avatars by AvatarRepository.avatars.collectAsStateWithLifecycle()
     remember {
+        TrackingSettingsRepository.ensureLoaded()
         WatchProgressRepository.ensureLoaded()
         WatchedRepository.ensureLoaded()
     }
@@ -226,7 +200,8 @@ private fun ProfileInsightsBody(
         AvatarRepository.fetchAvatars()
     }
 
-    val activeProfile = profileState.activeProfile
+    // Profiles in two accounts can share a numeric index. Never reuse the other account's UI state.
+    val profileOwner = activeProfile?.let { it.userId.ifBlank { it.id } }.orEmpty()
     val activeProfileIndex = activeProfile?.profileIndex ?: ProfileRepository.activeProfileId
     val avatarItem = remember(activeProfile?.avatarId, avatars) {
         activeProfile
@@ -245,8 +220,8 @@ private fun ProfileInsightsBody(
     val ongoingTitle = stringResource(Res.string.profile_insights_stat_ongoing)
     val libraryTitle = stringResource(Res.string.profile_insights_stat_library)
     val upcomingTitle = stringResource(Res.string.profile_insights_stat_upcoming)
-    val core by produceState(
-        ProfileInsightsSnapshotCache.coreFor(activeProfileIndex),
+    val activeCore by produceState(
+        ProfileInsightsSnapshotCache.coreFor(profileOwner, activeProfileIndex, todayIsoDate),
         activeProfileIndex,
         todayIsoDate,
         continueTitle,
@@ -257,21 +232,33 @@ private fun ProfileInsightsBody(
         upcomingTitle,
     ) {
         val profileIndex = activeProfileIndex
+        var initial = true
         combine(
-            WatchProgressRepository.uiState.map { it.entries }.distinctUntilChanged { old, new -> old === new },
+            WatchProgressRepository.uiState,
             WatchedRepository.uiState.map { it.items }.distinctUntilChanged { old, new -> old === new },
             WatchedRepository.fullyWatchedSeriesKeys.distinctUntilChanged { old, new -> old === new },
             LibraryRepository.uiState.map { it.items }.distinctUntilChanged { old, new -> old === new },
-        ) { progressEntries, watchedItems, fullyWatchedKeys, libraryItems ->
-            ProfileInsightsCoreInputs(progressEntries, watchedItems, fullyWatchedKeys, libraryItems)
+            TrackingSettingsRepository.uiState.map { it.continueWatchingDaysCap }.distinctUntilChanged(),
+        ) { progress, watchedItems, fullyWatchedKeys, libraryItems, daysCap ->
+            val cutoff = WatchProgressRepository.activeProviderContinueWatchingCutoffEpochMs(
+                daysCap = daysCap, nowEpochMs = WatchedClock.nowEpochMs(),
+            )
+            ProfileInsightsCoreInputs(progress, watchedItems, fullyWatchedKeys, libraryItems, cutoff)
         }
-            .debounce(ProfileInsightsCoreDebounceMs)
+            .debounce {
+                if (initial) {
+                    initial = false
+                    0L
+                } else 100L
+            }
             .mapLatest { inputs ->
                 withContext(Dispatchers.Default) {
                     try {
                         buildProfileInsightsCore(
                             profileIndex = profileIndex,
-                            watchProgressState = WatchProgressUiState(entries = inputs.progressEntries),
+                            profileOwner = profileOwner,
+                            watchProgressState = inputs.watchProgressState,
+                            continueCutoff = inputs.continueCutoff,
                             watchedState = WatchedUiState(items = inputs.watchedItems),
                             fullyWatchedSeriesKeys = inputs.fullyWatchedSeriesKeys,
                             libraryState = LibraryUiState(items = inputs.libraryItems),
@@ -298,7 +285,6 @@ private fun ProfileInsightsBody(
                 }
             }
     }
-    val activeCore = core?.takeIf { snapshot -> snapshot.profileIndex == activeProfileIndex }
     val titleFacts by ProfileTitleFactsStore.facts.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) {
         ProfileTitleFactsStore.ensureLoaded()
@@ -318,17 +304,15 @@ private fun ProfileInsightsBody(
         ProfileInsightsSnapshotCache.rememberStats(source, computed)
         value = computed
     }
-    val stats = remember(resolvedStats, upcomingEpisodes) {
-        (resolvedStats ?: emptyProfileInsightsStats()).copy(upcomingCount = upcomingEpisodes.size)
-    }
+    val stats = resolvedStats ?: activeCore?.baseStats ?: remember { emptyProfileInsightsStats() }
     val hydrationRequest = activeCore?.hydrationRequest
-    LaunchedEffect(hydrationRequest) {
+    val retry by ProfileInsightsRefresher.retry.collectAsStateWithLifecycle()
+    LaunchedEffect(hydrationRequest, retry) {
         hydrationRequest?.let { request -> ProfileTitleFactsStore.hydrate(request) }
     }
     val refreshContext = ProfileInsightsRefreshContext(
         profileId = activeProfileIndex,
         libraryItems = libraryState.items,
-        hydrationRequest = hydrationRequest,
     )
     SideEffect {
         ProfileInsightsRefresher.bind(refreshContext)
@@ -375,49 +359,67 @@ private fun ProfileInsightsBody(
         )
     }
     var selectedInsightCollection by remember { mutableStateOf<ProfileInsightCollection?>(null) }
-    LaunchedEffect(activeProfileIndex) {
-        selectedInsightCollection = null
-    }
-    val isCollectionAvailable: (ProfileInsightCollectionKind) -> Boolean = { kind ->
-        insightCollections[kind]?.items?.isNotEmpty() == true
-    }
-    val onCollectionClick: (ProfileInsightCollectionKind) -> Unit = { kind ->
-        selectedInsightCollection = insightCollections[kind]
-            ?.takeIf { collection -> collection.items.isNotEmpty() }
-    }
-    Column(modifier = Modifier.fillMaxWidth()) {
-        ProfileInsightsHero(
-            profile = activeProfile,
-            avatarItem = avatarItem,
-            profileName = profileName,
-            isTablet = isTablet,
-            stats = stats,
-            isCollectionAvailable = isCollectionAvailable,
-            onCollectionClick = onCollectionClick,
-            onEditProfile = onEditProfile,
-            onSwitchProfile = onSwitchProfile,
-            onBack = onBack.takeUnless { isTablet },
-        )
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = if (isTablet) 18.dp else 14.dp),
-            verticalArrangement = Arrangement.spacedBy(if (isTablet) 18.dp else 14.dp),
-        ) {
-            ProfileInsightsRefreshStatusRow(
-                refreshedAtEpochMs = refreshedAtByProfile[activeProfileIndex],
-                failedGenreTitleCount = failedGenreTitleCount,
-                factsProgress = factsProgress,
-                isRefreshing = isRefreshing,
-                onRefresh = ProfileInsightsRefresher::refresh,
-            )
-            ProfileWatchTimeRow(stats = stats)
-            SettingsSection(
-                title = stringResource(Res.string.profile_insights_section_taste),
-                isTablet = isTablet,
-            ) {
-                ProfileTasteCard(stats = stats, factsProgress = factsProgress)
+    val colors = MaterialTheme.nuvio.colors
+    val inset = if (onBack != null) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp else 0.dp
+    Column(
+        Modifier.fillMaxWidth().padding(top = inset),
+        verticalArrangement = Arrangement.spacedBy(if (isTablet) 18.dp else 14.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (onBack != null) {
+                ProfileHeaderIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(Res.string.action_back), onBack)
             }
+            val accent = activeProfile?.avatarColorHex?.let(::parseHexColor) ?: colors.accent
+            ProfileHeroAvatar(
+                profileName = profileName,
+                avatarImageUrl = activeProfile?.let { profileAvatarImageUrl(it, avatarItem) },
+                avatarColor = accent,
+                avatarBackgroundColor = avatarItem?.bgColor?.let(::parseHexColor) ?: accent,
+                isTablet = isTablet,
+            )
+            Text(
+                stringResource(Res.string.profile_stats_greeting, profileName),
+                style = if (isTablet) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold, color = colors.textPrimary, modifier = Modifier.weight(1f),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            if (onSwitchProfile != null) {
+                ProfileHeaderIconButton(Icons.Rounded.People, stringResource(Res.string.profile_insights_switch_profile), onSwitchProfile)
+            }
+            if (onEditProfile != null) {
+                ProfileHeaderIconButton(Icons.Rounded.Edit, stringResource(Res.string.profile_insights_edit_profile), onEditProfile)
+            }
+        }
+        val review = stats.review
+        if (review != null) {
+            ProfileMovieDashboard(review) { title, ids ->
+                val items = ids.mapNotNull { id ->
+                    val film = review.byId[id] ?: return@mapNotNull null
+                    ProfileInsightPosterItem(
+                        id = "movie:$id", title = film.title, imageUrl = film.poster,
+                        releaseInfo = film.releaseYear?.toString(), lookupType = "movie", lookupId = id,
+                        secondaryText = film.rating?.let { "★ $it" },
+                    )
+                }
+                if (items.isNotEmpty()) selectedInsightCollection = ProfileInsightCollection(title, "", items)
+            }
+        } else {
+            CircularProgressIndicator(Modifier.size(24.dp).align(Alignment.CenterHorizontally), strokeWidth = 2.dp)
+        }
+        ProfileViewingTotals(stats, insightCollections) { selectedInsightCollection = it }
+        ProfileInsightsRefreshStatusRow(
+            refreshedAtEpochMs = refreshedAtByProfile[activeProfileIndex],
+            failedGenreTitleCount = failedGenreTitleCount,
+            factsProgress = factsProgress,
+            isRefreshing = isRefreshing,
+            onRefresh = ProfileInsightsRefresher::refresh,
+        )
+        SettingsSection(
+            title = stringResource(Res.string.profile_insights_section_taste),
+            isTablet = isTablet,
+        ) {
+            ProfileTasteCard(stats = stats, factsProgress = factsProgress)
         }
     }
 
@@ -440,336 +442,19 @@ private fun ProfileHeaderIconButton(
 ) {
     Box(
         modifier = Modifier
-            .size(40.dp)
+            .size(44.dp)
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.14f))
-            .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+            .background(MaterialTheme.nuvio.colors.surfaceCard)
+            .border(1.dp, MaterialTheme.nuvio.colors.borderSubtle, CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = Color.White,
+            tint = MaterialTheme.nuvio.colors.textPrimary,
             modifier = Modifier.size(18.dp),
         )
-    }
-}
-
-@Composable
-private fun ProfileInsightsHero(
-    profile: NuvioProfile?,
-    avatarItem: AvatarCatalogItem?,
-    profileName: String,
-    isTablet: Boolean,
-    stats: ProfileInsightsStats,
-    isCollectionAvailable: (ProfileInsightCollectionKind) -> Boolean,
-    onCollectionClick: (ProfileInsightCollectionKind) -> Unit,
-    onEditProfile: (() -> Unit)?,
-    onSwitchProfile: (() -> Unit)?,
-    onBack: (() -> Unit)? = null,
-) {
-    if (isTablet) {
-        ProfileInsightsHeroBounded(
-            profile = profile,
-            avatarItem = avatarItem,
-            profileName = profileName,
-            stats = stats,
-            isCollectionAvailable = isCollectionAvailable,
-            onCollectionClick = onCollectionClick,
-            onEditProfile = onEditProfile,
-            onSwitchProfile = onSwitchProfile,
-        )
-    } else {
-        ProfileInsightsHeroCinematic(
-            profile = profile,
-            avatarItem = avatarItem,
-            profileName = profileName,
-            stats = stats,
-            isCollectionAvailable = isCollectionAvailable,
-            onCollectionClick = onCollectionClick,
-            onEditProfile = onEditProfile,
-            onSwitchProfile = onSwitchProfile,
-            onBack = onBack,
-        )
-    }
-}
-
-@Composable
-private fun ProfileInsightsHeroBounded(
-    profile: NuvioProfile?,
-    avatarItem: AvatarCatalogItem?,
-    profileName: String,
-    stats: ProfileInsightsStats,
-    isCollectionAvailable: (ProfileInsightCollectionKind) -> Boolean,
-    onCollectionClick: (ProfileInsightCollectionKind) -> Unit,
-    onEditProfile: (() -> Unit)?,
-    onSwitchProfile: (() -> Unit)?,
-) {
-    val tokens = MaterialTheme.nuvio
-    val accent = profile?.avatarColorHex?.let(::parseHexColor) ?: tokens.colors.accent
-    val avatarImageUrl = remember(profile, avatarItem) {
-        profile?.let { profileAvatarImageUrl(it, avatarItem) }
-    }
-    val shape = RoundedCornerShape(34.dp)
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(320.dp)
-            .clip(shape)
-            .border(1.dp, Color.White.copy(alpha = 0.12f), shape),
-    ) {
-        if (profile != null) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .appGlassBackdrop(shape)
-                    .background(tokens.colors.surface, shape),
-            )
-        } else {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(
-                        Brush.linearGradient(
-                            listOf(Color(0xFF0E1727), accent.copy(alpha = 0.42f), tokens.colors.surface),
-                        ),
-                    ),
-            )
-        }
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.20f), Color.Black.copy(alpha = 0.88f)),
-                        startY = 0f,
-                        endY = Float.POSITIVE_INFINITY,
-                    ),
-                ),
-        )
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.BottomStart)
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            ProfileHeroAvatar(
-                profileName = profileName,
-                avatarImageUrl = avatarImageUrl,
-                avatarColor = accent,
-                avatarBackgroundColor = avatarItem?.bgColor?.let(::parseHexColor) ?: accent,
-                isTablet = true,
-            )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(28.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (onSwitchProfile != null) {
-                    ProfileHeaderIconButton(
-                        icon = Icons.Rounded.People,
-                        contentDescription = stringResource(Res.string.profile_insights_switch_profile),
-                        onClick = onSwitchProfile,
-                    )
-                }
-                Text(
-                    text = stringResource(Res.string.profile_insights_title, profileName),
-                    style = MaterialTheme.typography.displaySmall,
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (onEditProfile != null) {
-                    ProfileHeaderIconButton(
-                        icon = Icons.Rounded.Edit,
-                        contentDescription = stringResource(Res.string.profile_insights_edit_profile),
-                        onClick = onEditProfile,
-                    )
-                }
-            }
-            ProfileMetricPillRow(
-                stats = stats,
-                isCollectionAvailable = isCollectionAvailable,
-                onCollectionClick = onCollectionClick,
-                centerWhenFits = true,
-            )
-        }
-    }
-}
-
-@Composable
-private fun ProfileInsightsHeroCinematic(
-    profile: NuvioProfile?,
-    avatarItem: AvatarCatalogItem?,
-    profileName: String,
-    stats: ProfileInsightsStats,
-    isCollectionAvailable: (ProfileInsightCollectionKind) -> Boolean,
-    onCollectionClick: (ProfileInsightCollectionKind) -> Unit,
-    onEditProfile: (() -> Unit)?,
-    onSwitchProfile: (() -> Unit)?,
-    onBack: (() -> Unit)? = null,
-) {
-    val tokens = MaterialTheme.nuvio
-    val accent = profile?.avatarColorHex?.let(::parseHexColor) ?: tokens.colors.accent
-    val avatarImageUrl = remember(profile, avatarItem) {
-        profile?.let { profileAvatarImageUrl(it, avatarItem) }
-    }
-
-    val bleedsUnderNativeNavBar = LocalUseNativeNavigation.current
-    val floatingChromeTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .aspectRatio(1f),
-    ) {
-        BoxWithConstraints(modifier = Modifier.matchParentSize()) {
-            if (profile != null) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .appBackgroundCover(Color.Transparent),
-                )
-            }
-            val leftInset = tokens.spacing.screenHorizontal + 40.dp
-            val rightInset = tokens.spacing.screenHorizontal + 160.dp
-            val bleedWidth = maxWidth + leftInset + rightInset
-            val topExtension = if (bleedsUnderNativeNavBar) 56.dp else 0.dp
-            val extendedHeight = maxHeight + topExtension
-
-            Box(
-                modifier = Modifier
-                    .requiredWidth(bleedWidth)
-                    .requiredHeight(extendedHeight)
-                    .offset(x = -leftInset, y = -topExtension),
-            ) {
-                if (profile != null) {
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(
-                                        Color(0xFF0E1727),
-                                        accent.copy(alpha = 0.42f),
-                                        tokens.colors.surface,
-                                    ),
-                                ),
-                            ),
-                    )
-                }
-                if (!LocalAppBackgroundActive.current) Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    Color.Black.copy(alpha = 0.20f),
-                                    Color.Black.copy(alpha = 0.88f),
-                                ),
-                                startY = 0f,
-                                endY = Float.POSITIVE_INFINITY,
-                            ),
-                        ),
-                )
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.BottomStart)
-                    .padding(horizontal = 18.dp)
-                    .padding(bottom = 140.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                ProfileHeroAvatar(
-                    profileName = profileName,
-                    avatarImageUrl = avatarImageUrl,
-                    avatarColor = accent,
-                    avatarBackgroundColor = avatarItem?.bgColor?.let(::parseHexColor) ?: accent,
-                    isTablet = false,
-                )
-                Text(
-                    text = stringResource(Res.string.profile_insights_title, profileName),
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-
-            ProfileMetricPillRow(
-                stats = stats,
-                isCollectionAvailable = isCollectionAvailable,
-                onCollectionClick = onCollectionClick,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(bottom = 18.dp),
-                edgeInset = 18.dp,
-            )
-
-            if (onBack != null) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(top = floatingChromeTop, start = 18.dp),
-                ) {
-                    ProfileHeaderIconButton(
-                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = stringResource(Res.string.action_back),
-                        onClick = onBack,
-                    )
-                }
-                Text(
-                    text = stringResource(Res.string.compose_settings_page_profile),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color.White,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = floatingChromeTop + 9.dp),
-                )
-            }
-
-            if (onEditProfile != null) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(bottom = 140.dp, end = 18.dp),
-                ) {
-                    ProfileHeaderIconButton(
-                        icon = Icons.Rounded.Edit,
-                        contentDescription = stringResource(Res.string.profile_insights_edit_profile),
-                        onClick = onEditProfile,
-                    )
-                }
-            }
-
-            if (onSwitchProfile != null) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(bottom = 140.dp, start = 18.dp),
-                ) {
-                    ProfileHeaderIconButton(
-                        icon = Icons.Rounded.People,
-                        contentDescription = stringResource(Res.string.profile_insights_switch_profile),
-                        onClick = onSwitchProfile,
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -781,7 +466,7 @@ private fun ProfileHeroAvatar(
     avatarBackgroundColor: Color,
     isTablet: Boolean,
 ) {
-    val size = if (isTablet) 92.dp else 78.dp
+    val size = if (isTablet) 52.dp else 38.dp
     Box(
         modifier = Modifier
             .size(size)
@@ -818,203 +503,45 @@ private fun ProfileHeroAvatar(
 }
 
 @Composable
-private fun ProfileMetricPillRow(
+private fun ProfileViewingTotals(
     stats: ProfileInsightsStats,
-    isCollectionAvailable: (ProfileInsightCollectionKind) -> Boolean,
-    onCollectionClick: (ProfileInsightCollectionKind) -> Unit,
-    modifier: Modifier = Modifier,
-    edgeInset: Dp = 18.dp,
-    centerWhenFits: Boolean = false,
+    collections: Map<ProfileInsightCollectionKind, ProfileInsightCollection>,
+    onOpen: (ProfileInsightCollection) -> Unit,
 ) {
-    val pills = listOf(
-        ProfileMetricPillSpec(
-            icon = Icons.Rounded.PlayArrow,
-            value = stats.continueCount.toString(),
-            label = stringResource(Res.string.profile_insights_hero_continue),
-            collectionKind = ProfileInsightCollectionKind.Continue,
-        ),
-        ProfileMetricPillSpec(
-            icon = Icons.Rounded.CollectionsBookmark,
-            value = stats.libraryCount.toString(),
-            label = stringResource(Res.string.profile_insights_hero_library),
-            collectionKind = ProfileInsightCollectionKind.Library,
-        ),
-        ProfileMetricPillSpec(
-            icon = Icons.Rounded.CalendarMonth,
-            value = stats.upcomingCount.toString(),
-            label = stringResource(Res.string.profile_insights_hero_upcoming),
-            collectionKind = ProfileInsightCollectionKind.Upcoming,
-        ),
-        ProfileMetricPillSpec(
-            icon = Icons.Rounded.Movie,
-            value = stats.watchedMovieCount.toString(),
-            label = stringResource(Res.string.profile_insights_hero_watched),
-            collectionKind = ProfileInsightCollectionKind.Watched,
-        ),
-        ProfileMetricPillSpec(
-            icon = Icons.Rounded.Favorite,
-            value = stats.completedCount.toString(),
-            label = stringResource(Res.string.profile_insights_stat_completed),
-            collectionKind = ProfileInsightCollectionKind.Completed,
-        ),
-        ProfileMetricPillSpec(
-            icon = Icons.Rounded.Sync,
-            value = stats.ongoingSeriesCount.toString(),
-            label = stringResource(Res.string.profile_insights_stat_ongoing),
-            collectionKind = ProfileInsightCollectionKind.Ongoing,
-        ),
-        ProfileMetricPillSpec(
-            icon = Icons.Rounded.Tv,
-            value = stats.episodesWatchedCount.toString(),
-            label = stringResource(Res.string.profile_insights_hero_episodes),
-            collectionKind = null,
-        ),
-    )
-
-    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val pillCount = pills.size
-        val contentWidth = ProfileMetricPillWidth * pillCount + ProfileMetricPillGap * (pillCount - 1)
-        val fits = contentWidth + edgeInset * 2 <= maxWidth
-        val pillContent: @Composable () -> Unit = {
-            pills.forEach { pill ->
-                ProfileMetricPill(
-                    spec = pill,
-                    onClick = pill.collectionKind
-                        ?.takeIf(isCollectionAvailable)
-                        ?.let { kind -> { onCollectionClick(kind) } },
-                )
-            }
-        }
-        if (fits && centerWhenFits) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(ProfileMetricPillGap, Alignment.CenterHorizontally),
-            ) { pillContent() }
-        } else {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .profileHorizontalEdgeFade(edgeInset)
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(ProfileMetricPillGap),
-            ) {
-                Spacer(modifier = Modifier.width((edgeInset - ProfileMetricPillGap).coerceAtLeast(0.dp)))
-                pillContent()
-                Spacer(modifier = Modifier.width((edgeInset - ProfileMetricPillGap).coerceAtLeast(0.dp)))
-            }
+    val colors = MaterialTheme.nuvio.colors
+    val timedMovies = stats.review?.timed?.size ?: 0
+    fun metric(kind: ProfileInsightCollectionKind, label: String): ProfileMetric {
+        val collection = collections.getValue(kind)
+        return ProfileMetric(label, collection.items.size.toString(),
+            onClick = collection.takeIf { it.items.isNotEmpty() }?.let { { onOpen(it) } })
+    }
+    NuvioSurfaceCard {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(stringResource(Res.string.profile_stats_time_total), style = MaterialTheme.typography.titleMedium,
+                color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
+            Text(profileRuntimeLabel(stats.trackedDurationMs), style = MaterialTheme.typography.headlineMedium,
+                color = colors.textPrimary, fontWeight = FontWeight.Bold)
+            Text(stringResource(Res.string.profile_stats_coverage, timedMovies + stats.timedEpisodes,
+                stats.watchedMovieCount + stats.episodesWatchedCount), color = colors.textSecondary,
+                style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(Res.string.profile_stats_time_note), style = MaterialTheme.typography.bodySmall,
+                color = colors.textMuted)
         }
     }
-}
-
-private val ProfileMetricPillWidth = 96.dp
-private val ProfileMetricPillGap = 10.dp
-
-private fun Modifier.profileHorizontalEdgeFade(fadeWidth: Dp): Modifier =
-    if (fadeWidth <= 0.dp) this else this
-        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-        .drawWithContent {
-            drawContent()
-            val fade = fadeWidth.toPx().coerceAtMost(size.width / 2f)
-            drawRect(
-                brush = Brush.horizontalGradient(
-                    0f to Color.Transparent,
-                    (fade / size.width) to Color.Black,
-                    (1f - fade / size.width) to Color.Black,
-                    1f to Color.Transparent,
-                ),
-                blendMode = BlendMode.DstIn,
-            )
-        }
-
-private data class ProfileMetricPillSpec(
-    val icon: ImageVector,
-    val value: String,
-    val label: String,
-    val collectionKind: ProfileInsightCollectionKind?,
-)
-
-@Composable
-private fun ProfileMetricPill(
-    spec: ProfileMetricPillSpec,
-    onClick: (() -> Unit)?,
-) {
-    Column(
-        modifier = Modifier
-            .width(ProfileMetricPillWidth)
-            .clip(RoundedCornerShape(18.dp))
-            .background(Color.White.copy(alpha = 0.14f))
-            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(18.dp))
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 12.dp, vertical = 14.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Icon(
-            imageVector = spec.icon,
-            contentDescription = null,
-            modifier = Modifier.size(18.dp),
-            tint = Color.White,
-        )
-        Text(
-            text = spec.value,
-            autoSize = TextAutoSize.StepBased(
-                minFontSize = 14.sp,
-                maxFontSize = MaterialTheme.typography.titleLarge.fontSize,
-            ),
-            style = MaterialTheme.typography.titleLarge,
-            color = Color.White,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-        )
-        Text(
-            text = spec.label,
-            style = MaterialTheme.typography.labelSmall,
-            color = Color.White.copy(alpha = 0.72f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-private fun ProfileWatchTimeRow(stats: ProfileInsightsStats) {
-    val tokens = MaterialTheme.nuvio
-    Surface(
-        modifier = Modifier.fillMaxWidth().appGlassBackdrop(tokens.shapes.card),
-        color = tokens.colors.surface,
-        shape = tokens.shapes.card,
-        border = BorderStroke(1.dp, tokens.colors.borderSubtle),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text(
-                text = stringResource(Res.string.profile_insights_stat_time),
-                style = MaterialTheme.typography.titleMedium,
-                color = tokens.colors.textPrimary,
-                fontWeight = FontWeight.Medium,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                text = profileInsightDurationLabel(stats.trackedDurationMs),
-                style = MaterialTheme.typography.displayMedium,
-                color = tokens.colors.textPrimary,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-            )
-            Text(
-                text = stringResource(Res.string.profile_insights_stat_time_caption),
-                style = MaterialTheme.typography.bodySmall,
-                color = tokens.colors.textMuted,
-                textAlign = TextAlign.Center,
-            )
-        }
-    }
+    Text(stringResource(Res.string.profile_stats_more), style = MaterialTheme.typography.titleLarge,
+        color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
+    ProfileMetricGrid(listOf(
+        ProfileMetric(
+            stringResource(Res.string.profile_insights_hero_episodes), stats.episodesWatchedCount.toString(),
+            stringResource(Res.string.profile_stats_coverage, stats.timedEpisodes, stats.episodesWatchedCount) +
+                if (stats.timedEpisodes > 0) " · ${profileRuntimeLabel(stats.episodeDurationMs)}" else "",
+        ),
+        metric(ProfileInsightCollectionKind.Completed, stringResource(Res.string.profile_stats_finished)),
+        metric(ProfileInsightCollectionKind.Ongoing, stringResource(Res.string.profile_stats_started)),
+        metric(ProfileInsightCollectionKind.Continue, stringResource(Res.string.profile_insights_hero_continue)),
+        metric(ProfileInsightCollectionKind.Library, stringResource(Res.string.profile_insights_hero_library)),
+        metric(ProfileInsightCollectionKind.Upcoming, stringResource(Res.string.profile_insights_hero_upcoming)),
+    ))
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1027,6 +554,11 @@ private fun ProfileInsightCollectionSheet(
 ) {
     val tokens = MaterialTheme.nuvio
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var query by remember(collection) { mutableStateOf("") }
+    val matching = remember(collection, query) {
+        val term = query.trim()
+        if (term.isEmpty()) collection.items else collection.items.filter { it.title.contains(term, ignoreCase = true) }
+    }
     NuvioModalBottomSheet(
         scrollContent = false,
         onDismissRequest = onDismiss,
@@ -1049,12 +581,22 @@ private fun ProfileInsightCollectionSheet(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = stringResource(Res.string.profile_insights_collection_count, collection.items.size),
+                    text = stringResource(Res.string.profile_insights_collection_count, matching.size),
                     style = MaterialTheme.typography.bodyMedium,
                     color = tokens.colors.textMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+            }
+            if (collection.items.size > 8) {
+                OutlinedTextField(
+                    value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text(stringResource(Res.string.compose_nav_search)) },
+                    singleLine = true, shape = RoundedCornerShape(16.dp),
+                )
+            }
+            if (matching.isEmpty()) {
+                Text(stringResource(Res.string.profile_stats_no_results), color = tokens.colors.textSecondary)
             }
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(if (isTablet) 132.dp else 104.dp),
@@ -1065,7 +607,7 @@ private fun ProfileInsightCollectionSheet(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 items(
-                    items = collection.items,
+                    items = matching,
                     key = { item -> item.id },
                 ) { item ->
                     ProfileInsightPosterTile(
@@ -1097,7 +639,8 @@ private fun ProfileInsightPosterTile(
         item.releaseInfo?.trim()?.takeIf { it.isNotBlank() }
     }
     val cachedMeta = remember(item.id, item.lookupType, item.lookupId) {
-        profileCachedMeta(item.lookupType, item.lookupId)
+        if (initialImageUrl != null && initialReleaseInfo != null && item.title.profileDisplayName(item.lookupId) != null) null
+        else profileCachedMeta(item.lookupType, item.lookupId)
     }
     val cachedImageUrl = remember(item.id, initialImageUrl, cachedMeta) {
         initialImageUrl ?: cachedMeta.profileMetaArtworkUrl()
@@ -1612,15 +1155,15 @@ private fun ProfileTasteBalanceBar(stats: ProfileInsightsStats) {
             val movieLeaning = stats.movieShare >= 0.5f
             val accentBrush = MaterialTheme.themePalette.accentBrush()
             val mutedBrush = SolidColor(tokens.colors.textMuted.copy(alpha = 0.42f))
-            Box(
+            if (stats.movieShare > 0f) Box(
                 modifier = Modifier
-                    .weight(stats.movieShare.coerceIn(0.05f, 0.95f))
+                    .weight(stats.movieShare)
                     .fillMaxSize()
                     .background(if (movieLeaning) accentBrush else mutedBrush),
             )
-            Box(
+            if (stats.movieShare < 1f) Box(
                 modifier = Modifier
-                    .weight((1f - stats.movieShare).coerceIn(0.05f, 0.95f))
+                    .weight(1f - stats.movieShare)
                     .fillMaxSize()
                     .background(if (movieLeaning) mutedBrush else accentBrush),
             )
@@ -1690,35 +1233,18 @@ private fun ProfileTasteDnaChip(
     }
 }
 
-@Composable
-private fun profileInsightDurationLabel(durationMs: Long): String {
-    val totalMinutes = (durationMs / ProfileInsightsMinuteMs).coerceAtLeast(0L)
-    if (totalMinutes <= 0L) return stringResource(Res.string.profile_insights_minutes, 0)
-
-    val formatted = if (totalMinutes < 60L) {
-        stringResource(Res.string.profile_insights_minutes, totalMinutes.toInt())
-    } else {
-        val totalHours = (totalMinutes + 30L) / 60L
-        val days = totalHours / 24L
-        val hours = totalHours % 24L
-        when {
-            days > 0L && hours > 0L ->
-                stringResource(Res.string.profile_insights_days_hours, days.toInt(), hours.toInt())
-            days > 0L -> stringResource(Res.string.profile_insights_days, days.toInt())
-            else -> stringResource(Res.string.profile_insights_hours, totalHours.toInt())
-        }
-    }
-    return "~$formatted"
-}
-
 private class ProfileInsightsCore(
     val profileIndex: Int,
-    private val baseStats: ProfileInsightsStats,
+    val profileOwner: String,
+    val day: String,
+    val baseStats: ProfileInsightsStats,
     val collections: Map<ProfileInsightCollectionKind, ProfileInsightCollection>,
     private val typeBalance: ProfileTypeBalance,
     private val libraryGenresByKey: Map<String, List<String>>,
     private val progressDurationByKey: Map<String, Long>,
-    private val watchedDurationRefs: List<ProfileWatchedDurationRef>,
+    private val calendar: ProfileMovieCalendar,
+    private val libraryRatings: Map<String, Double>,
+    private val watchedDurationRefs: Map<String, ProfileWatchedDurationRef>,
     val hydrationRequest: ProfileTitleHydrationRequest,
 ) {
     suspend fun resolveStats(facts: Map<String, ProfileTitleFacts>): ProfileInsightsStats {
@@ -1733,8 +1259,26 @@ private class ProfileInsightsCore(
             libraryGenresByKey = libraryGenresByKey,
             facts = facts,
         )
+        val movies = collections.getValue(ProfileInsightCollectionKind.Watched).items.map { item ->
+            val id = checkNotNull(item.lookupId)
+            val key = "movie:$id"
+            val meta = facts[key]
+            ProfileMovie(
+                id = id,
+                title = item.title.profileDisplayName(id) ?: meta?.title ?: item.title,
+                poster = item.imageUrl ?: meta?.poster,
+                runtimeMs = watchTime.movies[key],
+                rating = meta?.rating ?: libraryRatings[id],
+                releaseYear = item.releaseInfo.profileMovieYear() ?: meta?.year,
+                genres = libraryGenresByKey[key] ?: meta?.genres.orEmpty(),
+                directors = meta?.directors.orEmpty(),
+            )
+        }
         return baseStats.copy(
+            review = ProfileMovieReview(movies, calendar),
             trackedDurationMs = watchTime.totalMs,
+            episodeDurationMs = watchTime.seriesMs,
+            timedEpisodes = watchTime.timedEpisodes,
             movieWatchTimeShare = watchTime.movieShare,
             tasteSegments = segments,
             topGenre = segments.firstOrNull()?.label,
@@ -1754,8 +1298,8 @@ private object ProfileInsightsSnapshotCache {
     private var statsSource: ProfileInsightsCore? = null
     private var stats: ProfileInsightsStats? = null
 
-    fun coreFor(profileIndex: Int): ProfileInsightsCore? =
-        core?.takeIf { snapshot -> snapshot.profileIndex == profileIndex }
+    fun coreFor(owner: String, profileIndex: Int, day: String): ProfileInsightsCore? =
+        core?.takeIf { owner.isNotBlank() && it.profileOwner == owner && it.profileIndex == profileIndex && it.day == day }
 
     fun rememberCore(snapshot: ProfileInsightsCore) {
         core = snapshot
@@ -1771,17 +1315,18 @@ private object ProfileInsightsSnapshotCache {
 }
 
 private class ProfileInsightsCoreInputs(
-    val progressEntries: List<WatchProgressEntry>,
+    val watchProgressState: WatchProgressUiState,
     val watchedItems: List<WatchedItem>,
     val fullyWatchedSeriesKeys: Set<String>,
     val libraryItems: List<LibraryItem>,
+    val continueCutoff: Long?,
 )
-
-private const val ProfileInsightsCoreDebounceMs = 300L
 
 private suspend fun buildProfileInsightsCore(
     profileIndex: Int,
+    profileOwner: String,
     watchProgressState: WatchProgressUiState,
+    continueCutoff: Long?,
     watchedState: WatchedUiState,
     fullyWatchedSeriesKeys: Set<String>,
     libraryState: LibraryUiState,
@@ -1798,19 +1343,18 @@ private suspend fun buildProfileInsightsCore(
     val progressEntries = watchProgressState.entries
         .filter(WatchProgressEntry::isProfileInsightProgressEntry)
         .map(WatchProgressEntry::normalizedCompletion)
-        .distinctBy { entry ->
-            listOf(
-                entry.parentMetaType,
-                entry.parentMetaId,
-                entry.videoId,
-                entry.seasonNumber,
-                entry.episodeNumber,
-            ).joinToString("|")
-        }
     currentCoroutineContext().ensureActive()
-    val continueEntries = progressEntries.profileInsightContinueWatchingEntries()
+    // Visibility rules affect resumable titles only. Historical durations still use the full snapshot.
+    val continueEntries = progressEntries
+        .filter { it.parentMetaId !in watchProgressState.hiddenContentIds &&
+            (continueCutoff == null || it.lastUpdatedEpochMs >= continueCutoff) }
+        .continueWatchingEntries(limit = Int.MAX_VALUE)
+        .distinctBy { it.parentMetaType.profileCompletedContentKind() to it.parentMetaId.trim() }
+        .filterNot { watchProgressState.source.providerId != null && WatchProgressRepository.isDroppedShow(it.parentMetaId) }
     val libraryItems = libraryState.items.filter(LibraryItem::isProfileInsightContent)
+        .distinctBy { it.type.profileCompletedContentKind() to it.id.trim() }
     val watchedItems = watchedState.items.filter(WatchedItem::isProfileInsightContent)
+        .map { if (it.id == it.id.trim()) it else it.copy(id = it.id.trim()) }
     val watchedBuckets = buildProfileWatchedContentBuckets(
         watchedItems = watchedItems,
         fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
@@ -1821,13 +1365,9 @@ private suspend fun buildProfileInsightsCore(
     val completedContentItems = watchedBuckets.completedItems
     val watchedMovieItems = watchedBuckets.watchedMovieItems
     val ongoingSeriesItems = watchedBuckets.ongoingSeriesItems
-    val normalizedTypes = libraryItems.map { item -> item.type } +
-        progressEntries.map { entry -> entry.parentMetaType } +
-        watchedItems.map { item -> item.type }
-    val typeBalance = buildProfileTypeBalance(
-        watchedItems = watchedItems,
-        progressEntries = progressEntries,
-        fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+    val typeBalance = ProfileTypeBalance(
+        movieTitleIds = watchedMovieItems.mapTo(linkedSetOf()) { it.id },
+        seriesTitleIds = (completedContentItems + ongoingSeriesItems).mapTo(linkedSetOf()) { it.id },
     )
     currentCoroutineContext().ensureActive()
     val movieSeriesTotal = typeBalance.titleTotal
@@ -1835,7 +1375,7 @@ private suspend fun buildProfileInsightsCore(
     val libraryGenresByKey = profileLibraryGenresByKey(libraryItems)
     val lastActivityByTitleKey = profileLastActivityByTitleKey(watchedItems, progressEntries)
     val watchedDurationRefs = profileWatchedDurationRefs(watchedItems)
-    val trackedTitleKeys = (typeBalance.titleKeys + watchedDurationRefs.map { ref -> ref.titleKey }).distinct()
+    val trackedTitleKeys = typeBalance.titleKeys
     val recentActivityCount = profileRecentActivityCount(
         watchedItems = watchedItems,
         progressEntries = progressEntries,
@@ -1847,19 +1387,15 @@ private suspend fun buildProfileInsightsCore(
     }
 
     val baseStats = ProfileInsightsStats(
-        continueCount = continueEntries.size,
         watchedMovieCount = watchedMovieItems.size,
-        completedCount = completedContentItems.size,
         episodesWatchedCount = watchedItems.profileWatchedEpisodeCount(),
-        ongoingSeriesCount = ongoingSeriesItems.size,
-        libraryCount = libraryItems.size,
         trackedDurationMs = 0L,
-        recentActivityCount = recentActivityCount,
-        upcomingCount = upcomingLibraryCount,
         topGenre = null,
-        topType = normalizedTypes
-            .mapNotNull(String::profileNormalizedType)
-            .profileMostCommonValue(),
+        topType = when {
+            movieSeriesTotal == 0 -> null
+            movieShare >= 0.5f -> "movie"
+            else -> "series"
+        },
         tasteSegments = emptyList(),
         movieShare = movieShare,
         typeBalanceLabel = when {
@@ -1881,10 +1417,17 @@ private suspend fun buildProfileInsightsCore(
 
     return ProfileInsightsCore(
         profileIndex = profileIndex,
+        profileOwner = profileOwner,
+        day = todayIsoDate,
+        calendar = profileMovieCalendar(watchedMovieItems.associate { it.id to it.markedAtEpochMs }, now),
+        libraryRatings = libraryItems.mapNotNull { item ->
+            if (item.type.profileCompletedContentKind() != "movie") return@mapNotNull null
+            item.imdbRating.profileMovieRating()?.let { item.id.trim() to it }
+        }.toMap(),
         baseStats = baseStats,
         collections = buildProfileInsightCollections(
-            watchProgressState = watchProgressState,
-            libraryState = libraryState,
+            continueEntries = continueEntries,
+            savedItems = libraryItems,
             watchedBuckets = watchedBuckets,
             continueTitle = continueTitle,
             watchedTitle = watchedTitle,
@@ -1909,8 +1452,8 @@ private suspend fun buildProfileInsightsCore(
 }
 
 private fun buildProfileInsightCollections(
-    watchProgressState: WatchProgressUiState,
-    libraryState: LibraryUiState,
+    continueEntries: List<WatchProgressEntry>,
+    savedItems: List<LibraryItem>,
     watchedBuckets: ProfileWatchedContentBuckets,
     continueTitle: String,
     watchedTitle: String,
@@ -1919,12 +1462,11 @@ private fun buildProfileInsightCollections(
     libraryTitle: String,
     upcomingTitle: String,
 ): Map<ProfileInsightCollectionKind, ProfileInsightCollection> {
-    val continueItems = watchProgressState.entries
-        .profileInsightContinueWatchingEntries()
+    val continueItems = continueEntries
         .asSequence()
         .map { entry ->
             ProfileInsightPosterItem(
-                id = "continue:${entry.parentMetaId}:${entry.videoId}",
+                id = "continue:${entry.parentMetaType}:${entry.parentMetaId}",
                 title = entry.title.trim().takeIf { it.isNotBlank() } ?: entry.parentMetaId,
                 secondaryText = entry.profileEpisodeLine(),
                 imageUrl = entry.poster ?: entry.episodeThumbnail ?: entry.background,
@@ -1976,9 +1518,7 @@ private fun buildProfileInsightCollections(
         }
         .toList()
 
-    val libraryItems = libraryState.items
-        .asSequence()
-        .filter(LibraryItem::isProfileInsightContent)
+    val libraryItems = savedItems.asSequence()
         .sortedByDescending { item -> item.savedAtEpochMs }
         .map { item ->
             ProfileInsightPosterItem(
@@ -2029,15 +1569,9 @@ private fun buildProfileInsightCollections(
 
 private fun emptyProfileInsightsStats(): ProfileInsightsStats =
     ProfileInsightsStats(
-        continueCount = 0,
         watchedMovieCount = 0,
-        completedCount = 0,
         episodesWatchedCount = 0,
-        ongoingSeriesCount = 0,
-        libraryCount = 0,
         trackedDurationMs = 0L,
-        recentActivityCount = 0,
-        upcomingCount = 0,
         topGenre = null,
         topType = null,
         tasteSegments = emptyList(),
@@ -2107,8 +1641,6 @@ private fun buildProfileWatchedContentBuckets(
         }
         .toMap()
     val progressByContentKey = progressEntries
-        .filter(WatchProgressEntry::isProfileInsightProgressEntry)
-        .map(WatchProgressEntry::normalizedCompletion)
         .mapNotNull { entry ->
             val kind = entry.parentMetaType.profileCompletedContentKind() ?: return@mapNotNull null
             if (entry.parentMetaId.isBlank()) return@mapNotNull null
@@ -2117,12 +1649,7 @@ private fun buildProfileWatchedContentBuckets(
         .groupBy({ it.first }, { it.second })
         .mapValues { (_, entries) -> entries.maxByOrNull(WatchProgressEntry::lastUpdatedEpochMs) }
 
-    val eligibleItems = watchedItems
-        .asSequence()
-        .filter(WatchedItem::isProfileInsightContent)
-        .toList()
-
-    val movieItems = eligibleItems
+    val movieItems = watchedItems
         .asSequence()
         .filter { item -> item.type.profileCompletedContentKind() == "movie" }
         .filterNot { item -> item.season != null || item.episode != null }
@@ -2151,7 +1678,7 @@ private fun buildProfileWatchedContentBuckets(
     val completedSeriesItems = mutableListOf<ProfileCompletedContentItem>()
     val ongoingSeriesItems = mutableListOf<ProfileCompletedContentItem>()
 
-    eligibleItems
+    watchedItems
         .asSequence()
         .filter { item -> item.type.profileCompletedContentKind() == "series" }
         .groupBy { item -> "series:${item.id}" }
@@ -2162,7 +1689,7 @@ private fun buildProfileWatchedContentBuckets(
             val hasTopLevelSeriesMarker = topLevelMarker != null &&
                 !topLevelMarker.type.equals("tv", ignoreCase = true)
             val hasFullyWatchedMarker = hasTopLevelSeriesMarker ||
-                group.any { item -> watchedItemKey(item.type, item.id) in fullyWatchedSeriesKeys }
+                watchedItemKeys("series", group.first().id).any(fullyWatchedSeriesKeys::contains)
             val libraryItem = libraryByContentKey[key]
             val progressItem = progressByContentKey[key]
 
@@ -2224,29 +1751,9 @@ private fun List<WatchedItem>.profileWatchedEpisodeCount(): Int =
         .count()
 
 private fun WatchProgressEntry.isProfileInsightProgressEntry(): Boolean =
-    parentMetaType.profileCompletedContentKind() != null &&
+    parentMetaId.isNotBlank() && parentMetaType.profileCompletedContentKind() != null &&
         !parentMetaId.isLikelyProfileLiveTvValue() &&
         !title.isLikelyProfileLiveTvValue()
-
-private fun List<WatchProgressEntry>.profileInsightContinueWatchingEntries(): List<WatchProgressEntry> =
-    asSequence()
-        .filter(WatchProgressEntry::isProfileInsightProgressEntry)
-        .map(WatchProgressEntry::normalizedCompletion)
-        .filterNot(WatchProgressEntry::isEffectivelyCompleted)
-        .filter { entry ->
-            entry.lastPositionMs > 0L || (entry.normalizedProgressPercent ?: 0f) > 0f
-        }
-        .distinctBy { entry ->
-            listOf(
-                entry.parentMetaType,
-                entry.parentMetaId,
-                entry.videoId,
-                entry.seasonNumber,
-                entry.episodeNumber,
-            ).joinToString("|")
-        }
-        .sortedByDescending(WatchProgressEntry::lastUpdatedEpochMs)
-        .toList()
 
 private fun WatchProgressEntry.profileEpisodeLine(): String? {
     val episodeCode = if (seasonNumber != null && episodeNumber != null) {
@@ -2263,151 +1770,27 @@ private fun WatchProgressEntry.profileEpisodeLine(): String? {
     }
 }
 
-private fun WatchProgressEntry.profileTrackedDurationMs(): Long {
-    val effectiveDurationMs = if (durationMs > 0L) {
-        durationMs
-    } else {
-        profileFallbackDurationMs(
-            kind = parentMetaType.profileCompletedContentKind(),
-            isEpisode = isEpisode,
-        )
-    }
-    if (effectiveDurationMs <= 0L) return lastPositionMs.coerceAtLeast(0L)
-    if (isEffectivelyCompleted) return effectiveDurationMs
-    if (lastPositionMs > 0L) return lastPositionMs.coerceIn(0L, effectiveDurationMs)
-    val explicitPercent = normalizedProgressPercent ?: return 0L
-    return (effectiveDurationMs * (explicitPercent / 100f)).toLong().coerceIn(0L, effectiveDurationMs)
-}
-
 private fun profileProgressDurationByActivityKey(
     progressEntries: List<WatchProgressEntry>,
 ): Map<String, Long> {
-    val durationByKey = HashMap<String, Long>()
-    progressEntries.forEach { entry ->
-        val key = entry.profileActivityKey() ?: return@forEach
-        val durationMs = entry.profileTrackedDurationMs()
-        if (durationMs > (durationByKey[key] ?: 0L)) durationByKey[key] = durationMs
+    val newest = mutableMapOf<String, WatchProgressEntry>()
+    for (entry in progressEntries) {
+        val key = entry.profileActivityKey() ?: continue
+        if (profileKnownRuntimeMs(entry.durationMs, null) == null) continue
+        if ((newest[key]?.lastUpdatedEpochMs ?: Long.MIN_VALUE) < entry.lastUpdatedEpochMs) newest[key] = entry
     }
-    return durationByKey
+    return newest.mapValues { it.value.durationMs }
 }
 
-private class ProfileWatchedDurationRef(
-    val activityKey: String,
-    val titleKey: String,
-    val isMovie: Boolean,
-    val season: Int?,
-    val episode: Int?,
-)
-
-private fun profileWatchedDurationRefs(watchedItems: List<WatchedItem>): List<ProfileWatchedDurationRef> {
-    val seenKeys = HashSet<String>()
-    return watchedItems.mapNotNull { item ->
-        val activityKey = item.profileActivityKey() ?: return@mapNotNull null
-        if (!seenKeys.add(activityKey)) return@mapNotNull null
-        val kind = item.type.profileCompletedContentKind() ?: return@mapNotNull null
-        ProfileWatchedDurationRef(
-            activityKey = activityKey,
-            titleKey = "$kind:${item.id.trim()}",
-            isMovie = kind == "movie",
-            season = item.season,
-            episode = item.episode,
-        )
-    }
-}
-
-private fun ProfileWatchedDurationRef.estimatedDurationMs(facts: ProfileTitleFacts?): Long {
-    val minutes = when {
-        isMovie && season == null && episode == null ->
-            facts?.runtimeMinutes?.toLong() ?: ProfileInsightsFallbackMovieMinutes
-        !isMovie && season != null && episode != null ->
-            facts?.episodeRuntimeMinutes?.get(profileEpisodeKey(season, episode))?.toLong()
-                ?: ProfileInsightsFallbackEpisodeMinutes
-        else -> return 0L
-    }
-    return minutes * ProfileInsightsMinuteMs
-}
-
-private class ProfileWatchTimeSplit(
-    val movieMs: Long,
-    val seriesMs: Long,
-) {
-    val totalMs: Long get() = movieMs + seriesMs
-
-    val movieShare: Float?
-        get() = if (totalMs > 0L) movieMs.toFloat() / totalMs.toFloat() else null
-}
-
-private fun profileWatchTimeSplit(
-    progressDurationByKey: Map<String, Long>,
-    watchedDurationRefs: List<ProfileWatchedDurationRef>,
-    facts: Map<String, ProfileTitleFacts>,
-): ProfileWatchTimeSplit {
-    val durationByKey = HashMap(progressDurationByKey)
-    watchedDurationRefs.forEach { ref ->
-        val durationMs = ref.estimatedDurationMs(facts[ref.titleKey])
-        if (durationMs > (durationByKey[ref.activityKey] ?: 0L)) durationByKey[ref.activityKey] = durationMs
-    }
-    var movieMs = 0L
-    var seriesMs = 0L
-    durationByKey.forEach { (key, durationMs) ->
-        when (key.substringBefore(':')) {
-            "movie" -> movieMs += durationMs
-            "series" -> seriesMs += durationMs
+private fun profileWatchedDurationRefs(watchedItems: List<WatchedItem>): Map<String, ProfileWatchedDurationRef> =
+    buildMap {
+        for (item in watchedItems) {
+            val activityKey = item.profileActivityKey() ?: continue
+            if (activityKey in this) continue
+            val kind = item.type.profileCompletedContentKind() ?: continue
+            put(activityKey, ProfileWatchedDurationRef("$kind:${item.id}", item.season, item.episode))
         }
     }
-    return ProfileWatchTimeSplit(movieMs = movieMs, seriesMs = seriesMs)
-}
-
-private fun buildProfileTypeBalance(
-    watchedItems: List<WatchedItem>,
-    progressEntries: List<WatchProgressEntry>,
-    fullyWatchedSeriesKeys: Set<String>,
-): ProfileTypeBalance {
-    val watchedMovieIds = mutableSetOf<String>()
-    val completedSeriesIds = mutableSetOf<String>()
-    val engagedEpisodesBySeries = mutableMapOf<String, MutableSet<String>>()
-
-    watchedItems.forEach { item ->
-        val id = item.id.trim().takeIf { it.isNotBlank() } ?: return@forEach
-        when (item.type.profileCompletedContentKind()) {
-            "movie" -> if (item.season == null && item.episode == null) watchedMovieIds += id
-            "series" -> {
-                if (item.season != null && item.episode != null) {
-                    engagedEpisodesBySeries.getOrPut(id) { mutableSetOf() } += "${item.season}:${item.episode}"
-                } else if (!item.type.equals("tv", ignoreCase = true)) {
-                    completedSeriesIds += id
-                }
-                if (watchedItemKey(item.type, item.id) in fullyWatchedSeriesKeys) {
-                    completedSeriesIds += id
-                }
-            }
-        }
-    }
-    progressEntries.forEach { entry ->
-        val id = entry.parentMetaId.trim().takeIf { it.isNotBlank() } ?: return@forEach
-        when (entry.parentMetaType.profileCompletedContentKind()) {
-            "movie" -> if (entry.isEffectivelyCompleted) watchedMovieIds += id
-            "series" -> {
-                val season = entry.seasonNumber
-                val episode = entry.episodeNumber
-                if (season != null && episode != null && entry.profileTrackedDurationMs() > 0L) {
-                    engagedEpisodesBySeries.getOrPut(id) { mutableSetOf() } += "$season:$episode"
-                }
-            }
-        }
-    }
-
-    val engagedSeriesIds = completedSeriesIds + engagedEpisodesBySeries
-        .filterValues { episodes -> episodes.size >= PROFILE_SERIES_MIN_ENGAGED_EPISODES }
-        .keys
-
-    return ProfileTypeBalance(
-        movieTitleIds = watchedMovieIds.toSet(),
-        seriesTitleIds = engagedSeriesIds.toSet(),
-    )
-}
-
-private const val PROFILE_SERIES_MIN_ENGAGED_EPISODES = 2
 
 private data class ProfileTypeBalance(
     val movieTitleIds: Set<String>,
@@ -2535,7 +1918,7 @@ private fun WatchProgressEntry.profileActivityKey(): String? {
 
 private fun WatchedItem.isProfileTrackableActivity(): Boolean {
     val kind = type.profileCompletedContentKind() ?: return false
-    return kind == "movie" || (kind == "series" && season != null && episode != null)
+    return (kind == "movie" && season == null && episode == null) || (kind == "series" && season != null && episode != null)
 }
 
 private fun WatchProgressEntry.isProfileTrackableActivity(): Boolean {
@@ -2543,40 +1926,11 @@ private fun WatchProgressEntry.isProfileTrackableActivity(): Boolean {
     return kind == "movie" || (kind == "series" && seasonNumber != null && episodeNumber != null)
 }
 
-private fun profileFallbackDurationMs(kind: String?, isEpisode: Boolean): Long = when {
-    kind == null -> 0L
-    kind == "movie" && !isEpisode -> ProfileInsightsFallbackMovieMinutes * ProfileInsightsMinuteMs
-    kind == "series" && isEpisode -> ProfileInsightsFallbackEpisodeMinutes * ProfileInsightsMinuteMs
-    else -> 0L
-}
-
 private fun profileCachedMeta(type: String?, id: String?): MetaDetails? {
     for ((lookupType, lookupId) in profileMetaLookupCandidates(type, id)) {
         MetaDetailsRepository.peek(type = lookupType, id = lookupId)?.let { return it }
     }
     return null
-}
-
-private fun profileParseRuntimeMinutes(value: String?): Int? {
-    val runtime = value?.trim()?.takeIf { it.isNotBlank() } ?: return null
-
-    profileHourMinuteColonRegex.matchEntire(runtime)?.let { match ->
-        val hours = match.groupValues[1].toIntOrNull() ?: return null
-        val minutes = match.groupValues[2].toIntOrNull() ?: return null
-        return ((hours * 60) + minutes).coerceAtLeast(0)
-    }
-
-    val hoursToken = profileHourTokenRegex.find(runtime)?.groupValues?.getOrNull(1)?.toIntOrNull()
-    val minutesToken = profileMinuteTokenRegex.find(runtime)?.groupValues?.getOrNull(1)?.toIntOrNull()
-    if (hoursToken != null || minutesToken != null) {
-        return (((hoursToken ?: 0).coerceAtLeast(0) * 60) + (minutesToken ?: 0).coerceAtLeast(0))
-    }
-
-    return profileDigitsOnlyRegex.matchEntire(runtime)
-        ?.groupValues
-        ?.getOrNull(1)
-        ?.toIntOrNull()
-        ?.coerceAtLeast(0)
 }
 
 private fun profileLastActivityByTitleKey(
@@ -2641,17 +1995,6 @@ private fun List<String>.profileCleanGenres(): List<String> =
         .map { genre -> profileGenreAliases[genre.lowercase()] ?: genre }
         .distinctBy { genre -> genre.lowercase() }
 
-private class ProfileTitleFacts(
-    val genres: List<String>,
-    val runtimeMinutes: Int?,
-    val episodeRuntimeMinutes: Map<Long, Int>,
-    val resolvedAtEpochMs: Long,
-    val partial: Boolean = false,
-)
-
-private fun profileEpisodeKey(season: Int, episode: Int): Long =
-    (season.toLong() shl 32) or (episode.toLong() and 0xFFFFFFFFL)
-
 private fun profileEpisodeKeySeason(key: Long): Int = (key shr 32).toInt()
 
 private fun profileEpisodeKeyEpisode(key: Long): Int = key.toInt()
@@ -2661,8 +2004,13 @@ private fun MetaDetails.toProfileTitleFacts(
     partial: Boolean = false,
 ): ProfileTitleFacts =
     ProfileTitleFacts(
-        genres = if (partial) emptyList() else genres.profileCleanGenres(),
-        runtimeMinutes = profileParseRuntimeMinutes(runtime)?.takeIf { minutes -> minutes > 0 },
+        genres = genres.profileCleanGenres(),
+        title = name.trim().ifEmpty { id },
+        poster = poster?.takeIf { it.isNotBlank() },
+        rating = imdbRating.profileMovieRating(),
+        year = releaseInfo.profileMovieYear(),
+        directors = director.map(String::trim).filter(String::isNotBlank).distinctBy { it.lowercase() },
+        runtimeMinutes = parseRuntimeMinutes(runtime)?.takeIf { it in 1..1440 },
         episodeRuntimeMinutes = buildMap {
             videos.forEach { video ->
                 val season = video.season ?: return@forEach
@@ -2700,6 +2048,11 @@ private data class StoredProfileTitle(
     @SerialName("e") val episodeRuntimes: List<Int> = emptyList(),
     @SerialName("a") val resolvedAtEpochMs: Long = 0L,
     @SerialName("p") val partial: Boolean = false,
+    @SerialName("t") val title: String? = null,
+    @SerialName("i") val poster: String? = null,
+    @SerialName("im") val rating: Double? = null,
+    @SerialName("y") val year: Int? = null,
+    @SerialName("d") val directors: List<String> = emptyList(),
 )
 
 private const val PROFILE_TITLE_FACTS_STORAGE_VERSION = 1
@@ -2715,6 +2068,11 @@ private fun ProfileTitleFacts.toStored(): StoredProfileTitle =
                 add(minutes)
             }
         },
+        title = title,
+        poster = poster,
+        rating = rating,
+        year = year,
+        directors = directors,
         resolvedAtEpochMs = resolvedAtEpochMs,
         partial = partial,
     )
@@ -2722,6 +2080,11 @@ private fun ProfileTitleFacts.toStored(): StoredProfileTitle =
 private fun StoredProfileTitle.toFacts(): ProfileTitleFacts =
     ProfileTitleFacts(
         genres = genres.profileCleanGenres(),
+        title = title,
+        poster = poster,
+        rating = rating,
+        year = year,
+        directors = directors,
         runtimeMinutes = runtimeMinutes,
         episodeRuntimeMinutes = buildMap {
             var index = 0
@@ -2736,13 +2099,13 @@ private fun StoredProfileTitle.toFacts(): ProfileTitleFacts =
 
 private object ProfileTitleFactsStore {
     private const val FETCH_CONCURRENCY = 4
-    private const val PUBLISH_BATCH_SIZE = 8
+    private const val PUBLISH_BATCH_SIZE = 16
     private const val SEED_YIELD_INTERVAL = 48
     private const val SAVE_DEBOUNCE_MS = 1_500L
 
     private const val FACTS_MAX_AGE_MS = 30L * 24L * 60L * 60L * 1000L
 
-    private const val FAILURE_RETRY_AFTER_MS = 3L * 24L * 60L * 60L * 1000L
+    private const val FAILURE_RETRY_AFTER_MS = 60L * 60_000L
 
     private val json = Json { ignoreUnknownKeys = true }
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -2774,24 +2137,26 @@ private object ProfileTitleFactsStore {
     private val _refreshedAtByProfile = MutableStateFlow<Map<Int, Long>>(emptyMap())
     val refreshedAtByProfile: StateFlow<Map<Int, Long>> = _refreshedAtByProfile.asStateFlow()
 
-    private val attemptedFetchKeys = mutableSetOf<String>()
+    private val hydrationMutex = Mutex()
 
     private var loaded = false
-    private var loading: Deferred<StoredProfileTitleFacts?>? = null
+    private var loading: Deferred<Pair<StoredProfileTitleFacts, Map<String, ProfileTitleFacts>>?>? = null
     private var saveJob: Job? = null
 
     suspend fun ensureLoaded() {
         if (loaded) return
-        val job = loading ?: ioScope.async { readFromDisk() }.also { loading = it }
-        val stored = job.await()
+        val job = loading ?: ioScope.async {
+            readFromDisk()?.let { stored -> stored to stored.titles.mapValues { it.value.toFacts() } }
+        }.also { loading = it }
+        val restoredCache = job.await()
         if (loaded) return
         loaded = true
         loading = null
-        if (stored == null) return
-        val restored = stored.titles.mapValues { (_, title) -> title.toFacts() }
-        _facts.value = restored + _facts.value
+        val (stored, restored) = restoredCache ?: return
+        _facts.value = restored
+        val now = WatchedClock.nowEpochMs()
         stored.failures.forEach { (key, failedAt) ->
-            if (key !in failures) failures[key] = failedAt
+            if (key !in failures && now - failedAt < FAILURE_RETRY_AFTER_MS) failures[key] = failedAt
         }
         syncFailedKeys()
         val restoredRefreshes = stored.refreshedAtByProfile.mapNotNull { (profileId, refreshedAt) ->
@@ -2829,7 +2194,6 @@ private object ProfileTitleFactsStore {
         _resumeAtEpochMs.value = null
         _facts.value = emptyMap()
         failures.clear()
-        attemptedFetchKeys.clear()
         budgetWindowStartedAtEpochMs = WatchedClock.nowEpochMs()
         fetchesInWindow = 0
         syncFailedKeys()
@@ -2839,7 +2203,6 @@ private object ProfileTitleFactsStore {
 
     fun clearFailures() {
         if (failures.isEmpty()) return
-        failures.keys.forEach(attemptedFetchKeys::remove)
         failures.clear()
         syncFailedKeys()
         scheduleSave()
@@ -2856,25 +2219,36 @@ private object ProfileTitleFactsStore {
 
     suspend fun hydrate(request: ProfileTitleHydrationRequest) {
         lastRequest = request
-        ensureLoaded()
-        seedFromMetaCache(request.seedKeys)
-        fetchMissingFacts(request.fetchTargetKeys)
+        hydrationMutex.withLock {
+            if (request != lastRequest) return
+            ensureLoaded()
+            seedFromMetaCache(request.seedKeys)
+            fetchMissingFacts(request.fetchTargetKeys)
+        }
     }
 
     private fun ProfileTitleFacts?.isStale(now: Long): Boolean =
         this == null || now - resolvedAtEpochMs > FACTS_MAX_AGE_MS
 
-    private fun ProfileTitleFacts?.needsFetch(now: Long): Boolean =
-        this == null || partial || isStale(now)
+    private fun ProfileTitleFacts?.needsFetch(key: String, now: Long): Boolean =
+        this == null || partial || isStale(now) || (key.startsWith("movie:") && title == null)
 
     private suspend fun seedFromMetaCache(keys: List<String>) {
         val now = WatchedClock.nowEpochMs()
         val pending = mutableMapOf<String, ProfileTitleFacts>()
         keys.forEachIndexed { index, key ->
             if (index > 0 && index % SEED_YIELD_INTERVAL == 0) yield()
-            if (!_facts.value[key].isStale(now)) return@forEachIndexed
+            if (!_facts.value[key].needsFetch(key, now)) return@forEachIndexed
             val (kind, id) = key.profileSplitTitleKey() ?: return@forEachIndexed
-            profileCachedMeta(kind, id)?.let { meta -> pending[key] = meta.toProfileTitleFacts(now, partial = true) }
+            // A full in-memory details result already contains the same fields as a network lookup.
+            val meta = MetaDetailsRepository.peekInMemory(kind, id) ?: return@forEachIndexed
+            val partial = meta.genres.isEmpty() || when (kind) {
+                "movie" -> meta.runtime.isNullOrBlank() || meta.imdbRating.profileMovieRating() == null
+                else -> meta.videos.none { (it.runtime ?: 0) > 0 }
+            }
+            if (!partial || key !in _facts.value) {
+                pending[key] = withContext(Dispatchers.Default) { meta.toProfileTitleFacts(now, partial) }
+            }
         }
         publish(pending)
     }
@@ -2890,8 +2264,7 @@ private object ProfileTitleFactsStore {
             fetchesInWindow = 0
         }
         val candidates = keys.filter { key ->
-            key !in attemptedFetchKeys &&
-                _facts.value[key].needsFetch(now) &&
+            _facts.value[key].needsFetch(key, now) &&
                 failures[key]?.let { failedAt -> now - failedAt < FAILURE_RETRY_AFTER_MS } != true
         }
         if (candidates.isEmpty()) {
@@ -2905,41 +2278,42 @@ private object ProfileTitleFactsStore {
         }
         val targets = candidates.take(remainingBudget)
         val pending = mutableMapOf<String, ProfileTitleFacts>()
-        val permits = Semaphore(FETCH_CONCURRENCY)
+        val iterator = targets.iterator()
+        var lastPublishedAt = now
         try {
             coroutineScope {
-                targets.forEach { key ->
+                // Fixed workers on Main own the iterator and publication buffer. Parsing runs off Main.
+                repeat(minOf(FETCH_CONCURRENCY, targets.size)) {
                     launch {
-                        permits.withPermit {
-                            if (WatchedClock.nowEpochMs() < pausedUntilEpochMs) return@withPermit
-                            val (kind, id) = key.profileSplitTitleKey() ?: return@withPermit
-                            if (!attemptedFetchKeys.add(key)) return@withPermit
+                        while (iterator.hasNext()) {
+                            if (WatchedClock.nowEpochMs() < pausedUntilEpochMs) break
+                            val key = iterator.next()
+                            val (kind, id) = key.profileSplitTitleKey() ?: continue
                             fetchesInWindow += 1
-                            var settled = false
                             try {
                                 val outcome = MetaDetailsRepository.fetchLightweight(type = kind, id = id)
-                                settled = true
                                 when (outcome) {
                                     is MetaLookupOutcome.Loaded -> {
                                         if (failures.remove(key) != null) syncFailedKeys()
-                                        pending[key] = outcome.meta.toProfileTitleFacts(WatchedClock.nowEpochMs())
-                                        if (pending.size >= PUBLISH_BATCH_SIZE) publish(pending)
+                                        val receivedAt = WatchedClock.nowEpochMs()
+                                        pending[key] = withContext(Dispatchers.Default) {
+                                            outcome.meta.toProfileTitleFacts(receivedAt)
+                                        }
+                                        if (pending.size >= PUBLISH_BATCH_SIZE || receivedAt - lastPublishedAt >= 500L) {
+                                            publish(pending)
+                                            lastPublishedAt = receivedAt
+                                        }
                                     }
                                     is MetaLookupOutcome.Throttled -> {
-                                        attemptedFetchKeys.remove(key)
                                         pausedUntilEpochMs = maxOf(pausedUntilEpochMs, outcome.retryAtEpochMs)
                                     }
-                                    MetaLookupOutcome.Unavailable -> attemptedFetchKeys.remove(key)
-                                    MetaLookupOutcome.Failed -> recordFailure(key)
+                                    MetaLookupOutcome.Unavailable, MetaLookupOutcome.Failed -> recordFailure(key)
                                 }
                             } catch (error: CancellationException) {
                                 throw error
                             } catch (error: Throwable) {
-                                settled = true
                                 recordFailure(key)
                                 profileInsightsLog.w(error) { "Failed to hydrate title facts for $kind/$id" }
-                            } finally {
-                                if (!settled) attemptedFetchKeys.remove(key)
                             }
                         }
                     }
@@ -2958,11 +2332,13 @@ private object ProfileTitleFactsStore {
     }
 
     private fun scheduleResume(atEpochMs: Long) {
-        if (resumeJob?.isActive == true) return
+        if (resumeJob?.isActive == true && _resumeAtEpochMs.value == atEpochMs) return
+        resumeJob?.cancel()
         _resumeAtEpochMs.value = atEpochMs
         resumeJob = mainScope.launch {
             delay((atEpochMs - WatchedClock.nowEpochMs()).coerceAtLeast(1_000L))
             _resumeAtEpochMs.value = null
+            resumeJob = null
             lastRequest?.let { request -> hydrate(request) }
         }
     }
@@ -3045,19 +2421,21 @@ private fun profileTitleFactsProgress(
     facts: Map<String, ProfileTitleFacts>,
     failedKeys: Set<String>,
 ): ProfileTitleFactsProgress {
-    fun isFetched(key: String) = facts[key]?.partial == false
+    fun isFetched(key: String): Boolean {
+        val fact = facts[key] ?: return false
+        return !fact.partial && (!key.startsWith("movie:") || fact.title != null)
+    }
     val detailsResolved = request.fetchTargetKeys.count(::isFetched)
     val detailsFailed = request.fetchTargetKeys.count { key -> !isFetched(key) && key in failedKeys }
     val genreTargets = request.genreTargetKeys.toHashSet()
-    val genreResolved = request.genreTitleKeys.count { key -> key !in genreTargets || isFetched(key) }
-    val genreFailed = request.genreTitleKeys.count { key -> key in genreTargets && !isFetched(key) && key in failedKeys }
+    val genreResolved = request.genreTitleKeys.count { key -> key !in genreTargets || !facts[key]?.genres.isNullOrEmpty() }
     return ProfileTitleFactsProgress(
         detailsResolved = detailsResolved,
         detailsTotal = request.fetchTargetKeys.size,
         detailsPending = detailsResolved + detailsFailed < request.fetchTargetKeys.size,
         genreResolved = genreResolved,
         genreTotal = request.genreTitleKeys.size,
-        genresPending = genreResolved + genreFailed < request.genreTitleKeys.size,
+        genresPending = genreResolved < request.genreTitleKeys.size,
     )
 }
 
@@ -3072,7 +2450,6 @@ internal fun resumeProfileInsightTitleFacts() {
 private class ProfileInsightsRefreshContext(
     val profileId: Int,
     val libraryItems: List<LibraryItem>,
-    val hydrationRequest: ProfileTitleHydrationRequest?,
 )
 
 private object ProfileInsightsRefresher {
@@ -3080,6 +2457,7 @@ private object ProfileInsightsRefresher {
     private const val FULL_SNAPSHOT_INTERVAL_MS = 24L * 60L * 60_000L
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    val retry = MutableStateFlow(0)
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
 
@@ -3092,6 +2470,8 @@ private object ProfileInsightsRefresher {
     }
 
     fun unbind() {
+        job?.cancel()
+        lastStartedAtEpochMs = 0L
         context = null
     }
 
@@ -3106,6 +2486,7 @@ private object ProfileInsightsRefresher {
             try {
                 ProfileTitleFactsStore.ensureLoaded()
                 ProfileTitleFactsStore.clearFailures()
+                retry.value++
                 val lastFullSnapshotAt = ProfileTitleFactsStore.fullSnapshotAt(target.profileId)
                 val fullSnapshot = lastFullSnapshotAt == null || now - lastFullSnapshotAt >= FULL_SNAPSHOT_INTERVAL_MS
                 coroutineScope {
@@ -3129,9 +2510,6 @@ private object ProfileInsightsRefresher {
                     }
                     launch {
                         runRefreshStep("calendar") { forceRefreshLibraryReleaseSchedule(target.libraryItems) }
-                    }
-                    launch {
-                        runRefreshStep("titles") { target.hydrationRequest?.let { ProfileTitleFactsStore.hydrate(it) } }
                     }
                 }
                 if (fullSnapshot) ProfileTitleFactsStore.markFullSnapshot(target.profileId, now)
@@ -3378,14 +2756,6 @@ private fun profileDaysInMonth(year: Int, month: Int): Int =
         else -> 31
     }
 
-private fun String.profileNormalizedType(): String? =
-    when (trim().lowercase()) {
-        "movie", "film" -> "movie"
-        "series", "show", "tv", "tvshow", "anime" -> "series"
-        "" -> null
-        else -> trim().lowercase()
-    }
-
 private fun String.profileCompletedContentKind(): String? =
     when (trim().lowercase()) {
         "live-tv", "livetv", "live_tv", "channel", "tv-channel", "tv_channel", "iptv", "m3u", "stalker" -> null
@@ -3395,12 +2765,12 @@ private fun String.profileCompletedContentKind(): String? =
     }
 
 private fun LibraryItem.isProfileInsightContent(): Boolean =
-    type.profileCompletedContentKind() != null &&
+    id.isNotBlank() && type.profileCompletedContentKind() != null &&
         !id.isLikelyProfileLiveTvValue() &&
         !name.isLikelyProfileLiveTvValue()
 
 private fun WatchedItem.isProfileInsightContent(): Boolean =
-    type.profileCompletedContentKind() != null &&
+    id.isNotBlank() && type.profileCompletedContentKind() != null &&
         !id.isLikelyProfileLiveTvValue() &&
         !name.isLikelyProfileLiveTvValue()
 
@@ -3414,13 +2784,6 @@ private fun String.isLikelyProfileLiveTvValue(): Boolean {
         value.endsWith(".m3u8")
 }
 
-private fun List<String>.profileMostCommonValue(): String? =
-    filter { value -> value.isNotBlank() }
-        .groupingBy { value -> value }
-        .eachCount()
-        .maxByOrNull { (_, count) -> count }
-        ?.key
-
 private fun String.fallbackDisplayLabel(): String {
     val clean = trim()
     if (clean.isBlank()) return clean
@@ -3430,13 +2793,10 @@ private fun String.fallbackDisplayLabel(): String {
 }
 
 private data class ProfileInsightsStats(
-    val continueCount: Int,
-    val completedCount: Int,
-    val ongoingSeriesCount: Int,
-    val libraryCount: Int,
     val trackedDurationMs: Long,
-    val recentActivityCount: Int,
-    val upcomingCount: Int,
+    val episodeDurationMs: Long = 0L,
+    val timedEpisodes: Int = 0,
+    val review: ProfileMovieReview? = null,
     val watchedMovieCount: Int = 0,
     val episodesWatchedCount: Int = 0,
     val topGenre: String?,
@@ -3545,10 +2905,3 @@ private fun ProfileTasteDnaChip.localizedLabel(): String =
 
 private const val ProfileInsightsMinuteMs = 60_000L
 private const val ProfileInsightsRecentWindowMs = 7L * 24L * 60L * 60L * 1000L
-
-private const val ProfileInsightsFallbackMovieMinutes = 115L
-private const val ProfileInsightsFallbackEpisodeMinutes = 42L
-private val profileHourTokenRegex = Regex("""(?i)(\d+)\s*h(?:ours?)?""")
-private val profileMinuteTokenRegex = Regex("""(?i)(\d+)\s*m(?:in(?:ute)?s?)?""")
-private val profileHourMinuteColonRegex = Regex("""^\s*(\d+)\s*:\s*(\d{1,2})\s*$""")
-private val profileDigitsOnlyRegex = Regex("""^\s*(\d+)\s*$""")

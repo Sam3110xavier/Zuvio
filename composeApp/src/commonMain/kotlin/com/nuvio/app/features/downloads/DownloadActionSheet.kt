@@ -32,6 +32,7 @@ import com.nuvio.app.core.ui.nuvioTypeScale
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_delete
+import nuvio.composeapp.generated.resources.download_preview_play
 import nuvio.composeapp.generated.resources.action_play
 import nuvio.composeapp.generated.resources.action_resume
 import nuvio.composeapp.generated.resources.action_retry
@@ -46,6 +47,7 @@ internal fun DownloadActionSheet(
     watchStatus: DownloadWatchStatus,
     onDismiss: () -> Unit,
     onPlay: () -> Unit,
+    onPreview: () -> Unit,
     onToggleTransfer: () -> Unit,
     onOpenDetails: () -> Unit,
     onDelete: () -> Unit,
@@ -77,6 +79,13 @@ internal fun DownloadActionSheet(
         ) {
             DownloadSheetHeader(item = item, watchStatus = watchStatus)
             NuvioBottomSheetDivider()
+            if (DownloadPreview.supported && item.canPreviewDownload()) {
+                NuvioBottomSheetActionRow(
+                    icon = Icons.Rounded.PlayArrow,
+                    title = stringResource(Res.string.download_preview_play),
+                    onClick = { dismissAfter(onPreview) },
+                )
+            }
             when (item.status) {
                 DownloadStatus.Completed -> NuvioBottomSheetActionRow(
                     icon = Icons.Rounded.PlayArrow,

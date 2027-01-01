@@ -38,7 +38,10 @@ internal actual object DownloadsPlatformDownloader {
     actual fun restoreItem(item: DownloadItem): DownloadItem = downloadScheduler?.restore(item)
         ?: if (item.status == DownloadStatus.Downloading) item.copy(status = DownloadStatus.Paused) else item
 
-    actual fun pauseRestoredItem(item: DownloadItem) { downloadScheduler?.pause(item.fileName) }
+    actual fun pauseRestoredItem(item: DownloadItem) {
+        val scheduler = downloadScheduler ?: return
+        scheduler.store.get(item.fileName)?.takeIf { it.item.id == item.id }?.let(scheduler::defer)
+    }
 
     actual fun clearUnfinishedTransfers() { downloadScheduler?.clearUnfinishedTransfers() }
 
@@ -69,6 +72,11 @@ internal actual object DownloadsPlatformDownloader {
                 }.collect()
         }
         return object : DownloadsTaskHandle {
+            override fun requeue() {
+                observer.cancel()
+                scheduler.defer(transfer)
+            }
+
             override fun cancel() {
                 observer.cancel()
                 if (scheduler.store.get(request.destinationFileName)?.generation == transfer.generation) {

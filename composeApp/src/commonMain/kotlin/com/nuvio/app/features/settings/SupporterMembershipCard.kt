@@ -90,7 +90,7 @@ internal fun SupporterMembershipCard(
                 onAction = onAction,
                 onRefresh = onRefresh,
             )
-            state.overview.providerConnected && !state.overview.hasActiveGrant -> ConnectedMembershipContent(
+            state.overview.providerConnected && !state.overview.hasActiveGrant && !state.overview.active -> ConnectedMembershipContent(
                 isTablet = isTablet,
                 isRefreshing = state.isRefreshing,
                 hasError = state.errorMessage != null,

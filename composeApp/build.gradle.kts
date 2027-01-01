@@ -541,6 +541,9 @@ kotlin {
                 implementation(libs.androidx.biometric)
                 implementation(libs.coil.gif)
                 implementation("androidx.recyclerview:recyclerview:1.4.0")
+                implementation(project(":mediaservicecore:youtubeapi"))
+                implementation(project(":mediaservicecore:sharedutils"))
+                implementation("androidx.browser:browser:1.8.0")
                 implementation("com.squareup.okhttp3:okhttp:4.12.0")
                 // Bounded-time matching for the user-written rules of Usenet sorting profiles.
                 implementation("com.google.re2j:re2j:1.8")

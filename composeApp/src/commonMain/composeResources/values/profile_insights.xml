@@ -75,4 +75,37 @@
     <string name="profile_insights_taste_chip_radar">Release radar</string>
     <string name="profile_insights_taste_chip_completionist">Completionist</string>
     <string name="profile_insights_details_progress_paused">Loading title details · %1$d of %2$d · continues in %3$d min</string>
+
+    <string name="profile_stats_greeting">Hi, %1$s</string>
+    <string name="profile_stats_year">Your year in movies</string>
+    <string name="profile_stats_all">Movies watched</string>
+    <string name="profile_stats_year_movies">%1$s in %2$d</string>
+    <string name="profile_stats_year_time">%1$s · %2$s</string>
+    <string name="profile_stats_since">Since %1$s %2$d</string>
+    <string name="profile_stats_lifetime">All time</string>
+    <string name="profile_stats_runtime">Movie time</string>
+    <string name="profile_stats_coverage">%1$d of %2$d runtimes</string>
+    <string name="profile_stats_rating">Average IMDb rating</string>
+    <string name="profile_stats_rated">Rated movies · %1$d</string>
+    <string name="profile_stats_genre">Favourite genre</string>
+    <string name="profile_stats_decade">Favourite decade</string>
+    <string name="profile_stats_director">Top director</string>
+    <string name="profile_stats_longest">Longest movie</string>
+    <string name="profile_stats_movies">%1$d movies</string>
+    <string name="profile_stats_one_movie">1 movie</string>
+    <string name="profile_stats_monthly">Movies by month</string>
+    <string name="profile_stats_older">Previous year with activity</string>
+    <string name="profile_stats_newer">Next year</string>
+    <string name="profile_stats_undated">No reliable date · %1$d</string>
+    <string name="profile_stats_date_note">Each movie counts once, on its latest watch date. Missing dates and likely bulk imports count only toward all-time totals.</string>
+    <string name="profile_stats_empty">Your first watched movie will appear here.</string>
+    <string name="profile_stats_no_year">No dated movies for this year</string>
+    <string name="profile_stats_time_total">Total runtime</string>
+    <string name="profile_stats_time_note">Estimated from known movie and episode lengths. Skips, pauses and rewatches aren’t recorded.</string>
+    <string name="profile_stats_finished">Series completed</string>
+    <string name="profile_stats_started">Series in progress</string>
+    <string name="profile_stats_more">Series and library</string>
+    <string name="profile_stats_hours_minutes">%1$dh %2$dm</string>
+    <string name="profile_stats_no_results">No matching titles</string>
+    <string name="profile_stats_unavailable">No data yet</string>
 </resources>

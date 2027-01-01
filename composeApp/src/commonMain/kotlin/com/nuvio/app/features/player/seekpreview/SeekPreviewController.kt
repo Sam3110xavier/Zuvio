@@ -68,6 +68,7 @@ internal class SeekPreviewController(
     private val contentKey: String? = null,
     /** False when every extra connection counts against the viewer (an IPTV provider): then nothing opens until a drag. */
     val preparesPictures: Boolean = true,
+    private val storyboardVideoId: String? = null,
 ) {
     @OptIn(ExperimentalCoroutinesApi::class)
     private val decodeDispatcher = Dispatchers.IO.limitedParallelism(1)
@@ -296,7 +297,7 @@ internal class SeekPreviewController(
     }
 
     private fun openFeed(): SeekPreviewFeed? {
-        if (feedFailed) return null
+        if (feedFailed || storyboardVideoId != null) return null
         if (!feedOpened) {
             feedOpened = true
             feed = openSeekPreviewFeed(url, headers, ::onFeedThumbnail)
@@ -544,7 +545,8 @@ internal class SeekPreviewController(
     private fun decodeFrame(positionMs: Long): ImageBitmap? {
         if (!sourceOpened) {
             sourceOpened = true
-            source = openSeekPreviewFrameSource(url, headers)
+            source = storyboardVideoId?.let { SeekPreviewExtraSource.forVideo?.invoke(it) }
+                ?: openSeekPreviewFrameSource(url, headers)
             InAppLogger.info(
                 LogTag,
                 "source=${source?.let { it::class.simpleName } ?: "none"} headers=${headers.size} " +
@@ -604,9 +606,10 @@ internal fun rememberSeekPreviewController(
     headers: Map<String, String>,
     contentKey: String? = null,
     preparesPictures: Boolean = true,
+    storyboardVideoId: String? = null,
 ): SeekPreviewController? {
-    val controller = remember(url, headers, preparesPictures) {
-        url?.let { SeekPreviewController(it, headers, contentKey, preparesPictures) }
+    val controller = remember(url, headers, contentKey, preparesPictures, storyboardVideoId) {
+        url?.let { SeekPreviewController(it, headers, contentKey, preparesPictures, storyboardVideoId) }
     }
     DisposableEffect(controller) {
         onDispose { controller?.dispose() }
